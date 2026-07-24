@@ -42,7 +42,18 @@ namespace Bastion.Runtime.Battle
             int ticks = _clock.Advance(UnityEngine.Time.unscaledDeltaTime);
             long firstTick = _clock.Tick - ticks + 1;
             for (int index = 0; index < ticks; index++)
-                Tick?.Invoke(firstTick + index, _clock.TickDuration);
+            {
+                try
+                {
+                    Tick?.Invoke(firstTick + index, _clock.TickDuration);
+                }
+                catch (Exception exception)
+                {
+                    Debug.LogException(exception, this);
+                    enabled = false;
+                    return;
+                }
+            }
         }
 
         private void EnsureInitialized()

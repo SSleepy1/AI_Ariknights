@@ -114,7 +114,7 @@ namespace Bastion.Tests.PlayMode
             yield return null;
 
             Assert.That(UnityEngine.Object.FindObjectsOfType<GameBootstrap>().Length, Is.EqualTo(1));
-            Assert.That(second, Is.Null);
+            Assert.That(second == null, Is.True);
         }
 
         [UnityTest]

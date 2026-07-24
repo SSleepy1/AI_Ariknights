@@ -6,10 +6,18 @@ namespace Bastion.Runtime.Bootstrap
     [DefaultExecutionOrder(-10000)]
     public sealed class GameBootstrap : MonoBehaviour
     {
+        private static GameBootstrap _instance;
+
         [SerializeField] private BattleRunner battleRunner;
 
         private void Awake()
         {
+            if (_instance != null && _instance != this)
+            {
+                Destroy(gameObject);
+                return;
+            }
+
             if (battleRunner == null)
             {
                 Debug.LogError("GameBootstrap requires a BattleRunner reference.", this);
@@ -17,8 +25,15 @@ namespace Bastion.Runtime.Bootstrap
                 return;
             }
 
+            _instance = this;
             DontDestroyOnLoad(gameObject);
             battleRunner.Initialize(30);
+        }
+
+        private void OnDestroy()
+        {
+            if (_instance == this)
+                _instance = null;
         }
     }
 }
