@@ -8,10 +8,12 @@ namespace Bastion.Runtime.Battle
     {
         private BattleClock _clock;
         private bool _initialized;
+        private long _publishedTick;
 
         public event Action<long, double> Tick;
 
-        public long CurrentTick => _clock?.Tick ?? 0;
+        public long CurrentTick => _publishedTick;
+        public bool IsInitialized => _initialized;
 
         public void Initialize(int ticksPerSecond = 30)
         {
@@ -46,6 +48,7 @@ namespace Bastion.Runtime.Battle
                 try
                 {
                     Tick?.Invoke(firstTick + index, _clock.TickDuration);
+                    _publishedTick = firstTick + index;
                 }
                 catch (Exception exception)
                 {

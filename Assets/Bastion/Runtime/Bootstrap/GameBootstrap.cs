@@ -10,7 +10,12 @@ namespace Bastion.Runtime.Bootstrap
 
         [SerializeField] private BattleRunner battleRunner;
 
-        private void Awake()
+        private void OnEnable()
+        {
+            TryClaimInstance();
+        }
+
+        private void TryClaimInstance()
         {
             if (_instance != null && _instance != this)
             {
@@ -27,7 +32,8 @@ namespace Bastion.Runtime.Bootstrap
 
             _instance = this;
             DontDestroyOnLoad(gameObject);
-            battleRunner.Initialize(30);
+            if (!battleRunner.IsInitialized)
+                battleRunner.Initialize(30);
         }
 
         private void OnDestroy()
