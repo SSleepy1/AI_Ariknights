@@ -49,8 +49,7 @@ namespace Bastion.Tests.PlayMode
             runner.Initialize();
             runner.Tick += (_, duration) => tickDuration = duration;
 
-            for (int frame = 0; frame < 20 && !tickDuration.HasValue; frame++)
-                yield return null;
+            yield return WaitForCondition(() => tickDuration.HasValue);
 
             Assert.That(tickDuration.HasValue, Is.True);
             Assert.That(tickDuration.Value, Is.EqualTo(1.0 / 30.0).Within(1e-6));
@@ -93,8 +92,7 @@ namespace Bastion.Tests.PlayMode
             runner.Initialize(30);
             runner.Tick += (_, _) => tickCount++;
 
-            for (int frame = 0; frame < 20 && tickCount == 0; frame++)
-                yield return null;
+            yield return WaitForCondition(() => tickCount > 0);
 
             Assert.That(tickCount, Is.GreaterThan(0));
             Assert.That(runner.CurrentTick, Is.EqualTo(tickCount));
@@ -117,6 +115,52 @@ namespace Bastion.Tests.PlayMode
             Assert.That(second == null, Is.True);
         }
 
+        [Test]
+        public void Runner_ExposesInitializationState()
+        {
+            GameObject gameObject = CreateGameObject();
+            var runner = gameObject.AddComponent<BattleRunner>();
+            PropertyInfo property = typeof(BattleRunner).GetProperty("IsInitialized");
+
+            Assert.That(property, Is.Not.Null);
+            Assert.That(property.GetValue(runner), Is.False);
+            runner.Initialize();
+            Assert.That(property.GetValue(runner), Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator Bootstrap_OnEnableReclaimsInstanceAndReinitializesRunner()
+        {
+            GameObject first = CreateGameObject(false);
+            AddBootstrap(first);
+            var firstRunner = first.GetComponent<BattleRunner>();
+            var firstBootstrap = first.GetComponent<GameBootstrap>();
+            first.SetActive(true);
+            yield return null;
+
+            typeof(GameBootstrap)
+                .GetField("_instance", BindingFlags.NonPublic | BindingFlags.Static)
+                .SetValue(null, null);
+            typeof(BattleRunner)
+                .GetField("_clock", BindingFlags.NonPublic | BindingFlags.Instance)
+                .SetValue(firstRunner, null);
+            typeof(BattleRunner)
+                .GetField("_initialized", BindingFlags.NonPublic | BindingFlags.Instance)
+                .SetValue(firstRunner, false);
+
+            firstBootstrap.enabled = false;
+            firstBootstrap.enabled = true;
+            yield return null;
+
+            GameObject second = CreateGameObject(false);
+            AddBootstrap(second);
+            second.SetActive(true);
+            yield return null;
+
+            Assert.DoesNotThrow(() => firstRunner.SetPaused(false));
+            Assert.That(second == null, Is.True);
+        }
+
         [UnityTest]
         public IEnumerator TickSubscriberException_DisablesRunner()
         {
@@ -130,16 +174,16 @@ namespace Bastion.Tests.PlayMode
                 throw new InvalidOperationException("tick failure");
             };
             LogAssert.Expect(LogType.Exception, new Regex("InvalidOperationException: tick failure"));
+            long publishedTick = runner.CurrentTick;
 
-            for (int frame = 0; frame < 20 && !subscriberInvoked; frame++)
-                yield return null;
+            yield return WaitForCondition(() => subscriberInvoked);
 
             Assert.That(subscriberInvoked, Is.True);
             Assert.That(runner.enabled, Is.False);
-            long stoppedTick = runner.CurrentTick;
+            Assert.That(runner.CurrentTick, Is.EqualTo(publishedTick));
             yield return null;
             yield return null;
-            Assert.That(runner.CurrentTick, Is.EqualTo(stoppedTick));
+            Assert.That(runner.CurrentTick, Is.EqualTo(publishedTick));
         }
 
         private GameObject CreateGameObject(bool active = true)
@@ -157,6 +201,13 @@ namespace Bastion.Tests.PlayMode
             typeof(GameBootstrap)
                 .GetField("battleRunner", BindingFlags.NonPublic | BindingFlags.Instance)
                 .SetValue(bootstrap, runner);
+        }
+
+        private static IEnumerator WaitForCondition(Func<bool> condition)
+        {
+            double timeoutAt = Time.realtimeSinceStartupAsDouble + 1.0;
+            while (!condition() && Time.realtimeSinceStartupAsDouble < timeoutAt)
+                yield return null;
         }
     }
 }
