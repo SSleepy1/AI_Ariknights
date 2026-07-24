@@ -1,0 +1,32 @@
+* text=auto
+
+*.cs text eol=lf diff=csharp
+*.json text eol=lf
+*.md text eol=lf
+*.shader text eol=lf
+*.shadergraph text eol=lf
+*.uss text eol=lf
+*.uxml text eol=lf
+
+*.unity text eol=lf whitespace=-blank-at-eol
+*.prefab text eol=lf whitespace=-blank-at-eol
+*.asset text eol=lf whitespace=-blank-at-eol
+*.meta text eol=lf whitespace=-blank-at-eol
+*.mat text eol=lf whitespace=-blank-at-eol
+*.anim text eol=lf whitespace=-blank-at-eol
+*.controller text eol=lf whitespace=-blank-at-eol
+*.wlt text eol=lf whitespace=-blank-at-eol
+ProjectSettings/** whitespace=-blank-at-eol
+Assets/TutorialInfo/** whitespace=-blank-at-eol
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.fbx binary
+*.blend binary
+*.wav binary
+*.mp3 binary
+*.ogg binary
+*.ttf binary
+*.otf binary
