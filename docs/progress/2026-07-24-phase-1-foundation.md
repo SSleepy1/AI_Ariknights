@@ -4,7 +4,7 @@
 
 ## 完成范围
 
-阶段 1 已完成程序集边界、30 Hz 固定战斗时钟、网格坐标、四向方向、攻击范围、路径值对象、运行时 BattleRunner 和 Bootstrap 场景契约。关键任务提交范围为 `ee38cf2..4cb5c3d`，从 `ee38cf2`（建立 Bastion 程序集边界）到 `4cb5c3d`（强化单一 Bootstrap 与 Tick 失败保护）。
+阶段 1 已完成程序集边界、30 Hz 固定战斗时钟、网格坐标、四向方向、攻击范围、路径值对象、运行时 BattleRunner 和 Bootstrap 场景契约。阶段提交从 `ee38cf2`（建立 Bastion 程序集边界）到 `4cb5c3d`（强化单一 Bootstrap 与 Tick 失败保护），包含两端；阶段记录提交为 `00613b4`。
 
 ## 自动化验证
 
