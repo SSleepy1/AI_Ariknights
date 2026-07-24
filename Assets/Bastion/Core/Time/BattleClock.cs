@@ -60,8 +60,8 @@ namespace Bastion.Core.Time
             }
 
             double tickProgress = _accumulator / TickDuration;
-            int availableTicks = (int)Math.Floor(tickProgress);
-            int ticks = Math.Min(availableTicks, _maxTicksPerAdvance);
+            int availableTicks = (int)System.Math.Floor(tickProgress);
+            int ticks = System.Math.Min(availableTicks, _maxTicksPerAdvance);
             _accumulator = (tickProgress - ticks) * TickDuration;
             if (_accumulator < 0.0)
                 _accumulator = 0.0;
