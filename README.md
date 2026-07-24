@@ -1,39 +1,39 @@
 # Project Bastion
 
-Project Bastion is an original 3D grid-based tower-defense vertical slice inspired by the strategic structure of Arknights. It is a portfolio project focused on Unity client engineering rather than a recreation of Arknights content or presentation.
+Project Bastion 是一款原创 3D 网格塔防垂直切片，战略结构参考《明日方舟》。这是一个以 Unity 客户端工程能力为核心的作品集项目，不复刻《明日方舟》的具体内容或美术表现。
 
-## Status
+## 当前状态
 
-Design approved. Implementation planning is the next stage.
+设计规格已完成，等待中文规格最终审批。下一阶段是编写详细实施计划。
 
-## Target
+## 项目目标
 
 - Unity `2022.3.57f1c2`
 - Universal Render Pipeline `14.0.11`
-- Windows PC, 16:9, 60 FPS target
-- 8-10 weeks at 15-20 hours per week
+- Windows PC，16:9，目标 60 FPS
+- 开发周期 8-10 周，每周投入 15-20 小时
 
-## Planned Highlights
+## 计划亮点
 
-- 30 Hz fixed-step combat simulation
-- Grid deployment, directional ranges and capacity-based blocking
-- Stable multi-stage targeting and layered damage resolution
-- Six original agents, six enemy archetypes and three missions
-- Data-driven level, path and wave authoring
-- UI Toolkit level editor with preflight validation
-- EditMode and PlayMode test coverage
-- Restricted Lua skill scripting with local development reload
-- Local command replay and optional lightweight REST replay sharing
-- URP low-poly industrial presentation
+- 30 Hz 固定步长战斗模拟
+- 网格部署、四向攻击范围与容量式阻挡
+- 稳定的多级索敌与分层伤害结算
+- 6 名原创作战单位、6 类敌人与 3 个关卡
+- 数据驱动的关卡、路径和波次创作流程
+- 使用 UI Toolkit 开发关卡编辑器和配置预检工具
+- EditMode 与 PlayMode 自动化测试
+- 受限 Lua 技能脚本层与开发环境本地重载
+- 本地命令回放，以及可选的轻量 REST 回放分享
+- 基于 URP 的低模工业视觉表现
 
-## Documentation
+## 文档
 
-- [Approved design specification](docs/superpowers/specs/2026-07-24-project-bastion-design.md)
+- [已批准的完整设计规格](docs/superpowers/specs/2026-07-24-project-bastion-design.md)
 
-## Progress Policy
+## 进度管理
 
-Progress is committed and pushed at verified milestones. Generated Unity folders, local caches, builds, secrets and local database files are excluded from version control.
+项目会在通过验证的里程碑提交并推送进度。Unity 生成目录、本地缓存、构建产物、密钥和本地数据库不会进入版本控制。
 
-## Legal Notice
+## 合法性说明
 
-This project does not use Arknights characters, names, art, audio, UI assets, maps or story content. Third-party assets must have documented redistribution and commercial-use permissions.
+本项目不使用《明日方舟》的角色、名称、美术、音频、UI 资产、地图或剧情内容。所有第三方资产都必须具有明确的再分发和商业使用许可。

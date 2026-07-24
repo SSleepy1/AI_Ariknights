@@ -1,397 +1,403 @@
-# Project Bastion Design Specification
+# Project Bastion 完整设计规格
 
-Date: 2026-07-24
+日期：2026-07-24
 
-Status: Approved for implementation planning
+状态：已批准进入实施计划阶段
 
-Target role: Unity client engineering internship
+目标岗位：Unity 客户端开发实习
 
-## 1. Product Definition
+## 1. 项目定义
 
-Project Bastion is an original 3D grid-based tower-defense vertical slice inspired by the strategic structure of Arknights. It is designed as a portfolio project that demonstrates combat architecture, editor tooling, testability, debugging and performance analysis.
+Project Bastion 是一款原创 3D 网格塔防垂直切片，战略结构参考《明日方舟》。项目用于作品集展示，重点证明战斗架构、编辑器工具、可测试性、调试能力和性能分析能力。
 
-The project must not use Arknights characters, names, art, audio, UI, maps, story, trademarks or copied numerical tables. The visual identity is an original low-poly industrial rescue command system.
+项目不得使用《明日方舟》的角色、名称、美术、音频、UI、地图、剧情、商标或直接复制的数值表。项目采用原创的“低模工业救援指挥系统”视觉语言。
 
-### Constraints
+### 1.1 基本约束
 
-- Schedule: 8-10 weeks, 15-20 hours per week.
-- Platform: Windows PC, mouse-first controls, 16:9.
-- Engine: Unity 2022.3 LTS with URP 14.
-- Content: six agents, six enemy archetypes, three missions.
-- Presentation: original or properly licensed low-poly assets.
-- Priority: combat architecture and level tools over content quantity.
+- 开发周期：8-10 周，每周 15-20 小时。
+- 目标平台：Windows PC，鼠标优先，16:9。
+- 引擎：Unity 2022.3 LTS，URP 14。
+- 内容规模：6 名作战单位、6 类敌人、3 个关卡。
+- 美术策略：原创或具有明确商用授权的低模资产。
+- 核心优先级：战斗架构和关卡工具高于内容数量。
 
-### Core Loop
+### 1.2 核心循环
 
 ```mermaid
 flowchart LR
-    A[Select mission] --> B[Select squad]
-    B --> C[Read map and routes]
-    C --> D[Accumulate command points]
-    D --> E[Deploy and orient agents]
-    E --> F[Block, target and fight]
-    F --> G[Activate skills]
-    G --> H{Mission ended?}
-    H -- No --> D
-    H -- Victory --> I[Results and replay]
-    H -- Defeat --> J[Review and retry]
+    A[选择关卡] --> B[选择编队]
+    B --> C[观察地图与路线]
+    C --> D[积累指挥点数]
+    D --> E[部署单位并选择朝向]
+    E --> F[阻挡、索敌与战斗]
+    F --> G[释放技能]
+    G --> H{关卡是否结束}
+    H -- 否 --> D
+    H -- 胜利 --> I[结算与回放]
+    H -- 失败 --> J[复盘并重试]
 ```
 
-### Product Flow
+### 1.3 产品流程
 
-`Boot -> Main Menu -> Mission Select -> Squad -> Battle -> Result -> Mission Select`
+`启动 -> 主菜单 -> 关卡选择 -> 编队 -> 战斗 -> 结算 -> 关卡选择`
 
-Settings, pause, replay browser and credits are secondary screens.
+设置、暂停、回放浏览和制作信息属于辅助页面。
 
-### Explicit Non-Goals
+### 1.4 明确不做
 
-- Gacha, shop, base, story, account, chat or real-time multiplayer.
-- Character progression, equipment, potential or complex economy.
-- Mobile, WebGL, remote Addressables or production hot-update delivery.
-- Dynamic rerouting caused by ordinary deployed units.
-- Full Arknights class, branch, buff, elemental or visibility systems.
-- Large character roster, voice acting or costly cinematics.
+- 抽卡、商城、基地、剧情、账号、聊天和实时多人联机。
+- 角色升级、装备、潜能和复杂经济系统。
+- 移动端、WebGL、远程 Addressables 或生产级热更新。
+- 普通部署单位导致的动态改道。
+- 《明日方舟》完整职业分支、Buff、元素损伤和隐匿体系。
+- 大量角色、配音和高成本过场动画。
 
-## 2. Acceptance Criteria
+## 2. 项目验收标准
 
-- A clean Windows build completes the full flow from boot to results.
-- All three missions support victory, failure, pause, speed change, restart and exit.
-- A basic agent or enemy can be added mainly through authored configuration.
-- The level tool edits grids, routes and waves and detects invalid content before play.
-- Core domain rules have automated EditMode coverage and key flows have PlayMode smoke coverage.
-- Typical combat targets 60 FPS at 1080p with near-zero steady-state managed allocation.
-- Offline mode preserves the complete single-player game.
-- README evidence includes architecture, tests, performance measurements and operation instructions.
-- A 2-3 minute gameplay/tool video and a technical retrospective are produced.
+- 从干净存档启动的 Windows 构建可以完整进入关卡并完成结算。
+- 三个关卡都支持胜利、失败、暂停、倍速、重开和退出。
+- 新增基础单位或敌人主要通过配置完成，不需要修改核心战斗流程。
+- 关卡工具可以编辑网格、路线和波次，并在运行前发现非法内容。
+- 核心领域规则具有 EditMode 自动化测试，关键流程具有 PlayMode 冒烟测试。
+- 典型战斗以 1080p、60 FPS 为目标，稳定阶段托管内存分配接近 0 B/frame。
+- 离线状态不影响完整单机流程。
+- README 提供架构、测试、性能数据和运行说明。
+- 产出 2-3 分钟演示视频和一份技术复盘。
 
-## 3. Architecture
+## 3. 技术架构
 
-Project tier: small complete game. Use pure C# domain logic, ScriptableObject-authored static configuration and thin MonoBehaviour presentation bridges. Avoid a general-purpose framework.
+项目级别定义为“小型完整游戏”。采用纯 C# 领域逻辑、ScriptableObject 静态配置和薄 MonoBehaviour 表现桥接，不搭建通用商业框架。
 
 ```mermaid
 flowchart TB
-    Boot[GameBootstrap] --> Flow[Application and scene flow]
-    Flow --> Battle[Battle application layer]
-    Battle --> Domain[Pure C# combat domain]
-    Domain --> Config[ScriptableObject configuration]
-    Battle --> View[MonoBehaviour presentation]
-    Battle --> Replay[Command replay]
-    Script[Restricted Lua layer] --> Domain
-    Editor[Level editor and validators] --> Config
-    Tests[EditMode tests] --> Domain
-    Network[Optional replay API] --> Replay
+    Boot[GameBootstrap] --> Flow[应用与场景流程]
+    Flow --> Battle[战斗应用层]
+    Battle --> Domain[纯 C# 战斗领域]
+    Domain --> Config[ScriptableObject 配置]
+    Battle --> View[MonoBehaviour 表现层]
+    Battle --> Replay[命令回放]
+    Script[受限 Lua 脚本层] --> Domain
+    Editor[关卡编辑器与校验器] --> Config
+    Tests[EditMode 测试] --> Domain
+    Network[可选回放 API] --> Replay
 ```
 
-### Assemblies
+### 3.1 程序集划分
 
-| Assembly | Responsibility | Dependencies |
+| 程序集 | 职责 | 依赖 |
 |---|---|---|
-| `Bastion.Core` | Common value types, time abstractions, result and DTO types | None |
-| `Bastion.Gameplay` | Grid, routes, combat, skills, waves and replay domain | Core |
-| `Bastion.Scripting` | MoonSharp host, restricted bindings and development reload | Core, Gameplay, MoonSharp |
-| `Bastion.Runtime` | Bootstrap, scene integration, input, views, pools and audio | Core, Gameplay, Scripting, Unity |
-| `Bastion.UI` | Frontend, squad, HUD, results and settings | Core, Runtime |
-| `Bastion.Editor` | Level editor and validators | Gameplay, Runtime; Editor only |
-| `Bastion.Tests` | EditMode domain tests | Core, Gameplay, Scripting |
+| `Bastion.Core` | 通用值类型、时间抽象、结果类型和 DTO | 无 |
+| `Bastion.Gameplay` | 网格、路径、战斗、技能、波次和回放领域 | Core |
+| `Bastion.Scripting` | MoonSharp 宿主、受限绑定和开发环境重载 | Core、Gameplay、MoonSharp |
+| `Bastion.Runtime` | Bootstrap、场景接入、输入、视图、对象池和音频 | Core、Gameplay、Scripting、Unity |
+| `Bastion.UI` | 前端、编队、HUD、结算和设置 | Core、Runtime |
+| `Bastion.Editor` | 关卡编辑器和配置校验 | Gameplay、Runtime，仅 Editor |
+| `Bastion.Tests` | EditMode 领域测试 | Core、Gameplay、Scripting |
 
-The optional backend lives outside Unity at `Server/Bastion.ReplayApi`.
+可选后端放在 Unity 工程之外的 `Server/Bastion.ReplayApi`。
 
-### Data Ownership
+### 3.2 数据归属
 
-ScriptableObjects contain authored static definitions: agents, enemies, skills, levels, waves, balance and audio catalogs. Pure C# objects contain per-session mutable state: battle, grid, actors, wave scheduler, deployment, targeting, damage, skills and replay. MonoBehaviours own Unity integration only: Transform, Animator, rendering, particles, audio and input raycasts.
+ScriptableObject 只保存创作阶段的静态定义，包括单位、敌人、技能、关卡、波次、平衡参数和音频目录。纯 C# 对象保存单局可变状态，包括战斗、网格、角色、波次调度、部署、索敌、伤害、技能和回放状态。MonoBehaviour 只负责 Unity 接入，包括 Transform、Animator、渲染、粒子、音频和输入射线。
 
-Runtime and replay persistence use stable string IDs, never Unity instance IDs.
+运行时和回放持久化使用稳定字符串 ID，不使用 Unity Instance ID。
 
-### Communication
+### 3.3 通信规则
 
-- Direct method calls for ordered commands such as deploy, retreat and activate skill.
-- C# events for one-to-many state notifications to UI and presentation.
-- Interfaces only for real replacement seams such as clock, random source, save store and HTTP client.
-- No global event bus, service locator or interface around every class.
-- `GameBootstrap` is the only composition root and explicitly owns initialization order.
+- 部署、撤退和释放技能等有顺序要求的命令使用直接方法调用。
+- 状态变化通知 UI 和表现层时使用 C# 事件。
+- 只在真实替换边界使用接口，例如时钟、随机源、存档和 HTTP 客户端。
+- 不使用全局 EventBus、Service Locator，也不为每个类强行创建接口。
+- `GameBootstrap` 是唯一组合根，显式控制初始化顺序。
 
-### Scene Contracts
+### 3.4 场景契约
 
-`Bootstrap.unity` contains `AppRoot`, `GameBootstrap`, scene flow, save and audio hosts. `Frontend.unity` contains frontend and UI roots. `Battle.unity` contains the installer, runner, presenters, pools, replay controller, camera, lighting and HUD. Mission content is instantiated from `LevelDefinition`; battle scenes are not duplicated per mission.
+`Bootstrap.unity` 包含 `AppRoot`、`GameBootstrap`、场景流程、存档和音频宿主。`Frontend.unity` 包含前端和 UI 根节点。`Battle.unity` 包含战斗安装器、运行器、表现器、对象池、回放控制器、相机、灯光和 HUD。
 
-## 4. Combat Simulation
+各关卡不复制完整战斗场景。`Battle.unity` 根据 `LevelDefinition` 实例化关卡内容。
 
-### Time
+## 4. 战斗模拟
 
-- Domain simulation advances at fixed 30 Hz, independent of render rate.
-- `1x` and `2x` alter simulation consumption; pause stops domain time while UI remains responsive.
-- Selecting an agent enters 0.5x tactical slow time.
-- Commands carry logical tick numbers.
-- Random behavior uses a seeded, injected random source.
+### 4.1 时间系统
 
-### Grid and Deployment
+- 领域模拟以固定 30 Hz 推进，与渲染帧率分离。
+- `1x` 和 `2x` 改变模拟推进倍率；暂停停止领域时间，但 UI 继续响应。
+- 选择待部署单位或场上单位时进入 `0.5x` 战术慢速。
+- 玩家命令记录逻辑帧编号。
+- 所有随机行为使用注入的、带种子的随机源。
 
-Grid types are `Ground`, `HighGround`, `Blocked`, `Entry`, `Goal` and optional `Hazard`. Deployable terrain is declared by unit data rather than inferred from a class label.
+### 4.2 网格与部署
 
-Deployment is select, preview legal cells, place, choose one of four orientations and confirm. Attack ranges are discrete cell templates rotated by orientation. Orientation is locked until retreat and redeployment. One regular unit occupies one cell.
+格子类型包括 `Ground`、`HighGround`、`Blocked`、`Entry`、`Goal` 和可选的 `Hazard`。单位可以部署在哪些地形由单位配置声明，不根据职业名称硬编码。
 
-### Paths and Waves
+部署流程为：选择单位、预览合法格、放置、选择四方向之一、确认。攻击范围由离散格子模板组成，并根据朝向旋转。部署后朝向锁定，只有撤退并重新部署才能改变。每个普通格子最多部署一个单位。
 
-Each enemy binds to an authored route of `Move` and optional `Stop` nodes from an entry to a goal. Routes support multiple entries and goals, preview lines, timed waves, kill-gated waves and kill-or-timeout waves.
+### 4.3 路径与波次
 
-New ground routes use red preview lines and aerial routes use yellow lines. A route is shown 3-5 seconds before first movement. Elite enemies may spawn early and wait visibly.
+每个敌人绑定一条作者配置的路线。路线从入口到目标，由 `Move` 节点和可选的 `Stop` 节点组成。系统支持多个入口与目标、路线预览、定时波次、清场触发波次，以及“清场或超时”触发波次。
 
-Target priority uses remaining authored route length, not straight-line distance to the goal.
+新地面路线用红色预告，飞行路线用黄色预告。路线第一次启用前显示 3-5 秒。精英敌人可以提前出生并在场上待机，让玩家读取信息并调整防线。
 
-### Command Points
+索敌使用“剩余路径长度”，而不是敌人到目标点的直线距离。
 
-- Starting CP is level-authored, normally 10.
-- Natural recovery is 1 CP per second.
-- Maximum CP is 99.
-- Default simultaneous deployment limit is six.
+### 4.4 指挥点数
 
-Deployment cost multipliers are `1.0`, `1.5` and `2.0` for the first, second and subsequent deployments, rounded down. A normal voluntary retreat refunds:
+指挥点数暂称为 CP。
 
-`floor(min(current cost * 0.5, base cost))`
+- 初始 CP 由关卡配置，普通关默认为 10。
+- 自然恢复速度为每秒 1 CP。
+- CP 上限为 99。
+- 默认同时部署上限为 6。
 
-Defeat refunds nothing. Both defeat and retreat advance the cost tier and begin redeployment cooldown. Normal cooldown is 35 seconds; mobile units use 12 seconds.
+单位首次、第二次和后续部署的费用倍率分别为 `1.0`、`1.5` 和 `2.0`，结果向下取整。普通单位主动撤退返还：
 
-### Blocking
+`floor(min(本次部署费用 * 0.5, 基础部署费用))`
 
-Blocking is capacity-based and separate from collision and pathfinding. Friendly units expose block capacity; ground enemies expose block demand. A relation is created only when remaining capacity covers demand.
+被击倒不返费。撤退和被击倒都会提高下一次部署的费用层数，并进入再部署冷却。普通单位冷却为 35 秒，机动单位为 12 秒。
 
-Blocked enemies pause their existing route, attack their blocker and continue the same route after release. A blocker prioritizes enemies it blocks in relation creation order. Excess enemies pass through. Flying enemies cannot be normally blocked. The elite enemy uses demand two.
+### 4.5 阻挡
 
-### Skills
+阻挡是独立于碰撞和寻路的容量系统。友方单位具有阻挡容量，地面敌人具有阻挡需求。只有单位剩余容量大于或等于敌人需求时，才能建立阻挡关系。
 
-Energy charge types are automatic, attack and attacked. Trigger types are manual, automatic and deployment-triggered. Skills use:
+被阻挡敌人暂停原有路线并攻击阻挡者，关系解除后继续原路线。阻挡者优先攻击自己阻挡的敌人，并按建立关系的先后排序。超出容量的敌人继续通过。飞行敌人不能被普通单位阻挡。精英敌人的阻挡需求为 2。
+
+### 4.6 技能与技力
+
+技力回复类型包括自动回复、攻击回复和受击回复。触发类型包括手动触发、自动触发和部署触发。技能状态为：
 
 `Charging -> Ready -> Casting -> Active -> Recovering -> Charging`
 
-Active skills do not charge. Attack charge occurs once per completed attack event, not per damage hit. Attacked charge occurs per incoming attack event even when final damage is zero. Automatic skills remain ready if no valid target exists.
+技能激活期间停止充能。攻击回复按一次完整攻击事件计算，不按伤害段数计算。受击回复按一次受到攻击事件计算，即使最终伤害为零也可触发。自动技能没有合法目标时保持 `Ready`。
 
-Each agent has one skill. Two skills use Lua to compose effects while C# retains charge, legality, state transition and mutation authority.
+每名单位只有一个技能。两个技能使用 Lua 编排效果，但充能、合法性、状态转换和实际状态修改仍由 C# 控制。
 
-### Damage and Speed
+### 4.7 伤害与攻速
 
-Supported damage types are physical, energy and rare true damage.
+项目支持物理、能量和少量真实伤害。
 
 ```text
-physical = max(attack * multiplier - defense, attack * multiplier * 0.05)
-energy   = max(attack * multiplier * (1 - resistance / 100), attack * multiplier * 0.05)
-true     = attack * multiplier
+物理伤害 = max(攻击力 * 攻击倍率 - 防御力, 攻击力 * 攻击倍率 * 0.05)
+能量伤害 = max(攻击力 * 攻击倍率 * (1 - 抗性 / 100), 攻击力 * 攻击倍率 * 0.05)
+真实伤害 = 攻击力 * 攻击倍率
 ```
 
-The initial modifier pipeline is base value, flat additions, additive percentage bonuses, independent attack multiplier, defense/resistance, minimum damage and final result. Full Arknights modifier layering is out of scope.
+第一版属性修改顺序为：基础值、固定加成、同层百分比加成相加、独立攻击倍率、防御或抗性、最低伤害、最终结果。不实现《明日方舟》的完整属性叠加体系。
 
-Attack interval is:
+攻击间隔公式为：
 
-`(base interval + flat interval modifier) * 100 / clamp(100 + speed modifier, 20, 600)`
+`(基础攻击间隔 + 固定间隔修正) * 100 / clamp(100 + 攻速修正, 20, 600)`
 
-### Attacks and Targeting
+### 4.8 攻击与索敌
 
-Attack flow is `Search -> Lock -> Windup -> Fire -> Hit -> Recovery`. Targets lock at windup. Immediate attacks resolve on fire. Projectiles resolve on hit using an attack snapshot captured on fire. Animation presents domain results and never independently decides damage.
+攻击流程为 `Search -> Lock -> Windup -> Fire -> Hit -> Recovery`。目标在前摇开始时锁定。即时攻击在发射帧结算。投射物在命中帧结算，并使用发射时记录的攻击属性快照。动画只表现领域结果，不能独立决定伤害。
 
-Friendly target ordering:
+我方索敌顺序：
 
-1. Validity and target-layer filtering.
-2. Enemies blocked by the attacker.
-3. Unit-specific priority.
-4. Taunt level.
-5. Shortest remaining route.
-6. Stable spawn sequence.
+1. 合法性和目标层过滤。
+2. 自己正在阻挡的敌人。
+3. 单位特殊优先级。
+4. 嘲讽等级。
+5. 剩余路径最短。
+6. 稳定出生序号。
 
-Enemy target ordering:
+敌方索敌顺序：
 
-1. The unit blocking this enemy.
-2. Enemy-specific priority.
-3. Taunt level.
-4. Most recently deployed valid unit.
-5. Stable entity sequence.
+1. 阻挡自己的单位。
+2. 敌人特殊优先级。
+3. 嘲讽等级。
+4. 最后部署的合法单位。
+5. 稳定实体序号。
 
-Healing targets wounded valid allies by lowest health ratio, greatest missing health and stable sequence.
+治疗索敌顺序为：未满血合法友军、当前生命比例最低、缺失生命值最多、稳定实体序号。
 
-## 5. Content
+## 5. 内容设计
 
-### Agents
+### 5.1 六名作战单位
 
-| Agent | Role | Cost / Block | Skill | System demonstrated |
+项目中的可部署角色统一称为 Agent，不使用原作角色和职业命名。
+
+| 单位 | 定位 | 费用 / 阻挡 | 技能 | 主要验证系统 |
 |---|---|---|---|---|
-| Pathfinder | Opening economy and defense | 8 / 2 | Auto-charge 12; manually gain 6 CP | Natural and skill economy |
-| Reclaimer | Kill economy and mobile damage | 9 / 1 | Gain 1 CP on own kill; attack-charge empowered hit | Kill ownership, attack charge, retreat |
-| Bulwark | Main defender | 17 / 3 | Attacked-charge mitigation and temporary +1 block | Threat, capacity and attacked charge |
-| Skywatch | Elevated physical output | 11 / 0 | Attack-charge automatic double shot; aerial priority | Aerial targeting and multi-hit attack |
-| Arcweaver | Elevated energy area output | 18 / 0 | Manual area damage and slow | Energy, splash and status |
-| Lifeline | Elevated single-target healing | 14 / 0 | Automatic emergency heal below 40% health | Healing selection and conditional trigger |
+| `Pathfinder` | 开局经济与基础防守 | 8 / 2 | 自动回复 12，手动获得 6 CP | 自然回费、技能回费 |
+| `Reclaimer` | 击杀经济与机动输出 | 9 / 1 | 自己击杀获得 1 CP；攻击回复强化攻击 | 击杀归属、攻击回复、撤退 |
+| `Bulwark` | 主防线承伤 | 17 / 3 | 受击回复，获得减伤并临时阻挡 +1 | 仇恨、阻挡容量、受击回复 |
+| `Skywatch` | 高台物理输出 | 11 / 0 | 攻击回复自动二连射；优先空中 | 对空索敌、多段攻击 |
+| `Arcweaver` | 高台能量群攻 | 18 / 0 | 手动范围伤害与减速 | 能量伤害、溅射、状态效果 |
+| `Lifeline` | 高台单体治疗 | 14 / 0 | 友军低于 40% 生命时自动强化治疗 | 治疗索敌、条件自动触发 |
 
-Bulwark and Arcweaver effects are Lua-authored through restricted commands.
+`Bulwark` 和 `Arcweaver` 的技能效果通过受限 Lua 命令编排。
 
-### Enemies
+### 5.2 六类敌人
 
-| Enemy | Behavior | System tested |
+| 敌人 | 行为 | 主要测试内容 |
 |---|---|---|
-| Drifter | Standard ground melee | Baseline defense |
-| Rusher | Low health, high speed, groups | Timing and block overflow |
-| Ironhide | High defense, low resistance | Damage-type selection |
-| Wasp | Flying and unblockable | Aerial coverage |
-| Bombardier | Ranged, normally attacks latest deployment | Deployment-order threat management |
-| Siegebreaker | Elite, block demand two, defender debuff | Skill timing and capacity pressure |
+| `Drifter` | 标准地面近战 | 基础防线 |
+| `Rusher` | 低生命、高速度、成群出现 | 部署时机与阻挡溢出 |
+| `Ironhide` | 高防御、低抗性 | 伤害类型选择 |
+| `Wasp` | 飞行、不可阻挡 | 对空覆盖 |
+| `Bombardier` | 远程攻击，通常攻击最后部署者 | 部署顺序与仇恨管理 |
+| `Siegebreaker` | 精英，阻挡需求 2，削弱阻挡者 | 技能时机与阻挡压力 |
 
-Enemy states are `Spawn`, `Waiting`, `Moving`, `Blocked/Attacking`, `Dead` and `ReachGoal`. Wasp skips blocking.
+敌人状态包括 `Spawn`、`Waiting`、`Moving`、`Blocked/Attacking`、`Dead` 和 `ReachGoal`。`Wasp` 跳过阻挡状态。
 
-### Missions
+### 5.3 三个关卡
 
-1. **Establish the Line**: route preview, CP, ground/elevated deployment, orientation, block capacity, economy skill and retreat. Fixed four-agent squad; no armor, flight or ranged enemies; 3 life; about five minutes.
-2. **Fire Discipline**: energy versus high defense, area damage, flight, healing and attack-charge skills. All agents; routes merge into one fire zone; 3 life; six to seven minutes.
-3. **Deployment Order**: enemy ranged threat, concurrent routes, attacked-charge defense, redeployment and the two-capacity elite. Elite is previewed while waiting; 1 life; seven to eight minutes.
+1. **建立防线**：教授路线预告、CP、地面/高台部署、朝向、阻挡、经济技能和撤退。使用固定四人编队，不出现护甲、飞行和远程敌人；3 点生命；约 5 分钟。
+2. **火力分工**：教授能量伤害对抗高防、群攻、飞行、治疗和攻击回复。开放全部单位，两路在火力区汇流；3 点生命；约 6-7 分钟。
+3. **部署顺序**：教授敌方远程仇恨、并发路线、受击回复、防线调度和阻挡需求为 2 的精英。精英会提前出现并待机；1 点生命；约 7-8 分钟。
 
-Mission grading is victory with leaks for two stars and victory without life loss for three stars. Time, remaining CP, deployment, retreat and skill counts are leaderboard metadata only.
+通关但漏怪为二星，无漏怪通关为三星。通关时间、剩余 CP、部署次数、撤退次数和技能释放次数只作为排行榜元数据，不影响星级。
 
-## 6. Authoring and Debug Tools
+## 6. 关卡创作与调试工具
 
-### Assets
+### 6.1 数据资产
 
-Primary authored types are `AgentDefinition`, `EnemyDefinition`, `SkillDefinition` and `LevelDefinition`. Waves and spawn groups remain nested in the level asset to avoid asset fragmentation.
+主要创作数据包括 `AgentDefinition`、`EnemyDefinition`、`SkillDefinition` 和 `LevelDefinition`。波次和生成组内嵌在关卡资产中，避免产生大量零散 ScriptableObject。
 
-### Bastion Level Editor
+### 6.2 Bastion Level Editor
 
-A UI Toolkit EditorWindow provides:
+使用 UI Toolkit 开发一个 EditorWindow，提供：
 
-- Scene View grid painting with click, box, fill and mirror operations.
-- Route authoring with move/stop nodes, arrows, node indices and movement preview.
-- A simplified wave list and time bar with spawn density summaries.
-- Validation results with error, warning and info severity and click-to-locate behavior.
-- Unity Undo integration and single-wave preview.
+- Scene View 网格绘制，支持点击、框选、填充和镜像。
+- 路径创作，支持 Move/Stop 节点、箭头、节点编号和移动预览。
+- 简化的波次列表与时间条，并显示生成密度汇总。
+- Error、Warning、Info 三级校验报告，点击问题可以定位。
+- Unity Undo 支持和单波预览。
 
-It is not a generic graph editor or runtime user level editor.
+该工具不是通用节点图框架，也不是玩家运行时关卡编辑器。
 
-### Validation
+### 6.3 配置校验
 
-Build-blocking checks cover unique non-empty IDs, required assets, valid Lua entry points, replay and level versions, route entry/goal integrity, traversable cells, movement-type compatibility, nonnegative finite timing, nonempty spawn groups, valid end conditions, required counter-capabilities and valid tutorial references.
+会阻止构建的错误包括：ID 为空或重复、必要资产缺失、Lua 入口无效、版本缺失、路径起终点非法、路径经过不可通行格、移动类型与路径不匹配、时间参数非法、生成组为空、波次无法结束、关卡缺少必要对策单位，以及教学步骤引用不存在。
 
-Warnings cover weak route preview time, missing recommended damage/target capabilities and suspicious balance ranges.
+警告包括：路线预告时间不足、编队缺少推荐伤害或目标能力，以及疑似异常的平衡参数。
 
-### Runtime Diagnostics
+### 6.4 运行时诊断
 
-Development-only overlays show logical tick, seed, CP, lives, waves, routes, remaining path, block relations, attack range, current target and target sorting, damage breakdown, skill state, pool use and replay checksums. Paused simulation supports one-tick stepping.
+开发环境调试层显示逻辑帧、种子、CP、生命、波次、路径、剩余路径、阻挡关系、攻击范围、当前目标、索敌排序、伤害明细、技能状态、对象池使用和回放校验值。暂停时支持单步推进一个逻辑帧。
 
-Per-session development statistics can export JSON or CSV for wave timing, unit damage/healing/tanking, CP flow, block overflow, peak active enemies, frame time and allocation.
+单局开发统计可以导出 JSON 或 CSV，包括波次时间、单位伤害/治疗/承伤、CP 流动、阻挡溢出、最高同屏敌人、帧时间和内存分配。
 
-## 7. Lua and Replay Networking
+## 7. Lua 与回放联网
 
-### Restricted Lua
+### 7.1 受限 Lua 脚本层
 
-Use MoonSharp for a learning-sized scripting layer: two skills and one optional level event, with development-only manual reload.
+使用 MoonSharp 建立学习性质的轻量脚本层：两个技能和一个可选关卡事件，并支持开发环境手动重载。
 
-Lua can request approved effects such as damage, heal, status and block-capacity change through a restricted context. It cannot access GameObjects, Transforms, files, network, reflection or arbitrary battle state. It never runs in per-frame or normal attack hot paths.
+Lua 只能通过受限上下文请求造成伤害、治疗、添加状态和修改阻挡容量等白名单效果。Lua 不能访问 GameObject、Transform、文件、网络、反射或任意战斗状态，也不能进入每帧和普通攻击热路径。
 
-Load and calls validate entry points and catch exceptions. A failed call logs script ID, version, tick and line, cancels that effect and leaves battle running. Replay rejects script-version mismatch.
+脚本加载和调用时验证入口函数并捕获异常。调用失败时记录脚本 ID、版本、逻辑帧和行号，取消本次效果但保持战斗继续。脚本版本不一致时拒绝播放回放。
 
-Production resource/code hot update is explicitly deferred to a separate future lab, preferably YooAsset plus HybridCLR for a domestic mobile-client learning track.
+生产级资源/代码热更新不属于主项目范围。以后可以单独建立 `YooAsset + HybridCLR` 专项实验。
 
-### Replay
+### 7.2 回放
 
-Replay records level and script versions, game version, seed, squad and tick-stamped deploy, retreat, skill and speed commands. Lightweight state hashes detect divergence. Same-version Windows replay is the target; cross-version compatibility is not.
+回放记录关卡版本、脚本版本、游戏版本、随机种子、编队，以及带逻辑帧的部署、撤退、技能和倍速命令。系统使用轻量状态哈希检测回放偏差。目标是同版本 Windows 构建可回放，不做跨版本兼容。
 
-Local replay is P1. Optional HTTP sharing is P2 and limited to upload, list, download and per-level leaderboard through ASP.NET Core Minimal API and SQLite. No account system or serious anti-cheat is claimed.
+本地回放属于 P1。可选 HTTP 分享属于 P2，只包括 ASP.NET Core Minimal API + SQLite 实现的上传、列表、下载和分关卡排行榜。不做账号系统，也不声称可靠反作弊。
 
-Networking is offline-first: 10-second timeout, manual list retry, no automatic upload retry, response size/version/command validation and no impact on single-player when unavailable.
+联网遵循离线优先：10 秒超时、列表手动重试、上传不自动重试、校验响应大小/版本/命令数量，服务器不可用时不影响单机。
 
-## 8. UI and Presentation
+## 8. UI 与视觉表现
 
-Runtime UI uses UGUI and TextMeshPro; the editor uses UI Toolkit. Reference resolution is 1920x1080 with support for common 16:9 resolutions.
+运行时 UI 使用 UGUI + TextMeshPro，编辑器使用 UI Toolkit。参考分辨率为 1920x1080，支持常见 16:9 分辨率。
 
-The original visual language is low-poly industrial rescue command: charcoal and cool gray foundations, warm orange commands, cyan energy, teal healing, red-orange ground danger and yellow-white aerial routes. Do not mimic Arknights iconography, layouts or branding.
+原创视觉语言为“低模工业救援指挥”：炭黑和冷灰作为底色，暖橙用于主要操作，青蓝用于能量，青绿用于治疗，红橙用于地面危险路线，黄白用于飞行路线。不得模仿《明日方舟》的图标、布局和品牌表达。
 
-The battle HUD places mission/enemy/life data at top-left, pause/speed at top-right and deployable agents/CP at bottom. Selecting an actor shows stats, range, skill and retreat. Deployment gives legal/illegal overlays, ghost preview, orientation, impact feedback and distinct retreat versus defeat presentation.
+战斗 HUD 左上显示关卡、敌人进度和生命，右上显示暂停与倍速，底部显示待部署单位和 CP。选中单位后显示属性、范围、技能和撤退。部署过程提供合法/非法覆盖层、模型幽灵、朝向预览和落地反馈；撤退与被击倒使用不同表现。
 
-Use a fixed oblique perspective camera. URP presentation uses one main light, baked environment lighting, restrained real-time shadows and a global Volume with ACES, light bloom, color adjustment and minimal vignette. No gameplay depth of field. Custom rendering is limited to grid overlay and selection highlight if simpler mesh/material solutions are insufficient.
+使用固定斜俯视透视相机。URP 使用一个主光源、烘焙环境光、受控实时阴影，以及包含 ACES、轻量 Bloom、Color Adjustments 和极弱 Vignette 的全局 Volume。战斗中不使用景深。自定义渲染最多用于网格覆盖层和选中高亮，优先使用更简单的 Mesh/材质方案。
 
-The minimum audio set includes menu and battle music, UI actions, deploy/retreat/CP/skill feedback, physical/energy/heal hits, enemy death/leak and result cues. All assets require documented licenses in `THIRD_PARTY_NOTICES.md`.
+最小音频集合包括菜单和战斗音乐、UI 操作、部署/撤退/CP/技能反馈、物理/能量/治疗命中、敌人死亡/漏怪和胜负提示。所有资产许可证记录在 `THIRD_PARTY_NOTICES.md`。
 
-## 9. Reliability, Testing and Performance
+## 9. 可靠性、测试与性能
 
-### Tests
+### 9.1 自动化测试
 
-Plan 35-50 EditMode tests for coordinates, ranges, routes, clock, damage, speed, targeting, threat, blocking, CP, deployment costs, skill charge, waves, results, replay, Lua boundaries and save handling.
+计划编写 35-50 个 EditMode 测试，覆盖坐标、范围、路径、时钟、伤害、攻速、索敌、仇恨、阻挡、CP、部署费用、技力、波次、胜负、回放、Lua 边界和存档。
 
-Plan 6-10 PlayMode tests for bootstrap, scene initialization, deployment presentation, complete enemy path, pause/speed, results, short replay and pool reset.
+计划编写 6-10 个 PlayMode 测试，覆盖 Bootstrap、场景初始化、部署表现、敌人完整路径、暂停/倍速、结算、短回放和对象池重置。
 
-All content validators run before candidate builds. Manual acceptance covers interaction clarity, soft locks, pause/restart, retreat/defeat feedback, route fairness, offline behavior and Lua failure isolation.
+所有候选构建前运行内容校验。人工验收覆盖交互清晰度、软锁、暂停/重开、撤退/击倒反馈、路线公平性、离线行为和 Lua 异常隔离。
 
-### Performance Targets
+### 9.2 性能目标
 
-- 1080p at 60 FPS on the documented test machine.
-- Typical main thread below 12 ms and GPU below 14 ms.
-- Near-zero steady-state managed allocation in battle.
-- Stress budget: 50 enemies, 6 agents, 30 projectiles and 40 short VFX.
-- Draw-call goal near or below 150, validated rather than assumed.
+- 在明确记录的测试机器上，以 1080p、60 FPS 为目标。
+- 典型主线程低于 12 ms，GPU 低于 14 ms。
+- 战斗稳定阶段托管分配接近 0 B/frame。
+- 压测规模：50 个敌人、6 个单位、30 个投射物和 40 个短时 VFX。
+- Draw Call 目标约 150 以下，但必须以实际测量为准。
 
-One `BattleRunner` advances domain simulation. Domain actors have no MonoBehaviour Update. Views interpolate active state. Target search runs at controlled simulation cadence using spatial buckets/registries. Enemies, projectiles, damage numbers, common VFX and overlays are pooled. Hot paths avoid LINQ, closures, repeated component lookup and release-build log formatting.
+只有一个 `BattleRunner` 推进领域模拟。领域角色不拥有 MonoBehaviour Update。View 对活动状态做插值。索敌按受控模拟频率运行并使用空间桶或注册表。敌人、投射物、伤害数字、常用 VFX 和覆盖层使用对象池。热路径避免 LINQ、闭包、重复组件查找和发布构建中的日志字符串构造。
 
-Optimization is Profiler-driven; Jobs, Burst and ECS are not planned without measured need.
+性能优化必须由 Profiler 证据驱动。没有实际热点时不引入 Jobs、Burst 或 ECS。
 
-### Persistence and Failure Handling
+### 9.3 存档与故障处理
 
-Save data contains version, settings, mission progress, best results, anonymous client ID and local replay index. Writes use temporary file plus replacement. Corruption preserves a backup and restores defaults. Mid-battle state is not saved.
+存档只包含版本、设置、关卡进度、最佳成绩、匿名客户端 ID 和本地回放索引。写入时先保存临时文件再替换。损坏时保留备份并恢复默认值。不保存战斗中途状态。
 
-Scene loading and HTTP use the simplest Unity-owned asynchronous mechanisms with explicit cancellation ownership. UniTask is not introduced. DOTween may animate UI but never drives combat state.
+场景加载和 HTTP 使用最简单的 Unity 异步机制，并明确取消责任。项目不引入 UniTask。DOTween 可以驱动 UI 动效，但不能驱动战斗状态。
 
-## 10. Schedule and Scope Control
+## 10. 进度计划与范围控制
 
-| Week | Goal | Verified increment |
+| 周次 | 目标 | 可验证增量 |
 |---|---|---|
-| 1 | Repository and domain foundation | Git, assemblies, bootstrap, 30 Hz clock, grid/path values, tests |
-| 2 | Enemy movement and basic combat | Routes, state machine, targeting, attacks, damage, gizmos |
-| 3 | Deployment and blocking | CP, placement, orientation, retreat/redeploy, block and threat |
-| 4 | Agents and skills | Six graybox agents, charge types, healing, statuses and pools |
-| 5 | First vertical slice | Mission one, HUD, tutorial, outcomes, pause/speed/restart |
-| 6 | Tooling and content | Level editor MVP, route/wave editing, validators, mission two |
-| 7 | Complete product loop | Mission three, frontend, squad, settings, results and save |
-| 8 | Lua, local replay and profiling | Restricted scripts, replay and stress optimization |
-| 9 | Optional network and polish | Minimal API, URP, VFX, audio and UI motion |
-| 10 | Portfolio delivery | Builds, regression, README, report, video and retrospective |
+| 第 1 周 | 仓库与领域基础 | Git、程序集、Bootstrap、30 Hz 时钟、网格/路径值类型、测试 |
+| 第 2 周 | 敌人移动与基础战斗 | 路径、状态机、索敌、攻击、伤害、Gizmo |
+| 第 3 周 | 部署与阻挡 | CP、放置、朝向、撤退/再部署、阻挡和仇恨 |
+| 第 4 周 | 单位与技能 | 6 个灰盒单位、技力回复、治疗、状态和对象池 |
+| 第 5 周 | 第一关垂直切片 | 第一关、HUD、教学、胜负、暂停/倍速/重开 |
+| 第 6 周 | 工具与内容 | 关卡编辑器 MVP、路径/波次、校验器、第二关 |
+| 第 7 周 | 完整产品闭环 | 第三关、前端、编队、设置、结算和存档 |
+| 第 8 周 | Lua、本地回放与性能 | 受限脚本、回放和压测优化 |
+| 第 9 周 | 可选联网与表现打磨 | Minimal API、URP、VFX、音频和 UI 动效 |
+| 第 10 周 | 作品集交付 | 构建、回归、README、报告、视频和复盘 |
 
-### Milestones
+### 10.1 里程碑
 
-- **M1, week 3:** spawn, route, deploy, orient, block, target, attack, leak/death, retreat and redeploy.
-- **M2, week 5:** mission one completes from frontend to result and can fail/restart.
-- **M3, week 7:** all content and product flow work; feature scope freezes.
-- **M4, week 9:** portfolio candidate has evidence for Lua/replay/performance and principal presentation.
+- **M1，第 3 周**：生成、移动、部署、朝向、阻挡、索敌、攻击、漏怪/死亡、撤退和再部署全部连通。
+- **M2，第 5 周**：第一关可以从前端进入并完成结算，也可以失败和重开。
+- **M3，第 7 周**：全部内容和产品流程可用，冻结功能范围。
+- **M4，第 9 周**：作品集候选版本具有 Lua、回放、性能和主要表现证据。
 
-### Priorities
+### 10.2 优先级
 
-P0: combat simulation, grid/path/deployment, blocking/targeting/damage/skills, six-by-six content, three missions, product UI, basic level editor/validation, tests, Windows build and portfolio evidence.
+**P0，项目成立所必需：**战斗模拟、网格/路径/部署、阻挡/索敌/伤害/技能、6 x 6 内容、3 个关卡、产品 UI、基础关卡编辑器/校验、测试、Windows 构建和作品集证据。
 
-P1: debug stepping, Lua, local replay, polished low-poly assets, URP/audio/UI feedback and statistics export.
+**P1，重要加分项：**调试单步、Lua、本地回放、完整低模资产、URP/音频/UI 反馈和统计导出。
 
-P2: online replay sharing, leaderboard, 3D menu background, hazard cells, camera movement and extra VFX.
+**P2，可删除项：**在线回放分享、排行榜、3D 菜单背景、危险地形、相机移动和额外 VFX。
 
-### Degradation Order
+### 10.3 降级顺序
 
-Remove leaderboard, online sharing, Lua level event, one Lua skill, hazard cells, extra menu/result motion, unique third-mission environment, editor time-bar complexity and excess third-mission content in that order. Do not sacrifice P0. Reducing the six-by-six roster is the last resort and must change portfolio claims.
+如果进度落后，依次删除：排行榜、在线分享、Lua 关卡事件、一个 Lua 技能、危险地形、额外菜单/结算动效、第三关独立环境、编辑器时间条复杂度、第三关多余内容。不得牺牲 P0。将 6 x 6 内容缩减为 5 x 5 是最后手段，并且必须同步修改作品集描述。
 
-## 11. Release Gate and Deliverables
+## 11. 发布门槛与交付物
 
-Every candidate requires clean compilation, passing EditMode and PlayMode tests, zero level validation errors, clean-save boot-to-result completion, offline completion, isolated Lua failure, working local replay, Development Build stress evidence, Release Build playthrough and license/privacy review.
+每个候选版本必须满足：编译无错误、EditMode/PlayMode 测试通过、关卡校验无 Error、干净存档可从启动走到结算、断网可完成单机、Lua 人为报错时战斗继续、本地回放可用、Development Build 压测有证据、Release Build 可通关，并完成许可证和隐私检查。
 
-Final deliverables are the Windows build, Unity repository, optional replay API, three missions, level editor, tests, performance report, README/architecture diagrams, license record, 2-3 minute demo, technical walkthrough/notes, resume entry and interview retrospective.
+最终交付包括 Windows 构建、Unity 源码仓库、可选回放 API、三个关卡、关卡编辑器、测试、性能报告、README/架构图、许可证清单、2-3 分钟演示、技术讲解或文稿、简历描述和面试复盘。
 
-Only implemented, verified features may appear in the final resume.
+简历中只能填写已经实际实现并有验证证据的功能。
 
-## 12. Research Basis
+## 12. 机制研究来源
 
-Mechanics were researched before gameplay design using community-maintained technical references and tutorial transcriptions. They inform abstract system design, not copied content.
+玩法设计前已研究社区维护的机制资料和游戏内教程转录。项目只参考抽象系统设计，不复制具体内容。
 
-- [PRTS combat mechanics](https://prts.wiki/w/%E4%BD%9C%E6%88%98%E6%9C%BA%E5%88%B6)
-- [PRTS deployment cost](https://prts.wiki/w/%E9%83%A8%E7%BD%B2%E8%B4%B9%E7%94%A8)
-- [PRTS damage categories](https://prts.wiki/w/%E4%BC%A4%E5%AE%B3%E5%88%86%E7%B1%BB)
-- [Terra Wiki pathing](https://arknights.wiki.gg/wiki/Pathing)
-- [Terra Wiki blocking](https://arknights.wiki.gg/wiki/Attribute/Block)
-- [Terra Wiki aggression](https://arknights.wiki.gg/wiki/Aggression)
-- [Terra Wiki deployment points](https://arknights.wiki.gg/wiki/Deployment_Point)
-- [Terra Wiki skill points](https://arknights.wiki.gg/wiki/Skill_Point)
-- [Terra Wiki damage](https://arknights.wiki.gg/wiki/Damage)
-- [TR-2 range/orientation](https://arknights.wiki.gg/wiki/TR-2)
-- [TR-4 vanguard/blocking](https://arknights.wiki.gg/wiki/TR-4)
-- [TR-5 armor/arts](https://arknights.wiki.gg/wiki/TR-5)
-- [TR-6 defender/area damage](https://arknights.wiki.gg/wiki/TR-6)
-- [TR-8 routes/roadblocks](https://arknights.wiki.gg/wiki/TR-8)
-- [TR-10 deployment-order threat](https://arknights.wiki.gg/wiki/TR-10)
+- [PRTS 作战机制](https://prts.wiki/w/%E4%BD%9C%E6%88%98%E6%9C%BA%E5%88%B6)
+- [PRTS 部署费用](https://prts.wiki/w/%E9%83%A8%E7%BD%B2%E8%B4%B9%E7%94%A8)
+- [PRTS 伤害分类](https://prts.wiki/w/%E4%BC%A4%E5%AE%B3%E5%88%86%E7%B1%BB)
+- [Terra Wiki 路径机制](https://arknights.wiki.gg/wiki/Pathing)
+- [Terra Wiki 阻挡](https://arknights.wiki.gg/wiki/Attribute/Block)
+- [Terra Wiki 索敌与仇恨](https://arknights.wiki.gg/wiki/Aggression)
+- [Terra Wiki 部署点数](https://arknights.wiki.gg/wiki/Deployment_Point)
+- [Terra Wiki 技力](https://arknights.wiki.gg/wiki/Skill_Point)
+- [Terra Wiki 伤害](https://arknights.wiki.gg/wiki/Damage)
+- [TR-2 攻击范围与朝向](https://arknights.wiki.gg/wiki/TR-2)
+- [TR-4 先锋与阻挡](https://arknights.wiki.gg/wiki/TR-4)
+- [TR-5 高防与法术](https://arknights.wiki.gg/wiki/TR-5)
+- [TR-6 重装与群攻](https://arknights.wiki.gg/wiki/TR-6)
+- [TR-8 路线与路障](https://arknights.wiki.gg/wiki/TR-8)
+- [TR-10 部署顺序与仇恨](https://arknights.wiki.gg/wiki/TR-10)
 
-Community references are not official engine specifications. Uncertain edge cases are intentionally omitted or simplified and must be explicit in this project's tests.
+上述社区资料不是官方引擎规格。不确定的边界规则已经主动省略或简化，并应在本项目测试中明确固定行为。
