@@ -7,6 +7,7 @@ namespace Bastion.Gameplay.Pathing
     public sealed class BattlePath
     {
         private readonly PathNode[] _nodes;
+        private readonly float[] _suffixDistances;
 
         public BattlePath(string id, IReadOnlyList<PathNode> nodes)
         {
@@ -33,6 +34,14 @@ namespace Bastion.Gameplay.Pathing
                 {
                     moveNodeCount++;
                 }
+                else if (i == 0)
+                {
+                    throw new ArgumentException("Path must start with a move node.", nameof(nodes));
+                }
+                else if (!node.Position.Equals(_nodes[i - 1].Position))
+                {
+                    throw new ArgumentException("Stop nodes must use the preceding node position.", nameof(nodes));
+                }
             }
 
             if (moveNodeCount < 2)
@@ -40,13 +49,25 @@ namespace Bastion.Gameplay.Pathing
                 throw new ArgumentException("Path must contain at least two move nodes.", nameof(nodes));
             }
 
-            float totalDistance = 0f;
-            for (int i = 0; i < _nodes.Length - 1; i++)
+            _suffixDistances = new float[_nodes.Length];
+            for (int i = _nodes.Length - 2; i >= 0; i--)
             {
-                totalDistance += Float2.Distance(_nodes[i].Position, _nodes[i + 1].Position);
+                float segmentDistance = Float2.Distance(_nodes[i].Position, _nodes[i + 1].Position);
+                if (!IsFinite(segmentDistance))
+                {
+                    throw new ArgumentException("Path segment distance must be finite.", nameof(nodes));
+                }
+
+                float suffixDistance = segmentDistance + _suffixDistances[i + 1];
+                if (!IsFinite(suffixDistance))
+                {
+                    throw new ArgumentException("Path total distance must be finite.", nameof(nodes));
+                }
+
+                _suffixDistances[i] = suffixDistance;
             }
 
-            TotalDistance = totalDistance;
+            TotalDistance = _suffixDistances[0];
         }
 
         public string Id { get; }
@@ -61,13 +82,26 @@ namespace Bastion.Gameplay.Pathing
                 throw new ArgumentOutOfRangeException(nameof(nextNodeIndex));
             }
 
-            float remainingDistance = Float2.Distance(currentPosition, _nodes[nextNodeIndex].Position);
-            for (int i = nextNodeIndex; i < _nodes.Length - 1; i++)
+            if (!IsFinite(currentPosition.X) || !IsFinite(currentPosition.Y))
             {
-                remainingDistance += Float2.Distance(_nodes[i].Position, _nodes[i + 1].Position);
+                throw new ArgumentOutOfRangeException(nameof(currentPosition));
+            }
+
+            float leadingDistance = Float2.Distance(currentPosition, _nodes[nextNodeIndex].Position);
+            if (!IsFinite(leadingDistance))
+            {
+                throw new ArgumentException("Remaining path distance must be finite.", nameof(currentPosition));
+            }
+
+            float remainingDistance = leadingDistance + _suffixDistances[nextNodeIndex];
+            if (!IsFinite(remainingDistance))
+            {
+                throw new InvalidOperationException("Remaining path distance must be finite.");
             }
 
             return remainingDistance;
         }
+
+        private static bool IsFinite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
     }
 }
