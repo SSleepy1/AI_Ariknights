@@ -15,8 +15,8 @@ namespace Bastion.Core.Math
 
         public static float Distance(Float2 a, Float2 b)
         {
-            float dx = a.X - b.X;
-            float dy = a.Y - b.Y;
+            double dx = (double)a.X - b.X;
+            double dy = (double)a.Y - b.Y;
             return (float)System.Math.Sqrt(dx * dx + dy * dy);
         }
 
