@@ -4,7 +4,7 @@ Project Bastion 是一款原创 3D 网格塔防垂直切片，战略结构参考
 
 ## 当前状态
 
-设计规格已完成，等待中文规格最终审批。下一阶段是编写详细实施计划。
+阶段 1 已完成：程序集边界、30 Hz 固定时钟、网格/方向/攻击范围/路径值对象和 Bootstrap 场景均已通过自动化验证。下一阶段是第一天低模视觉原型。
 
 ## 项目目标
 
@@ -29,6 +29,7 @@ Project Bastion 是一款原创 3D 网格塔防垂直切片，战略结构参考
 ## 文档
 
 - [已批准的完整设计规格](docs/superpowers/specs/2026-07-24-project-bastion-design.md)
+- [阶段 1 基础进度记录](docs/progress/2026-07-24-phase-1-foundation.md)
 
 ## 进度管理
 
