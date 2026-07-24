@@ -1,4 +1,5 @@
 using Bastion.Core.Grid;
+using Bastion.Core.Math;
 using NUnit.Framework;
 
 namespace Bastion.Tests.EditMode.Core
@@ -29,6 +30,12 @@ namespace Bastion.Tests.EditMode.Core
         {
             Assert.That(new GridCoord(3, 5), Is.EqualTo(new GridCoord(3, 5)));
             Assert.That(new GridCoord(3, 5), Is.Not.EqualTo(new GridCoord(5, 3)));
+        }
+
+        [Test]
+        public void Float2_DistanceUsesEuclideanLength()
+        {
+            Assert.That(Float2.Distance(new Float2(0f, 0f), new Float2(3f, 4f)), Is.EqualTo(5f).Within(0.0001f));
         }
     }
 }
