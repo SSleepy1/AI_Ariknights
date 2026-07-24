@@ -8,6 +8,7 @@ namespace Bastion.Runtime.Battle
     {
         private BattleClock _clock;
         private bool _initialized;
+        private bool _faulted;
         private long _publishedTick;
 
         public event Action<long, double> Tick;
@@ -38,7 +39,7 @@ namespace Bastion.Runtime.Battle
 
         private void Update()
         {
-            if (!_initialized || _clock.IsPaused)
+            if (!_initialized || _faulted || _clock.IsPaused)
                 return;
 
             int ticks = _clock.Advance(UnityEngine.Time.unscaledDeltaTime);
@@ -52,6 +53,7 @@ namespace Bastion.Runtime.Battle
                 }
                 catch (Exception exception)
                 {
+                    _faulted = true;
                     Debug.LogException(exception, this);
                     enabled = false;
                     return;
