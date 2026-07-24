@@ -51,16 +51,18 @@ namespace Bastion.Core.Time
                 return 0;
 
             _accumulator += realDeltaSeconds * _scale;
-            double catchUpThreshold = TickDuration * _maxTicksPerAdvance;
-            if (double.IsInfinity(_accumulator) || _accumulator >= catchUpThreshold)
+            double overflowThreshold = TickDuration * (_maxTicksPerAdvance + 1.0);
+            if (double.IsInfinity(_accumulator) || _accumulator >= overflowThreshold)
             {
                 _accumulator = 0.0;
                 Tick += _maxTicksPerAdvance;
                 return _maxTicksPerAdvance;
             }
 
-            int ticks = (int)Math.Floor(_accumulator / TickDuration);
-            _accumulator -= ticks * TickDuration;
+            double tickProgress = _accumulator / TickDuration;
+            int availableTicks = (int)Math.Floor(tickProgress);
+            int ticks = Math.Min(availableTicks, _maxTicksPerAdvance);
+            _accumulator = (tickProgress - ticks) * TickDuration;
             if (_accumulator < 0.0)
                 _accumulator = 0.0;
 
