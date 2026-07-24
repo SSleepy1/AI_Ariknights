@@ -2,6 +2,7 @@ from pathlib import Path
 import json
 import math
 import bpy
+import mathutils
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 SOURCE_BLEND = PROJECT_ROOT / "ArtSource/Blender/Shared/VisualPrototype.blend"
@@ -28,15 +29,15 @@ COLORS = {
     "Lifeline": (0.12, 0.72, 0.52, 1.0),
     "EnemyLight": (0.48, 0.10, 0.12, 1.0),
     "EnemyHeavy": (0.24, 0.07, 0.09, 1.0),
-    "Cyan": (0.02, 0.65, 0.88, 1.0),
+    "EmissionCyan": (0.02, 0.65, 0.88, 1.0),
     "Black": (0.025, 0.03, 0.035, 1.0),
 }
 
 
 def clear_scene():
-    bpy.ops.object.select_all(action="SELECT")
-    bpy.ops.object.delete(use_global=False)
-    for block in bpy.data.meshes:
+    for obj in list(bpy.data.objects):
+        bpy.data.objects.remove(obj, do_unlink=True)
+    for block in list(bpy.data.meshes):
         if block.users == 0:
             bpy.data.meshes.remove(block)
 
@@ -101,7 +102,10 @@ def join_asset(name, parts):
     bpy.ops.object.join()
     asset = bpy.context.object
     asset.name = name
-    asset.location = (0.0, 0.0, 0.0)
+    cursor_location = bpy.context.scene.cursor.location.copy()
+    bpy.context.scene.cursor.location = (0.0, 0.0, 0.0)
+    bpy.ops.object.origin_set(type="ORIGIN_CURSOR", center="MEDIAN")
+    bpy.context.scene.cursor.location = cursor_location
     bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
     return asset
 
@@ -129,7 +133,7 @@ def build_environment_asset(name):
     road = material("MAT_Road", COLORS["Road"])
     high = material("MAT_HighGround", COLORS["HighGround"])
     black = material("MAT_Black", COLORS["Black"])
-    cyan = material("MAT_Cyan", COLORS["Cyan"], emission=2.0)
+    cyan = material("MAT_EmissionCyan", COLORS["EmissionCyan"], emission=2.0)
 
     if name == "ENV_Tile_Ground":
         return join_asset(name, [add_box(name, (0, 0, 0.10), (0.75, 0.75, 0.10), ground)])
@@ -165,7 +169,7 @@ def build_environment_asset(name):
 def build_agent(name, role):
     role_mat = material(f"MAT_{role}", COLORS[role])
     black = material("MAT_Black", COLORS["Black"])
-    cyan = material("MAT_Cyan", COLORS["Cyan"], emission=2.0)
+    cyan = material("MAT_EmissionCyan", COLORS["EmissionCyan"], emission=2.0)
     parts = [
         add_cylinder(name + "_LegL", (-0.18, 0, 0.42), 0.11, 0.72, black),
         add_cylinder(name + "_LegR", (0.18, 0, 0.42), 0.11, 0.72, black),
@@ -203,7 +207,7 @@ def build_enemy(name, kind):
     light = material("MAT_EnemyLight", COLORS["EnemyLight"])
     heavy = material("MAT_EnemyHeavy", COLORS["EnemyHeavy"])
     black = material("MAT_Black", COLORS["Black"])
-    cyan = material("MAT_Cyan", COLORS["Cyan"], emission=2.0)
+    cyan = material("MAT_EmissionCyan", COLORS["EmissionCyan"], emission=2.0)
 
     if kind == "Wasp":
         return join_asset(name, [
@@ -273,7 +277,10 @@ def setup_showcase_camera():
     camera.data.lens = 52
 
     scene = bpy.context.scene
-    scene.render.engine = "BLENDER_EEVEE_NEXT"
+    try:
+        scene.render.engine = "BLENDER_EEVEE_NEXT"
+    except TypeError:
+        scene.render.engine = "BLENDER_EEVEE"
     scene.render.resolution_x = 1600
     scene.render.resolution_y = 900
     scene.render.resolution_percentage = 100
@@ -337,5 +344,4 @@ def main():
 
 
 if __name__ == "__main__":
-    import mathutils
     main()
