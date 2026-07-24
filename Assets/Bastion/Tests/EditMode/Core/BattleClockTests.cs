@@ -81,6 +81,31 @@ namespace Bastion.Tests.EditMode.Core
         }
 
         [Test]
+        public void Advance_AtLimitPreservesFractionalRemainder()
+        {
+            var clock = new BattleClock(30, maxTicksPerAdvance: 8);
+            double halfTick = 0.5 * clock.TickDuration;
+
+            Assert.That(clock.Advance(8.5 * clock.TickDuration), Is.EqualTo(8));
+            Assert.That(clock.Tick, Is.EqualTo(8));
+            Assert.That(clock.PendingSeconds, Is.EqualTo(halfTick).Within(1e-12));
+            Assert.That(clock.PendingSeconds, Is.GreaterThanOrEqualTo(0.0));
+            Assert.That(clock.PendingSeconds, Is.LessThan(clock.TickDuration));
+            Assert.That(clock.Advance(halfTick), Is.EqualTo(1));
+            Assert.That(clock.Tick, Is.EqualTo(9));
+        }
+
+        [Test]
+        public void Advance_BeyondLimitDropsBacklog()
+        {
+            var clock = new BattleClock(30, maxTicksPerAdvance: 8);
+
+            Assert.That(clock.Advance(9.5 * clock.TickDuration), Is.EqualTo(8));
+            Assert.That(clock.Tick, Is.EqualTo(8));
+            Assert.That(clock.PendingSeconds, Is.EqualTo(0.0));
+        }
+
+        [Test]
         public void Advance_DoesNotTickBeforeBoundaryOrCreateNegativeRemainder()
         {
             var clock = new BattleClock(30, maxTicksPerAdvance: 120);
