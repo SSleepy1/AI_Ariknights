@@ -57,6 +57,41 @@ namespace Bastion.Tests.EditMode.Core
             Assert.Throws<ArgumentOutOfRangeException>(() => clock.Advance(-0.1));
         }
 
+        [TestCase(double.NaN)]
+        [TestCase(double.PositiveInfinity)]
+        [TestCase(double.NegativeInfinity)]
+        public void Advance_RejectsNonFiniteDelta(double delta)
+        {
+            var clock = new BattleClock(30);
+
+            Assert.Throws<ArgumentOutOfRangeException>(() => clock.Advance(delta));
+        }
+
+        [Test]
+        public void Advance_HugeFiniteDeltaRemainsCappedAndMonotonic()
+        {
+            var clock = new BattleClock(30, maxTicksPerAdvance: 8);
+
+            Assert.That(clock.Advance(double.MaxValue), Is.EqualTo(8));
+            Assert.That(clock.Tick, Is.EqualTo(8));
+            Assert.That(clock.PendingSeconds, Is.GreaterThanOrEqualTo(0.0));
+            Assert.That(clock.PendingSeconds, Is.LessThan(clock.TickDuration));
+            Assert.That(clock.Advance(clock.TickDuration), Is.EqualTo(1));
+            Assert.That(clock.Tick, Is.EqualTo(9));
+        }
+
+        [Test]
+        public void Advance_DoesNotTickBeforeBoundaryOrCreateNegativeRemainder()
+        {
+            var clock = new BattleClock(30, maxTicksPerAdvance: 120);
+
+            Assert.That(clock.Advance(clock.TickDuration - 1e-10), Is.EqualTo(0));
+            Assert.That(clock.PendingSeconds, Is.GreaterThanOrEqualTo(0.0));
+            Assert.That(clock.Advance(1e-10), Is.EqualTo(1));
+            Assert.That(clock.PendingSeconds, Is.GreaterThanOrEqualTo(0.0));
+            Assert.That(clock.PendingSeconds, Is.LessThan(clock.TickDuration));
+        }
+
         [Test]
         public void Advance_CapsTicksToPreventSpiralOfDeath()
         {
