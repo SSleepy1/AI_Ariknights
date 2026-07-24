@@ -1,0 +1,70 @@
+using System;
+
+namespace Bastion.Core.Time
+{
+    public sealed class BattleClock
+    {
+        private readonly int _maxTicksPerAdvance;
+        private double _accumulator;
+        private double _scale = 1.0;
+        private bool _paused;
+
+        public BattleClock(int ticksPerSecond, int maxTicksPerAdvance = 30)
+        {
+            if (ticksPerSecond <= 0)
+                throw new ArgumentOutOfRangeException(nameof(ticksPerSecond));
+            if (maxTicksPerAdvance <= 0)
+                throw new ArgumentOutOfRangeException(nameof(maxTicksPerAdvance));
+
+            TickDuration = 1.0 / ticksPerSecond;
+            _maxTicksPerAdvance = maxTicksPerAdvance;
+        }
+
+        public long Tick { get; private set; }
+        public double TickDuration { get; }
+        public double PendingSeconds => _accumulator;
+        public bool IsPaused => _paused;
+
+        public void SetPaused(bool paused)
+        {
+            _paused = paused;
+            if (paused)
+                _accumulator = 0.0;
+        }
+
+        public void SetScale(BattleTimeScale scale)
+        {
+            _scale = scale switch
+            {
+                BattleTimeScale.Tactical => 0.5,
+                BattleTimeScale.Normal => 1.0,
+                BattleTimeScale.Fast => 2.0,
+                _ => throw new ArgumentOutOfRangeException(nameof(scale), scale, null)
+            };
+        }
+
+        public int Advance(double realDeltaSeconds)
+        {
+            if (realDeltaSeconds < 0.0)
+                throw new ArgumentOutOfRangeException(nameof(realDeltaSeconds));
+            if (_paused || realDeltaSeconds == 0.0)
+                return 0;
+
+            _accumulator += realDeltaSeconds * _scale;
+            int availableTicks = (int)Math.Floor((_accumulator + 1e-9) / TickDuration);
+            int ticks = Math.Min(availableTicks, _maxTicksPerAdvance);
+
+            if (availableTicks > _maxTicksPerAdvance)
+            {
+                _accumulator = 0.0;
+            }
+            else
+            {
+                _accumulator -= ticks * TickDuration;
+            }
+
+            Tick += ticks;
+            return ticks;
+        }
+    }
+}
