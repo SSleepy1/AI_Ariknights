@@ -147,10 +147,25 @@ namespace Bastion.Tests.PlayMode
             typeof(BattleRunner)
                 .GetField("_initialized", BindingFlags.NonPublic | BindingFlags.Instance)
                 .SetValue(firstRunner, false);
+            typeof(BattleRunner)
+                .GetField("_publishedTick", BindingFlags.NonPublic | BindingFlags.Instance)
+                .SetValue(firstRunner, 0L);
+            typeof(BattleRunner)
+                .GetField("Tick", BindingFlags.NonPublic | BindingFlags.Instance)
+                .SetValue(firstRunner, null);
 
             firstBootstrap.enabled = false;
             firstBootstrap.enabled = true;
             yield return null;
+
+            long firstPublishedTick = 0;
+            firstRunner.Tick += (tick, _) =>
+            {
+                if (firstPublishedTick == 0)
+                    firstPublishedTick = tick;
+            };
+            Assert.That(firstRunner.CurrentTick, Is.Zero);
+            yield return WaitForCondition(() => firstPublishedTick > 0);
 
             GameObject second = CreateGameObject(false);
             AddBootstrap(second);
@@ -158,6 +173,8 @@ namespace Bastion.Tests.PlayMode
             yield return null;
 
             Assert.DoesNotThrow(() => firstRunner.SetPaused(false));
+            Assert.That(firstPublishedTick, Is.EqualTo(1));
+            Assert.That(firstRunner.CurrentTick, Is.GreaterThanOrEqualTo(firstPublishedTick));
             Assert.That(second == null, Is.True);
         }
 
@@ -183,6 +200,42 @@ namespace Bastion.Tests.PlayMode
             Assert.That(runner.CurrentTick, Is.EqualTo(publishedTick));
             yield return null;
             yield return null;
+            Assert.That(runner.CurrentTick, Is.EqualTo(publishedTick));
+        }
+
+        [UnityTest]
+        public IEnumerator TickSubscriberException_PermanentlyFaultsRunnerAfterEarlierSubscriberRuns()
+        {
+            GameObject gameObject = CreateGameObject();
+            var runner = gameObject.AddComponent<BattleRunner>();
+            int earlierSubscriberCalls = 0;
+            int laterSubscriberCalls = 0;
+            int postFaultCalls = 0;
+            Action<long, double> earlierSubscriber = (_, _) => earlierSubscriberCalls++;
+            Action<long, double> failingSubscriber = (_, _) =>
+                throw new InvalidOperationException("later tick failure");
+            Action<long, double> laterSubscriber = (_, _) => laterSubscriberCalls++;
+            runner.Initialize(30);
+            runner.Tick += earlierSubscriber;
+            runner.Tick += failingSubscriber;
+            runner.Tick += laterSubscriber;
+            LogAssert.Expect(LogType.Exception, new Regex("InvalidOperationException: later tick failure"));
+            long publishedTick = runner.CurrentTick;
+
+            yield return WaitForCondition(() => earlierSubscriberCalls > 0);
+
+            Assert.That(earlierSubscriberCalls, Is.EqualTo(1));
+            Assert.That(laterSubscriberCalls, Is.Zero);
+            Assert.That(runner.CurrentTick, Is.EqualTo(publishedTick));
+            runner.Tick -= earlierSubscriber;
+            runner.Tick -= failingSubscriber;
+            runner.Tick -= laterSubscriber;
+            runner.Tick += (_, _) => postFaultCalls++;
+            runner.enabled = true;
+
+            yield return WaitForCondition(() => postFaultCalls > 0);
+
+            Assert.That(postFaultCalls, Is.Zero);
             Assert.That(runner.CurrentTick, Is.EqualTo(publishedTick));
         }
 
