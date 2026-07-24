@@ -9,7 +9,7 @@ namespace Bastion.Core.Time
         private double _scale = 1.0;
         private bool _paused;
 
-        public BattleClock(int ticksPerSecond, int maxTicksPerAdvance = 30)
+        public BattleClock(int ticksPerSecond, int maxTicksPerAdvance = 8)
         {
             if (ticksPerSecond <= 0)
                 throw new ArgumentOutOfRangeException(nameof(ticksPerSecond));

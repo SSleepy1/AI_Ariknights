@@ -9,7 +9,7 @@ namespace Bastion.Tests.EditMode.Core
         [Test]
         public void Advance_ProducesThirtyTicksPerSecond()
         {
-            var clock = new BattleClock(30);
+            var clock = new BattleClock(30, maxTicksPerAdvance: 120);
 
             int ticks = clock.Advance(1.0);
 
