@@ -13,7 +13,7 @@ namespace Bastion.Runtime.Battle
 
         public long CurrentTick => _clock?.Tick ?? 0;
 
-        public void Initialize(int ticksPerSecond)
+        public void Initialize(int ticksPerSecond = 30)
         {
             if (_initialized)
                 throw new InvalidOperationException("BattleRunner is already initialized.");
