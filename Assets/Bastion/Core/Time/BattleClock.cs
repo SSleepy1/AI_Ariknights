@@ -45,23 +45,24 @@ namespace Bastion.Core.Time
 
         public int Advance(double realDeltaSeconds)
         {
-            if (realDeltaSeconds < 0.0)
+            if (double.IsNaN(realDeltaSeconds) || double.IsInfinity(realDeltaSeconds) || realDeltaSeconds < 0.0)
                 throw new ArgumentOutOfRangeException(nameof(realDeltaSeconds));
             if (_paused || realDeltaSeconds == 0.0)
                 return 0;
 
             _accumulator += realDeltaSeconds * _scale;
-            int availableTicks = (int)Math.Floor((_accumulator + 1e-9) / TickDuration);
-            int ticks = Math.Min(availableTicks, _maxTicksPerAdvance);
-
-            if (availableTicks > _maxTicksPerAdvance)
+            double catchUpThreshold = TickDuration * _maxTicksPerAdvance;
+            if (double.IsInfinity(_accumulator) || _accumulator >= catchUpThreshold)
             {
                 _accumulator = 0.0;
+                Tick += _maxTicksPerAdvance;
+                return _maxTicksPerAdvance;
             }
-            else
-            {
-                _accumulator -= ticks * TickDuration;
-            }
+
+            int ticks = (int)Math.Floor(_accumulator / TickDuration);
+            _accumulator -= ticks * TickDuration;
+            if (_accumulator < 0.0)
+                _accumulator = 0.0;
 
             Tick += ticks;
             return ticks;
