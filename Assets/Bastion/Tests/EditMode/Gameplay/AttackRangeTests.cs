@@ -42,5 +42,43 @@ namespace Bastion.Tests.EditMode.Gameplay
                 new GridCoord(0, 0)
             }));
         }
+
+        [Test]
+        public void Constructor_CopiesInputOffsets()
+        {
+            var offsets = new[]
+            {
+                new GridCoord(0, 0),
+                new GridCoord(0, 1)
+            };
+            var range = new AttackRange(offsets);
+            offsets[1] = new GridCoord(9, 9);
+
+            Assert.That(range.GetCells(new GridCoord(0, 0), GridDirection.North), Is.EqualTo(new[]
+            {
+                new GridCoord(0, 0),
+                new GridCoord(0, 1)
+            }));
+        }
+
+        [Test]
+        public void GetCells_ReturnsIndependentArrays()
+        {
+            var range = new AttackRange(new[]
+            {
+                new GridCoord(0, 0),
+                new GridCoord(0, 1)
+            });
+            GridCoord[] first = range.GetCells(new GridCoord(0, 0), GridDirection.North);
+
+            first[1] = new GridCoord(9, 9);
+            GridCoord[] second = range.GetCells(new GridCoord(0, 0), GridDirection.North);
+
+            Assert.That(second, Is.EqualTo(new[]
+            {
+                new GridCoord(0, 0),
+                new GridCoord(0, 1)
+            }));
+        }
     }
 }
