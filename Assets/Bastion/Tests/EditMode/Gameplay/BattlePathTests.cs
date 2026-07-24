@@ -71,5 +71,83 @@ namespace Bastion.Tests.EditMode.Gameplay
             Assert.Throws<ArgumentOutOfRangeException>(() => PathNode.Stop(new Float2(0f, 0f), float.NaN));
             Assert.Throws<ArgumentOutOfRangeException>(() => PathNode.Stop(new Float2(0f, 0f), float.PositiveInfinity));
         }
+
+        [Test]
+        public void Constructor_RejectsPathStartingWithStop()
+        {
+            Assert.Throws<ArgumentException>(() => new BattlePath("main", new[]
+            {
+                PathNode.Stop(new Float2(0f, 0f), 1f),
+                PathNode.Move(new Float2(0f, 0f)),
+                PathNode.Move(new Float2(1f, 0f))
+            }));
+        }
+
+        [Test]
+        public void Constructor_RejectsStopAtDifferentPosition()
+        {
+            Assert.Throws<ArgumentException>(() => new BattlePath("main", new[]
+            {
+                PathNode.Move(new Float2(0f, 0f)),
+                PathNode.Stop(new Float2(1f, 0f), 1f),
+                PathNode.Move(new Float2(2f, 0f))
+            }));
+        }
+
+        [Test]
+        public void Constructor_AllowsConsecutiveStopsAtSamePosition()
+        {
+            var path = new BattlePath("main", new[]
+            {
+                PathNode.Move(new Float2(0f, 0f)),
+                PathNode.Stop(new Float2(0f, 0f), 1f),
+                PathNode.Stop(new Float2(0f, 0f), 2f),
+                PathNode.Move(new Float2(1f, 0f))
+            });
+
+            Assert.That(path.TotalDistance, Is.EqualTo(1f).Within(0.0001f));
+        }
+
+        [Test]
+        public void PathNode_RejectsNonFinitePosition()
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => PathNode.Move(new Float2(float.NaN, 0f)));
+            Assert.Throws<ArgumentOutOfRangeException>(() => PathNode.Stop(new Float2(0f, float.PositiveInfinity), 1f));
+        }
+
+        [Test]
+        public void GetRemainingDistance_RejectsNonFiniteCurrentPosition()
+        {
+            var path = new BattlePath("main", new[]
+            {
+                PathNode.Move(new Float2(0f, 0f)),
+                PathNode.Move(new Float2(1f, 0f))
+            });
+
+            Assert.Throws<ArgumentOutOfRangeException>(() => path.GetRemainingDistance(1, new Float2(float.NaN, 0f)));
+        }
+
+        [Test]
+        public void Constructor_RejectsNonFiniteSegmentDistance()
+        {
+            Assert.Throws<ArgumentException>(() => new BattlePath("main", new[]
+            {
+                PathNode.Move(new Float2(-float.MaxValue, 0f)),
+                PathNode.Move(new Float2(float.MaxValue, 0f))
+            }));
+        }
+
+        [Test]
+        public void GetRemainingDistance_RejectsOutOfRangeNodeIndex()
+        {
+            var path = new BattlePath("main", new[]
+            {
+                PathNode.Move(new Float2(0f, 0f)),
+                PathNode.Move(new Float2(1f, 0f))
+            });
+
+            Assert.Throws<ArgumentOutOfRangeException>(() => path.GetRemainingDistance(-1, new Float2(0f, 0f)));
+            Assert.Throws<ArgumentOutOfRangeException>(() => path.GetRemainingDistance(path.NodeCount, new Float2(0f, 0f)));
+        }
     }
 }
