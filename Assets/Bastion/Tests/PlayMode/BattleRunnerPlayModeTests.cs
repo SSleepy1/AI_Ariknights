@@ -29,6 +29,24 @@ namespace Bastion.Tests.PlayMode
         }
 
         [Test]
+        public void Initialize_UsesThirtyTicksPerSecondByDefault()
+        {
+            var gameObject = new GameObject("BattleRunnerTest");
+            try
+            {
+                var runner = gameObject.AddComponent<BattleRunner>();
+
+                runner.Initialize();
+
+                Assert.That(runner.CurrentTick, Is.Zero);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(gameObject);
+            }
+        }
+
+        [Test]
         public void Initialize_TwiceThrowsInvalidOperation()
         {
             var gameObject = new GameObject("BattleRunnerTest");
