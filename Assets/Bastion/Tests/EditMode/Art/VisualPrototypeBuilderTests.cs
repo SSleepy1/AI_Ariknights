@@ -1,0 +1,136 @@
+using System;
+using System.Linq;
+using System.Reflection;
+using NUnit.Framework;
+using UnityEngine;
+
+namespace Bastion.Tests.EditMode.Art
+{
+    public sealed class VisualPrototypeBuilderTests
+    {
+        private const BindingFlags StaticPrivate = BindingFlags.Static | BindingFlags.NonPublic;
+        private static readonly Type BuilderType = Type.GetType(
+            "Bastion.Editor.Art.VisualPrototypeBuilder, Bastion.Editor",
+            throwOnError: true);
+
+        [Test]
+        public void EnsureSceneSavedThrowsWhenSaveFails()
+        {
+            MethodInfo method = RequireMethod("EnsureSceneSaved");
+
+            TargetInvocationException exception = Assert.Throws<TargetInvocationException>(
+                () => method.Invoke(null, new object[] { false }));
+
+            Assert.That(exception.InnerException, Is.TypeOf<InvalidOperationException>());
+        }
+
+        [Test]
+        public void BuildArtReviewSceneChecksSaveResult()
+        {
+            MethodInfo buildScene = RequireMethod("BuildArtReviewScene");
+            MethodInfo ensureSaved = RequireMethod("EnsureSceneSaved");
+
+            Assert.That(Calls(buildScene, ensureSaved), Is.True);
+        }
+
+        [Test]
+        public void RequireCreatedObjectRejectsNullPrefabResults()
+        {
+            MethodInfo method = RequireMethod("RequireCreatedObject");
+
+            TargetInvocationException exception = Assert.Throws<TargetInvocationException>(
+                () => method.Invoke(null, new object[] { null, "failed" }));
+
+            Assert.That(exception.InnerException, Is.TypeOf<InvalidOperationException>());
+        }
+
+        [Test]
+        public void CreateVisualPrefabAlwaysCleansUpTemporaryRoot()
+        {
+            MethodInfo method = RequireMethod("CreateVisualPrefab");
+
+            bool hasFinally = method.GetMethodBody().ExceptionHandlingClauses
+                .Any(clause => clause.Flags == ExceptionHandlingClauseOptions.Finally);
+
+            Assert.That(hasFinally, Is.True);
+        }
+
+        [Test]
+        public void RebuildValidatesInputsBeforeCreatingAssets()
+        {
+            MethodInfo rebuild = RequireMethod("Rebuild");
+            MethodInfo validate = RequireMethod("ValidateInputs");
+            MethodInfo ensureFolder = RequireMethod("EnsureFolder");
+
+            int validateOffset = CallOffset(rebuild, validate);
+            int mutationOffset = CallOffset(rebuild, ensureFolder);
+
+            Assert.That(validateOffset, Is.GreaterThanOrEqualTo(0));
+            Assert.That(mutationOffset, Is.GreaterThan(validateOffset));
+        }
+
+        [Test]
+        public void ConfigureMaterialRemovesStaleMaterialState()
+        {
+            Shader shader = Shader.Find("Universal Render Pipeline/Lit");
+            Assert.That(shader, Is.Not.Null);
+
+            var texture = new Texture2D(1, 1);
+            var material = new Material(shader);
+            try
+            {
+                material.SetTexture("_BaseMap", texture);
+                material.SetFloat("_Metallic", 0.93f);
+                material.SetFloat("_Surface", 1f);
+                material.SetFloat("_Smoothness", 0.87f);
+                material.EnableKeyword("_EMISSION");
+                material.renderQueue = 3100;
+
+                Color color = new Color(0.2f, 0.4f, 0.6f);
+                RequireMethod("ConfigureMaterial").Invoke(null, new object[] { material, shader, color, false });
+
+                Assert.That(material.shader, Is.SameAs(shader));
+                Assert.That(material.GetColor("_BaseColor"), Is.EqualTo(color));
+                Assert.That(material.GetFloat("_Smoothness"), Is.EqualTo(0.12f).Within(0.0001f));
+                Assert.That(material.GetTexture("_BaseMap"), Is.Null);
+                Assert.That(material.GetFloat("_Metallic"), Is.Zero.Within(0.0001f));
+                Assert.That(material.GetFloat("_Surface"), Is.Zero.Within(0.0001f));
+                Assert.That(material.IsKeywordEnabled("_EMISSION"), Is.False);
+                Assert.That(material.renderQueue, Is.Not.EqualTo(3100));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(material);
+                UnityEngine.Object.DestroyImmediate(texture);
+            }
+        }
+
+        private static MethodInfo RequireMethod(string name)
+        {
+            MethodInfo method = BuilderType.GetMethod(name, StaticPrivate);
+            Assert.That(method, Is.Not.Null, $"Expected private method {name}.");
+            return method;
+        }
+
+        private static bool Calls(MethodInfo caller, MethodInfo callee)
+        {
+            return CallOffset(caller, callee) >= 0;
+        }
+
+        private static int CallOffset(MethodInfo caller, MethodInfo callee)
+        {
+            byte[] il = caller.GetMethodBody().GetILAsByteArray();
+            byte[] token = BitConverter.GetBytes(callee.MetadataToken);
+            for (int i = 1; i <= il.Length - token.Length; i++)
+            {
+                if ((il[i - 1] == 0x28 || il[i - 1] == 0x6f)
+                    && il.Skip(i).Take(token.Length).SequenceEqual(token))
+                {
+                    return i - 1;
+                }
+            }
+
+            return -1;
+        }
+    }
+}

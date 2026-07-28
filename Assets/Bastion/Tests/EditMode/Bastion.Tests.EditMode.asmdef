@@ -3,7 +3,8 @@
     "rootNamespace": "Bastion.Tests.EditMode",
     "references": [
         "Bastion.Core",
-        "Bastion.Gameplay"
+        "Bastion.Gameplay",
+        "Bastion.Editor"
     ],
     "includePlatforms": [
         "Editor"
