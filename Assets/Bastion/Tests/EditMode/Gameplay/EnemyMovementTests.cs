@@ -1,4 +1,5 @@
 using System;
+using System.Reflection;
 using Bastion.Core.Math;
 using Bastion.Gameplay.Enemies;
 using Bastion.Gameplay.Pathing;
@@ -243,6 +244,63 @@ namespace Bastion.Tests.EditMode.Gameplay
         }
 
         [Test]
+        public void Advance_PreservesMovementBelowDoubleCoordinateUlpInSegmentProgress()
+        {
+            var path = new BattlePath("below-double-ulp", new[]
+            {
+                PathNode.Move(new Float2(1f, 0f)),
+                PathNode.Move(new Float2(2f, 0f))
+            });
+            var enemy = new EnemyRuntimeState(path, 1f);
+            var system = new EnemyMovementSystem();
+
+            system.Advance(enemy, 1e-20);
+
+            Assert.That(GetInternalDouble(enemy, "SegmentProgress"), Is.GreaterThan(0.0));
+            Assert.That(enemy.State, Is.EqualTo(EnemyMovementState.Moving));
+            Assert.That(enemy.NextNodeIndex, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void Advance_AccumulatesRepeatedMovementBelowDoubleCoordinateUlp()
+        {
+            var path = new BattlePath("repeated-below-double-ulp", new[]
+            {
+                PathNode.Move(new Float2(1f, 0f)),
+                PathNode.Move(new Float2(2f, 0f))
+            });
+            var enemy = new EnemyRuntimeState(path, 1f);
+            var system = new EnemyMovementSystem();
+
+            system.Advance(enemy, 1e-20);
+            double firstProgress = GetInternalDouble(enemy, "SegmentProgress");
+            system.Advance(enemy, 1e-20);
+
+            Assert.That(GetInternalDouble(enemy, "SegmentProgress"), Is.GreaterThan(firstProgress));
+        }
+
+        [Test]
+        public void Advance_TracksBudgetWithoutCrossingLargeCoordinateSegment()
+        {
+            float start = 9007199254740992f;
+            float end = float.PositiveInfinity;
+            end = BitConverter.Int32BitsToSingle(BitConverter.SingleToInt32Bits(start) + 1);
+            var path = new BattlePath("double-ulp-coordinate", new[]
+            {
+                PathNode.Move(new Float2(start, 0f)),
+                PathNode.Move(new Float2(end, 0f))
+            });
+            var enemy = new EnemyRuntimeState(path, 1f);
+            var system = new EnemyMovementSystem();
+
+            system.Advance(enemy, 1.0);
+
+            Assert.That(GetInternalDouble(enemy, "SegmentProgress"), Is.EqualTo(1.0));
+            Assert.That(enemy.State, Is.EqualTo(EnemyMovementState.Moving));
+            Assert.That(enemy.NextNodeIndex, Is.EqualTo(1));
+        }
+
+        [Test]
         public void Advance_DoesNotSnapAcrossLargeSegmentShortfall()
         {
             var path = new BattlePath("large-shortfall", new[]
@@ -336,6 +394,15 @@ namespace Bastion.Tests.EditMode.Gameplay
                 PathNode.Move(new Float2(0f, 0f)),
                 PathNode.Move(new Float2(3f, 0f))
             });
+        }
+
+        private static double GetInternalDouble(EnemyRuntimeState enemy, string propertyName)
+        {
+            PropertyInfo property = typeof(EnemyRuntimeState).GetProperty(
+                propertyName,
+                BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(property, Is.Not.Null, $"Expected internal property {propertyName}.");
+            return (double)property.GetValue(enemy);
         }
     }
 }
