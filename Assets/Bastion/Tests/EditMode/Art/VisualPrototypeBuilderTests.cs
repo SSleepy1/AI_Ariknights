@@ -136,7 +136,7 @@ namespace Bastion.Tests.EditMode.Art
                 Assert.That(material.IsKeywordEnabled("_EMISSION"), Is.True);
                 Assert.That(
                     material.globalIlluminationFlags & MaterialGlobalIlluminationFlags.EmissiveIsBlack,
-                    Is.Zero);
+                    Is.EqualTo(MaterialGlobalIlluminationFlags.None));
                 Assert.That(material.GetColor("_EmissionColor").maxColorComponent, Is.GreaterThan(1f));
                 Assert.That(material.GetFloat("_Surface"), Is.Zero);
                 Assert.That(material.renderQueue, Is.EqualTo((int)UnityEngine.Rendering.RenderQueue.Geometry));

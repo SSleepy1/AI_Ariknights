@@ -229,11 +229,21 @@ namespace Bastion.Editor.Art
             try
             {
                 canonical.SetColor("_BaseColor", color);
+                canonical.SetColor("_Color", color);
                 canonical.SetFloat("_Smoothness", 0.12f);
+                canonical.SetFloat("_Surface", 0f);
+                canonical.SetOverrideTag("RenderType", "Opaque");
+                canonical.renderQueue = (int)RenderQueue.Geometry;
+                if (emission)
+                {
+                    canonical.SetColor("_EmissionColor", color * 2.0f);
+                    canonical.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+                }
+
+                MaterialEditor.FixupEmissiveFlag(canonical);
                 if (emission)
                 {
                     canonical.EnableKeyword("_EMISSION");
-                    canonical.SetColor("_EmissionColor", color * 2.0f);
                 }
 
                 material.shader = shader;
