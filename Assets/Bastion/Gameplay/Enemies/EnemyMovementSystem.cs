@@ -1,13 +1,10 @@
 using System;
-using Bastion.Core.Math;
 using Bastion.Gameplay.Pathing;
 
 namespace Bastion.Gameplay.Enemies
 {
     public sealed class EnemyMovementSystem
     {
-        private const double DistanceComparisonRelativeTolerance = 4e-8;
-
         public void Advance(EnemyRuntimeState enemy, double tickDuration)
         {
             if (enemy == null)
@@ -54,12 +51,14 @@ namespace Bastion.Gameplay.Enemies
                     return;
                 }
 
-                double dx = (double)node.Position.X - enemy.Position.X;
-                double dy = (double)node.Position.Y - enemy.Position.Y;
+                double targetX = node.Position.X;
+                double targetY = node.Position.Y;
+                double dx = targetX - enemy.PreciseX;
+                double dy = targetY - enemy.PreciseY;
                 double distance = Math.Sqrt(dx * dx + dy * dy);
                 if (distance == 0.0)
                 {
-                    enemy.Position = node.Position;
+                    enemy.SetPrecisePosition(targetX, targetY);
                     enemy.NextNodeIndex++;
                     MarkReachedIfComplete(enemy);
                     continue;
@@ -70,19 +69,16 @@ namespace Bastion.Gameplay.Enemies
                     return;
                 }
 
-                double comparisonTolerance = Math.Max(
-                    Math.Abs(distance),
-                    Math.Abs(remainingDistance)) * DistanceComparisonRelativeTolerance + double.Epsilon;
-                if (remainingDistance < distance && distance - remainingDistance > comparisonTolerance)
+                if (remainingDistance < distance)
                 {
                     double ratio = remainingDistance / distance;
-                    enemy.Position = new Float2(
-                        (float)(enemy.Position.X + dx * ratio),
-                        (float)(enemy.Position.Y + dy * ratio));
+                    enemy.SetPrecisePosition(
+                        enemy.PreciseX + dx * ratio,
+                        enemy.PreciseY + dy * ratio);
                     return;
                 }
 
-                enemy.Position = node.Position;
+                enemy.SetPrecisePosition(targetX, targetY);
                 remainingDistance -= distance;
                 enemy.NextNodeIndex++;
                 MarkReachedIfComplete(enemy);

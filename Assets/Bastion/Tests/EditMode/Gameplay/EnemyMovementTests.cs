@@ -92,27 +92,27 @@ namespace Bastion.Tests.EditMode.Gameplay
             var path = new BattlePath("stop", new[]
             {
                 PathNode.Move(new Float2(0f, 0f)),
-                PathNode.Move(new Float2(0.1f, 0f)),
-                PathNode.Stop(new Float2(0.1f, 0f), 0.125f),
+                PathNode.Move(new Float2(0.125f, 0f)),
+                PathNode.Stop(new Float2(0.125f, 0f), 0.125f),
                 PathNode.Move(new Float2(1f, 0f))
             });
-            var enemy = new EnemyRuntimeState(path, 3f);
+            var enemy = new EnemyRuntimeState(path, 3.75f);
             var system = new EnemyMovementSystem();
 
             system.Advance(enemy, 1.0 / 30.0);
             Assert.That(enemy.State, Is.EqualTo(EnemyMovementState.Waiting));
-            Assert.That(enemy.Position.X, Is.EqualTo(0.1f).Within(0.0001f));
+            Assert.That(enemy.Position.X, Is.EqualTo(0.125f));
 
             system.Advance(enemy, 0.0625);
             Assert.That(enemy.State, Is.EqualTo(EnemyMovementState.Waiting));
-            Assert.That(enemy.Position.X, Is.EqualTo(0.1f).Within(0.0001f));
+            Assert.That(enemy.Position.X, Is.EqualTo(0.125f));
 
             system.Advance(enemy, 0.0625);
             Assert.That(enemy.State, Is.EqualTo(EnemyMovementState.Moving));
-            Assert.That(enemy.Position.X, Is.EqualTo(0.1f).Within(0.0001f));
+            Assert.That(enemy.Position.X, Is.EqualTo(0.125f));
 
             system.Advance(enemy, 1.0 / 30.0);
-            Assert.That(enemy.Position.X, Is.GreaterThan(0.1f));
+            Assert.That(enemy.Position.X, Is.GreaterThan(0.125f));
         }
 
         [Test]
@@ -188,14 +188,14 @@ namespace Bastion.Tests.EditMode.Gameplay
             var path = new BattlePath("tiny-wait", new[]
             {
                 PathNode.Move(new Float2(0f, 0f)),
-                PathNode.Move(new Float2(0.1f, 0f)),
-                PathNode.Stop(new Float2(0.1f, 0f), 1e-6f),
+                PathNode.Move(new Float2(0.125f, 0f)),
+                PathNode.Stop(new Float2(0.125f, 0f), 1e-6f),
                 PathNode.Move(new Float2(1f, 0f))
             });
             var enemy = new EnemyRuntimeState(path, 1f);
             var system = new EnemyMovementSystem();
 
-            system.Advance(enemy, 0.1);
+            system.Advance(enemy, 0.125);
             Assert.That(enemy.State, Is.EqualTo(EnemyMovementState.Waiting));
 
             system.Advance(enemy, 1e-7);

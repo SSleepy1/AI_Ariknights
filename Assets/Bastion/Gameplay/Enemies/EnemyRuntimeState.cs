@@ -20,16 +20,25 @@ namespace Bastion.Gameplay.Enemies
             }
 
             MoveSpeed = moveSpeed;
-            Position = path[0].Position;
+            PreciseX = path[0].Position.X;
+            PreciseY = path[0].Position.Y;
             NextNodeIndex = 1;
             State = EnemyMovementState.Moving;
         }
 
         public BattlePath Path { get; }
-        public Float2 Position { get; internal set; }
+        public Float2 Position => new Float2((float)PreciseX, (float)PreciseY);
         public int NextNodeIndex { get; internal set; }
         public float MoveSpeed { get; }
         public EnemyMovementState State { get; internal set; }
         public double WaitRemaining { get; internal set; }
+        internal double PreciseX { get; private set; }
+        internal double PreciseY { get; private set; }
+
+        internal void SetPrecisePosition(double x, double y)
+        {
+            PreciseX = x;
+            PreciseY = y;
+        }
     }
 }
