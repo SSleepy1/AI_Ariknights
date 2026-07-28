@@ -30,6 +30,21 @@ namespace Bastion.Editor.Art
         [MenuItem("Bastion/Art/Rebuild Visual Prototype")]
         private static void Rebuild()
         {
+            RunRebuild(EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo, BuildVisualPrototype);
+        }
+
+        private static void RunRebuild(Func<bool> confirmSave, Action build)
+        {
+            if (!confirmSave())
+            {
+                return;
+            }
+
+            build();
+        }
+
+        private static void BuildVisualPrototype()
+        {
             Shader shader = ValidateInputs();
             ExecuteWithReadableMaterialSlots(
                 () =>

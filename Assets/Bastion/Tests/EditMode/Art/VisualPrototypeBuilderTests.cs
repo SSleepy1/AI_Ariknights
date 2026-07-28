@@ -59,14 +59,14 @@ namespace Bastion.Tests.EditMode.Art
         }
 
         [Test]
-        public void RebuildValidatesInputsBeforeCreatingAssets()
+        public void BuildVisualPrototypeValidatesInputsBeforeCreatingAssets()
         {
-            MethodInfo rebuild = RequireMethod("Rebuild");
+            MethodInfo build = RequireMethod("BuildVisualPrototype");
             MethodInfo validate = RequireMethod("ValidateInputs");
             MethodInfo execute = RequireMethod("ExecuteWithReadableMaterialSlots");
 
-            int validateOffset = CallOffset(rebuild, validate);
-            int mutationOffset = CallOffset(rebuild, execute);
+            int validateOffset = CallOffset(build, validate);
+            int mutationOffset = CallOffset(build, execute);
 
             Assert.That(validateOffset, Is.GreaterThanOrEqualTo(0));
             Assert.That(mutationOffset, Is.GreaterThan(validateOffset));
