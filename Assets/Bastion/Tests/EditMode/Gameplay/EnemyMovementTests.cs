@@ -51,6 +51,101 @@ namespace Bastion.Tests.EditMode.Gameplay
             Assert.Throws<ArgumentException>(() => new EnemyRuntimeState(path, 1f));
         }
 
+        [Test]
+        public void Advance_MovesAtConfiguredSpeed()
+        {
+            var enemy = new EnemyRuntimeState(CreateStraightPath(), 3f);
+            var system = new EnemyMovementSystem();
+
+            for (int i = 0; i < 10; i++)
+            {
+                system.Advance(enemy, 1.0 / 30.0);
+            }
+
+            Assert.That(enemy.Position.X, Is.EqualTo(1f).Within(0.0001f));
+            Assert.That(enemy.Position.Y, Is.Zero.Within(0.0001f));
+            Assert.That(enemy.State, Is.EqualTo(EnemyMovementState.Moving));
+        }
+
+        [Test]
+        public void Advance_CarriesDistanceAcrossShortMoveNodes()
+        {
+            var path = new BattlePath("short", new[]
+            {
+                PathNode.Move(new Float2(0f, 0f)),
+                PathNode.Move(new Float2(0.05f, 0f)),
+                PathNode.Move(new Float2(0.1f, 0f)),
+                PathNode.Move(new Float2(1f, 0f))
+            });
+            var enemy = new EnemyRuntimeState(path, 3f);
+            var system = new EnemyMovementSystem();
+
+            system.Advance(enemy, 1.0 / 30.0);
+
+            Assert.That(enemy.Position.X, Is.EqualTo(0.1f).Within(0.0001f));
+            Assert.That(enemy.NextNodeIndex, Is.EqualTo(3));
+        }
+
+        [Test]
+        public void Advance_WaitsAtStopThenContinuesOnFollowingTick()
+        {
+            var path = new BattlePath("stop", new[]
+            {
+                PathNode.Move(new Float2(0f, 0f)),
+                PathNode.Move(new Float2(0.1f, 0f)),
+                PathNode.Stop(new Float2(0.1f, 0f), 0.1f),
+                PathNode.Move(new Float2(1f, 0f))
+            });
+            var enemy = new EnemyRuntimeState(path, 3f);
+            var system = new EnemyMovementSystem();
+
+            system.Advance(enemy, 1.0 / 30.0);
+            Assert.That(enemy.State, Is.EqualTo(EnemyMovementState.Waiting));
+            Assert.That(enemy.Position.X, Is.EqualTo(0.1f).Within(0.0001f));
+
+            system.Advance(enemy, 0.05);
+            Assert.That(enemy.State, Is.EqualTo(EnemyMovementState.Waiting));
+            Assert.That(enemy.Position.X, Is.EqualTo(0.1f).Within(0.0001f));
+
+            system.Advance(enemy, 0.05);
+            Assert.That(enemy.State, Is.EqualTo(EnemyMovementState.Moving));
+            Assert.That(enemy.Position.X, Is.EqualTo(0.1f).Within(0.0001f));
+
+            system.Advance(enemy, 1.0 / 30.0);
+            Assert.That(enemy.Position.X, Is.GreaterThan(0.1f));
+        }
+
+        [Test]
+        public void Advance_ReachesFinalMoveNode()
+        {
+            var enemy = new EnemyRuntimeState(CreateStraightPath(), 3f);
+            var system = new EnemyMovementSystem();
+
+            system.Advance(enemy, 1.0);
+
+            Assert.That(enemy.Position, Is.EqualTo(new Float2(3f, 0f)));
+            Assert.That(enemy.State, Is.EqualTo(EnemyMovementState.Reached));
+        }
+
+        [TestCase(-0.01)]
+        [TestCase(double.NaN)]
+        [TestCase(double.PositiveInfinity)]
+        public void Advance_RejectsInvalidTickDuration(double tickDuration)
+        {
+            var enemy = new EnemyRuntimeState(CreateStraightPath(), 3f);
+            var system = new EnemyMovementSystem();
+
+            Assert.Throws<ArgumentOutOfRangeException>(() => system.Advance(enemy, tickDuration));
+        }
+
+        [Test]
+        public void Advance_RejectsNullEnemy()
+        {
+            var system = new EnemyMovementSystem();
+
+            Assert.Throws<ArgumentNullException>(() => system.Advance(null, 1.0 / 30.0));
+        }
+
         private static BattlePath CreateStraightPath()
         {
             return new BattlePath("straight", new[]
