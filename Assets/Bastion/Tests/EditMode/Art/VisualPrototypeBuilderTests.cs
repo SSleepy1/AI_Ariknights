@@ -144,6 +144,21 @@ namespace Bastion.Tests.EditMode.Art
             }
         }
 
+        [Test]
+        public void RebuildEnablesAndRestoresModelMaterialImport()
+        {
+            MethodInfo rebuild = RequireMethod("Rebuild");
+            MethodInfo enable = RequireMethod("EnableModelMaterialImport");
+            MethodInfo restore = RequireMethod("RestoreModelMaterialImport");
+
+            Assert.That(Calls(rebuild, enable), Is.True);
+            Assert.That(Calls(rebuild, restore), Is.True);
+            Assert.That(
+                rebuild.GetMethodBody().ExceptionHandlingClauses
+                    .Any(clause => clause.Flags == ExceptionHandlingClauseOptions.Finally),
+                Is.True);
+        }
+
         private static MethodInfo RequireMethod(string name)
         {
             MethodInfo method = BuilderType.GetMethod(name, StaticPrivate);
