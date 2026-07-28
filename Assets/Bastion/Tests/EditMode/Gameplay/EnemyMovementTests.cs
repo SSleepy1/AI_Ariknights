@@ -146,6 +146,82 @@ namespace Bastion.Tests.EditMode.Gameplay
             Assert.Throws<ArgumentNullException>(() => system.Advance(null, 1.0 / 30.0));
         }
 
+        [Test]
+        public void Advance_PreservesSubMicroMovementBudget()
+        {
+            var path = new BattlePath("tiny-budget", new[]
+            {
+                PathNode.Move(new Float2(0f, 0f)),
+                PathNode.Move(new Float2(1f, 0f))
+            });
+            var enemy = new EnemyRuntimeState(path, 1f);
+            var system = new EnemyMovementSystem();
+
+            system.Advance(enemy, 1e-6);
+
+            Assert.That(enemy.Position.X, Is.GreaterThan(0f));
+            Assert.That(enemy.Position.X, Is.EqualTo(1e-6f).Within(1e-12f));
+            Assert.That(enemy.State, Is.EqualTo(EnemyMovementState.Moving));
+        }
+
+        [Test]
+        public void Advance_DoesNotCrossSubMicroNodeWithoutEnoughBudget()
+        {
+            var path = new BattlePath("tiny-node", new[]
+            {
+                PathNode.Move(new Float2(0f, 0f)),
+                PathNode.Move(new Float2(5e-7f, 0f)),
+                PathNode.Move(new Float2(1f, 0f))
+            });
+            var enemy = new EnemyRuntimeState(path, 1f);
+            var system = new EnemyMovementSystem();
+
+            system.Advance(enemy, 2.5e-7);
+
+            Assert.That(enemy.Position.X, Is.EqualTo(2.5e-7f).Within(1e-12f));
+            Assert.That(enemy.NextNodeIndex, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void Advance_PreservesSubMicroWaitRemaining()
+        {
+            var path = new BattlePath("tiny-wait", new[]
+            {
+                PathNode.Move(new Float2(0f, 0f)),
+                PathNode.Move(new Float2(0.1f, 0f)),
+                PathNode.Stop(new Float2(0.1f, 0f), 1e-6f),
+                PathNode.Move(new Float2(1f, 0f))
+            });
+            var enemy = new EnemyRuntimeState(path, 1f);
+            var system = new EnemyMovementSystem();
+
+            system.Advance(enemy, 0.1);
+            Assert.That(enemy.State, Is.EqualTo(EnemyMovementState.Waiting));
+
+            system.Advance(enemy, 1e-7);
+
+            Assert.That(enemy.State, Is.EqualTo(EnemyMovementState.Waiting));
+            Assert.That(enemy.WaitRemaining, Is.GreaterThan(0.0));
+        }
+
+        [Test]
+        public void Advance_DoesNotSnapWhenBudgetIsShortBySubMicroDistance()
+        {
+            var path = new BattlePath("small-shortfall", new[]
+            {
+                PathNode.Move(new Float2(0f, 0f)),
+                PathNode.Move(new Float2(0.1f, 0f))
+            });
+            var enemy = new EnemyRuntimeState(path, 1f);
+            var system = new EnemyMovementSystem();
+
+            system.Advance(enemy, 0.0999995);
+
+            Assert.That(enemy.Position.X, Is.EqualTo(0.0999995f).Within(1e-8f));
+            Assert.That(enemy.NextNodeIndex, Is.EqualTo(1));
+            Assert.That(enemy.State, Is.EqualTo(EnemyMovementState.Moving));
+        }
+
         private static BattlePath CreateStraightPath()
         {
             return new BattlePath("straight", new[]
