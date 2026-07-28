@@ -109,6 +109,41 @@ namespace Bastion.Tests.EditMode.Art
             }
         }
 
+        [Test]
+        public void AssignMaterialPreservesEmissionCyanSlotSemantic()
+        {
+            Shader shader = Shader.Find("Universal Render Pipeline/Lit");
+            Assert.That(shader, Is.Not.Null);
+
+            var root = new GameObject("Root");
+            var renderer = root.AddComponent<MeshRenderer>();
+            var importedBase = new Material(shader) { name = "MAT_ImportedBase" };
+            var importedEmission = new Material(shader) { name = "MAT_EmissionCyan" };
+            var baseMaterial = new Material(shader) { name = "MAT_Base" };
+            var emissionMaterial = new Material(shader) { name = "MAT_EmissionCyan" };
+            try
+            {
+                renderer.sharedMaterials = new[] { importedBase, importedEmission };
+                MethodInfo method = RequireMethod("AssignMaterial");
+                object[] arguments = method.GetParameters().Length == 3
+                    ? new object[] { root, baseMaterial, emissionMaterial }
+                    : new object[] { root, baseMaterial };
+
+                method.Invoke(null, arguments);
+
+                Assert.That(renderer.sharedMaterials[0], Is.SameAs(baseMaterial));
+                Assert.That(renderer.sharedMaterials[1], Is.SameAs(emissionMaterial));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(root);
+                UnityEngine.Object.DestroyImmediate(importedBase);
+                UnityEngine.Object.DestroyImmediate(importedEmission);
+                UnityEngine.Object.DestroyImmediate(baseMaterial);
+                UnityEngine.Object.DestroyImmediate(emissionMaterial);
+            }
+        }
+
         private static MethodInfo RequireMethod(string name)
         {
             MethodInfo method = BuilderType.GetMethod(name, StaticPrivate);
