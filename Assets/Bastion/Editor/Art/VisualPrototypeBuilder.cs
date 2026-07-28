@@ -31,12 +31,21 @@ namespace Bastion.Editor.Art
         private static void Rebuild()
         {
             Shader shader = ValidateInputs();
-            EnsureFolder(VisualPrototypeCatalog.MaterialRoot);
-            EnsureFolder(VisualPrototypeCatalog.PrefabRoot);
-            Dictionary<string, Material> materials = CreateMaterials(shader);
-            CreatePrefabs(materials);
-            BuildArtReviewScene(materials);
-            AssetDatabase.SaveAssets();
+            Dictionary<string, ModelImporterMaterialImportMode> importModes = EnableModelMaterialImport();
+            try
+            {
+                EnsureFolder(VisualPrototypeCatalog.MaterialRoot);
+                EnsureFolder(VisualPrototypeCatalog.PrefabRoot);
+                Dictionary<string, Material> materials = CreateMaterials(shader);
+                CreatePrefabs(materials);
+                BuildArtReviewScene(materials);
+                AssetDatabase.SaveAssets();
+            }
+            finally
+            {
+                RestoreModelMaterialImport(importModes);
+            }
+
             AssetDatabase.Refresh();
             Debug.Log("Visual prototype rebuilt successfully.");
         }
@@ -82,6 +91,67 @@ namespace Bastion.Editor.Art
             LoadModel($"{VisualPrototypeCatalog.EnvironmentRoot}/ENV_Goal.fbx");
             LoadModel($"{VisualPrototypeCatalog.EnvironmentRoot}/ENV_Wall.fbx");
             return shader;
+        }
+
+        private static Dictionary<string, ModelImporterMaterialImportMode> EnableModelMaterialImport()
+        {
+            var importModes = new Dictionary<string, ModelImporterMaterialImportMode>();
+            foreach (string path in GetModelPaths())
+            {
+                var importer = AssetImporter.GetAtPath(path) as ModelImporter;
+                if (importer == null)
+                {
+                    throw new InvalidOperationException($"Missing model importer: {path}");
+                }
+
+                importModes[path] = importer.materialImportMode;
+            }
+
+            foreach (KeyValuePair<string, ModelImporterMaterialImportMode> pair in importModes)
+            {
+                if (pair.Value == ModelImporterMaterialImportMode.None)
+                {
+                    var importer = (ModelImporter)AssetImporter.GetAtPath(pair.Key);
+                    importer.materialImportMode = ModelImporterMaterialImportMode.ImportStandard;
+                    importer.SaveAndReimport();
+                }
+            }
+
+            return importModes;
+        }
+
+        private static void RestoreModelMaterialImport(
+            IReadOnlyDictionary<string, ModelImporterMaterialImportMode> importModes)
+        {
+            foreach (KeyValuePair<string, ModelImporterMaterialImportMode> pair in importModes)
+            {
+                var importer = AssetImporter.GetAtPath(pair.Key) as ModelImporter;
+                if (importer != null && importer.materialImportMode != pair.Value)
+                {
+                    importer.materialImportMode = pair.Value;
+                    importer.SaveAndReimport();
+                }
+            }
+        }
+
+        private static IEnumerable<string> GetModelPaths()
+        {
+            foreach (string agent in VisualPrototypeCatalog.Agents)
+            {
+                yield return $"{VisualPrototypeCatalog.CharacterRoot}/CHR_{agent}.fbx";
+            }
+
+            foreach (string enemy in VisualPrototypeCatalog.Enemies)
+            {
+                yield return $"{VisualPrototypeCatalog.EnemyRoot}/ENM_{enemy}.fbx";
+            }
+
+            yield return $"{VisualPrototypeCatalog.EnvironmentRoot}/ENV_Tile_Ground.fbx";
+            yield return $"{VisualPrototypeCatalog.EnvironmentRoot}/ENV_Tile_Road.fbx";
+            yield return $"{VisualPrototypeCatalog.EnvironmentRoot}/ENV_Tile_HighGround.fbx";
+            yield return $"{VisualPrototypeCatalog.EnvironmentRoot}/ENV_Entry.fbx";
+            yield return $"{VisualPrototypeCatalog.EnvironmentRoot}/ENV_Goal.fbx";
+            yield return $"{VisualPrototypeCatalog.EnvironmentRoot}/ENV_Wall.fbx";
         }
 
         private static Dictionary<string, Material> CreateMaterials(Shader shader)
