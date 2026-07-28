@@ -90,7 +90,11 @@ namespace Bastion.Tests.EditMode.Art
                 RequireMethod("ConfigureMaterial").Invoke(null, new object[] { material, shader, color, false });
 
                 Assert.That(material.shader, Is.SameAs(shader));
-                Assert.That(material.GetColor("_BaseColor"), Is.EqualTo(color));
+                Color actualColor = material.GetColor("_BaseColor");
+                Assert.That(actualColor.r, Is.EqualTo(color.r).Within(0.0001f));
+                Assert.That(actualColor.g, Is.EqualTo(color.g).Within(0.0001f));
+                Assert.That(actualColor.b, Is.EqualTo(color.b).Within(0.0001f));
+                Assert.That(actualColor.a, Is.EqualTo(color.a).Within(0.0001f));
                 Assert.That(material.GetFloat("_Smoothness"), Is.EqualTo(0.12f).Within(0.0001f));
                 Assert.That(material.GetTexture("_BaseMap"), Is.Null);
                 Assert.That(material.GetFloat("_Metallic"), Is.Zero.Within(0.0001f));

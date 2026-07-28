@@ -30,9 +30,10 @@ namespace Bastion.Editor.Art
         [MenuItem("Bastion/Art/Rebuild Visual Prototype")]
         private static void Rebuild()
         {
+            Shader shader = ValidateInputs();
             EnsureFolder(VisualPrototypeCatalog.MaterialRoot);
             EnsureFolder(VisualPrototypeCatalog.PrefabRoot);
-            Dictionary<string, Material> materials = CreateMaterials();
+            Dictionary<string, Material> materials = CreateMaterials(shader);
             CreatePrefabs(materials);
             BuildArtReviewScene(materials);
             AssetDatabase.SaveAssets();
@@ -56,7 +57,7 @@ namespace Bastion.Editor.Art
             }
         }
 
-        private static Dictionary<string, Material> CreateMaterials()
+        private static Shader ValidateInputs()
         {
             Shader shader = Shader.Find("Universal Render Pipeline/Lit");
             if (shader == null)
@@ -64,6 +65,27 @@ namespace Bastion.Editor.Art
                 throw new InvalidOperationException("URP/Lit shader is unavailable.");
             }
 
+            foreach (string agent in VisualPrototypeCatalog.Agents)
+            {
+                LoadModel($"{VisualPrototypeCatalog.CharacterRoot}/CHR_{agent}.fbx");
+            }
+
+            foreach (string enemy in VisualPrototypeCatalog.Enemies)
+            {
+                LoadModel($"{VisualPrototypeCatalog.EnemyRoot}/ENM_{enemy}.fbx");
+            }
+
+            LoadModel($"{VisualPrototypeCatalog.EnvironmentRoot}/ENV_Tile_Ground.fbx");
+            LoadModel($"{VisualPrototypeCatalog.EnvironmentRoot}/ENV_Tile_Road.fbx");
+            LoadModel($"{VisualPrototypeCatalog.EnvironmentRoot}/ENV_Tile_HighGround.fbx");
+            LoadModel($"{VisualPrototypeCatalog.EnvironmentRoot}/ENV_Entry.fbx");
+            LoadModel($"{VisualPrototypeCatalog.EnvironmentRoot}/ENV_Goal.fbx");
+            LoadModel($"{VisualPrototypeCatalog.EnvironmentRoot}/ENV_Wall.fbx");
+            return shader;
+        }
+
+        private static Dictionary<string, Material> CreateMaterials(Shader shader)
+        {
             var result = new Dictionary<string, Material>();
             foreach (KeyValuePair<string, Color> pair in Colors)
             {
@@ -77,20 +99,34 @@ namespace Bastion.Editor.Art
                     AssetDatabase.CreateAsset(material, path);
                 }
 
-                material.shader = shader;
-                material.SetColor("_BaseColor", color);
-                material.SetFloat("_Smoothness", 0.12f);
-                if (id == "EmissionCyan")
-                {
-                    material.EnableKeyword("_EMISSION");
-                    material.SetColor("_EmissionColor", color * 2.0f);
-                }
-
+                ConfigureMaterial(material, shader, color, id == "EmissionCyan");
                 EditorUtility.SetDirty(material);
                 result[id] = material;
             }
 
             return result;
+        }
+
+        private static void ConfigureMaterial(Material material, Shader shader, Color color, bool emission)
+        {
+            var canonical = new Material(shader);
+            try
+            {
+                canonical.SetColor("_BaseColor", color);
+                canonical.SetFloat("_Smoothness", 0.12f);
+                if (emission)
+                {
+                    canonical.EnableKeyword("_EMISSION");
+                    canonical.SetColor("_EmissionColor", color * 2.0f);
+                }
+
+                material.shader = shader;
+                material.CopyPropertiesFromMaterial(canonical);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(canonical);
+            }
         }
 
         private static void CreatePrefabs(IReadOnlyDictionary<string, Material> materials)
@@ -118,34 +154,58 @@ namespace Bastion.Editor.Art
                 throw new InvalidOperationException($"Missing model: {modelPath}");
             }
 
-            var root = new GameObject(prefabName);
-            var gameplayRoot = new GameObject("GameplayRoot");
-            var selectionRoot = new GameObject("SelectionRoot");
-            var visualRoot = new GameObject("VisualRoot");
-            var sockets = new GameObject("EffectSockets");
-            gameplayRoot.transform.SetParent(root.transform, false);
-            selectionRoot.transform.SetParent(root.transform, false);
-            visualRoot.transform.SetParent(root.transform, false);
-            sockets.transform.SetParent(root.transform, false);
-
-            GameObject visual = (GameObject)PrefabUtility.InstantiatePrefab(model);
-            visual.name = model.name;
-            visual.transform.SetParent(visualRoot.transform, false);
-            AssignMaterial(visual, material);
-            if (addHover)
+            GameObject root = null;
+            try
             {
-                visualRoot.AddComponent<PrototypeHover>();
+                root = new GameObject(prefabName);
+                var gameplayRoot = new GameObject("GameplayRoot");
+                var selectionRoot = new GameObject("SelectionRoot");
+                var visualRoot = new GameObject("VisualRoot");
+                var sockets = new GameObject("EffectSockets");
+                gameplayRoot.transform.SetParent(root.transform, false);
+                selectionRoot.transform.SetParent(root.transform, false);
+                visualRoot.transform.SetParent(root.transform, false);
+                sockets.transform.SetParent(root.transform, false);
+
+                GameObject visual = RequireCreatedObject(
+                    PrefabUtility.InstantiatePrefab(model) as GameObject,
+                    $"Failed to instantiate model: {modelPath}");
+                visual.name = model.name;
+                visual.transform.SetParent(visualRoot.transform, false);
+                AssignMaterial(visual, material);
+                if (addHover)
+                {
+                    visualRoot.AddComponent<PrototypeHover>();
+                }
+
+                foreach (string socketName in new[] { "Socket_Muzzle", "Socket_Skill", "Socket_Head", "Socket_Foot" })
+                {
+                    var socket = new GameObject(socketName);
+                    socket.transform.SetParent(sockets.transform, false);
+                }
+
+                string path = $"{VisualPrototypeCatalog.PrefabRoot}/{prefabName}.prefab";
+                RequireCreatedObject(
+                    PrefabUtility.SaveAsPrefabAsset(root, path),
+                    $"Failed to save prefab: {path}");
+            }
+            finally
+            {
+                if (root != null)
+                {
+                    UnityEngine.Object.DestroyImmediate(root);
+                }
+            }
+        }
+
+        private static GameObject RequireCreatedObject(GameObject value, string message)
+        {
+            if (value == null)
+            {
+                throw new InvalidOperationException(message);
             }
 
-            foreach (string socketName in new[] { "Socket_Muzzle", "Socket_Skill", "Socket_Head", "Socket_Foot" })
-            {
-                var socket = new GameObject(socketName);
-                socket.transform.SetParent(sockets.transform, false);
-            }
-
-            string path = $"{VisualPrototypeCatalog.PrefabRoot}/{prefabName}.prefab";
-            PrefabUtility.SaveAsPrefabAsset(root, path);
-            UnityEngine.Object.DestroyImmediate(root);
+            return value;
         }
 
         private static void AssignMaterial(GameObject root, Material material)
@@ -179,7 +239,15 @@ namespace Bastion.Editor.Art
             BuildCamera(cameraRoot.transform);
 
             EditorSceneManager.MarkSceneDirty(scene);
-            EditorSceneManager.SaveScene(scene, VisualPrototypeCatalog.ScenePath);
+            EnsureSceneSaved(EditorSceneManager.SaveScene(scene, VisualPrototypeCatalog.ScenePath));
+        }
+
+        private static void EnsureSceneSaved(bool saved)
+        {
+            if (!saved)
+            {
+                throw new InvalidOperationException($"Failed to save scene: {VisualPrototypeCatalog.ScenePath}");
+            }
         }
 
         private static void BuildGrid(Transform parent, IReadOnlyDictionary<string, Material> materials)
