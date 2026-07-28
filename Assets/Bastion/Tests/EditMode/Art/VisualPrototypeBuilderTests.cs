@@ -1,7 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
+using UnityEditor;
 using UnityEngine;
 
 namespace Bastion.Tests.EditMode.Art
@@ -145,18 +147,89 @@ namespace Bastion.Tests.EditMode.Art
         }
 
         [Test]
-        public void RebuildEnablesAndRestoresModelMaterialImport()
+        public void ReadableMaterialSlotsRestoreChangedImportersWhenEnableFails()
         {
-            MethodInfo rebuild = RequireMethod("Rebuild");
-            MethodInfo enable = RequireMethod("EnableModelMaterialImport");
-            MethodInfo restore = RequireMethod("RestoreModelMaterialImport");
+            var modes = new Dictionary<string, ModelImporterMaterialImportMode>
+            {
+                ["A"] = ModelImporterMaterialImportMode.None,
+                ["B"] = ModelImporterMaterialImportMode.None,
+                ["C"] = ModelImporterMaterialImportMode.None,
+            };
+            var restored = new List<string>();
+            bool buildCalled = false;
+            Action<string, ModelImporterMaterialImportMode> reimport = (path, mode) =>
+            {
+                modes[path] = mode;
+                if (mode == ModelImporterMaterialImportMode.ImportStandard && path == "B")
+                {
+                    throw new InvalidOperationException("enable failed");
+                }
 
-            Assert.That(Calls(rebuild, enable), Is.True);
-            Assert.That(Calls(rebuild, restore), Is.True);
-            Assert.That(
-                rebuild.GetMethodBody().ExceptionHandlingClauses
-                    .Any(clause => clause.Flags == ExceptionHandlingClauseOptions.Finally),
-                Is.True);
+                if (mode == ModelImporterMaterialImportMode.None)
+                {
+                    restored.Add(path);
+                }
+            };
+
+            TargetInvocationException exception = Assert.Throws<TargetInvocationException>(() =>
+                RequireMethod("ExecuteWithReadableMaterialSlots").Invoke(null, new object[]
+                {
+                    (Action)(() => buildCalled = true),
+                    new[] { "A", "B", "C" },
+                    (Func<string, ModelImporterMaterialImportMode>)(path => modes[path]),
+                    reimport,
+                    (Action<Exception>)(_ => { }),
+                }));
+
+            Assert.That(exception.InnerException.Message, Is.EqualTo("enable failed"));
+            Assert.That(buildCalled, Is.False);
+            Assert.That(restored, Is.EqualTo(new[] { "B", "A" }));
+            Assert.That(modes["A"], Is.EqualTo(ModelImporterMaterialImportMode.None));
+            Assert.That(modes["B"], Is.EqualTo(ModelImporterMaterialImportMode.None));
+            Assert.That(modes["C"], Is.EqualTo(ModelImporterMaterialImportMode.None));
+        }
+
+        [Test]
+        public void ReadableMaterialSlotsContinueRestoringAndPreserveBuildException()
+        {
+            var modes = new Dictionary<string, ModelImporterMaterialImportMode>
+            {
+                ["A"] = ModelImporterMaterialImportMode.None,
+                ["B"] = ModelImporterMaterialImportMode.None,
+                ["C"] = ModelImporterMaterialImportMode.None,
+            };
+            var restoreAttempts = new List<string>();
+            var restoreErrors = new List<Exception>();
+            var buildException = new InvalidOperationException("build failed");
+            Action<string, ModelImporterMaterialImportMode> reimport = (path, mode) =>
+            {
+                modes[path] = mode;
+                if (mode != ModelImporterMaterialImportMode.None)
+                {
+                    return;
+                }
+
+                restoreAttempts.Add(path);
+                if (path == "B")
+                {
+                    throw new InvalidOperationException("restore failed");
+                }
+            };
+
+            TargetInvocationException exception = Assert.Throws<TargetInvocationException>(() =>
+                RequireMethod("ExecuteWithReadableMaterialSlots").Invoke(null, new object[]
+                {
+                    (Action)(() => throw buildException),
+                    new[] { "A", "B", "C" },
+                    (Func<string, ModelImporterMaterialImportMode>)(path => modes[path]),
+                    reimport,
+                    (Action<Exception>)(error => restoreErrors.Add(error)),
+                }));
+
+            Assert.That(exception.InnerException, Is.SameAs(buildException));
+            Assert.That(restoreAttempts, Is.EqualTo(new[] { "C", "B", "A" }));
+            Assert.That(restoreErrors, Has.Count.EqualTo(1));
+            Assert.That(restoreErrors[0].Message, Is.EqualTo("restore failed"));
         }
 
         private static MethodInfo RequireMethod(string name)
