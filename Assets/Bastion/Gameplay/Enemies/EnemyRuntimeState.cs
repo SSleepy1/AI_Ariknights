@@ -9,6 +9,11 @@ namespace Bastion.Gameplay.Enemies
         public EnemyRuntimeState(BattlePath path, float moveSpeed)
         {
             Path = path ?? throw new ArgumentNullException(nameof(path));
+            if (path[path.NodeCount - 1].Kind != PathNodeKind.Move)
+            {
+                throw new ArgumentException("Enemy path must end with a move node.", nameof(path));
+            }
+
             if (moveSpeed <= 0f || float.IsNaN(moveSpeed) || float.IsInfinity(moveSpeed))
             {
                 throw new ArgumentOutOfRangeException(nameof(moveSpeed));
