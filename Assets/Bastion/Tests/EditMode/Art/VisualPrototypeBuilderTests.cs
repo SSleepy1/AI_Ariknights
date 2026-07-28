@@ -4,6 +4,7 @@ using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
 using UnityEditor;
+using UnityEditor.SceneManagement;
 using UnityEngine;
 
 namespace Bastion.Tests.EditMode.Art
@@ -69,6 +70,35 @@ namespace Bastion.Tests.EditMode.Art
 
             Assert.That(validateOffset, Is.GreaterThanOrEqualTo(0));
             Assert.That(mutationOffset, Is.GreaterThan(validateOffset));
+        }
+
+        [Test]
+        public void RunRebuildStopsBeforeBuildWhenSceneSaveIsCancelled()
+        {
+            bool buildCalled = false;
+
+            RequireMethod("RunRebuild").Invoke(null, new object[]
+            {
+                (Func<bool>)(() => false),
+                (Action)(() => buildCalled = true),
+            });
+
+            Assert.That(buildCalled, Is.False);
+        }
+
+        [Test]
+        public void RebuildUsesUnitySceneSaveConfirmation()
+        {
+            MethodInfo rebuild = RequireMethod("Rebuild");
+            MethodInfo confirmation = typeof(EditorSceneManager).GetMethod(
+                "SaveCurrentModifiedScenesIfUserWantsTo",
+                BindingFlags.Public | BindingFlags.Static,
+                binder: null,
+                types: Type.EmptyTypes,
+                modifiers: null);
+
+            Assert.That(confirmation, Is.Not.Null);
+            Assert.That(ReferencesMethod(rebuild, confirmation), Is.True);
         }
 
         [Test]
@@ -327,6 +357,30 @@ namespace Bastion.Tests.EditMode.Art
         private static bool Calls(MethodInfo caller, MethodInfo callee)
         {
             return CallOffset(caller, callee) >= 0;
+        }
+
+        private static bool ReferencesMethod(MethodInfo caller, MethodInfo referenced)
+        {
+            byte[] il = caller.GetMethodBody().GetILAsByteArray();
+            for (int i = 0; i <= il.Length - sizeof(int); i++)
+            {
+                try
+                {
+                    MethodBase resolved = caller.Module.ResolveMethod(BitConverter.ToInt32(il, i));
+                    if (resolved.DeclaringType == referenced.DeclaringType
+                        && resolved.Name == referenced.Name
+                        && resolved.GetParameters().Select(parameter => parameter.ParameterType)
+                            .SequenceEqual(referenced.GetParameters().Select(parameter => parameter.ParameterType)))
+                    {
+                        return true;
+                    }
+                }
+                catch (ArgumentException)
+                {
+                }
+            }
+
+            return false;
         }
 
         private static int CallOffset(MethodInfo caller, MethodInfo callee)
