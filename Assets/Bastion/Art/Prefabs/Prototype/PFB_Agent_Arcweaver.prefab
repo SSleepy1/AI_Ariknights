@@ -360,7 +360,7 @@ PrefabInstance:
         type: 3}
       propertyPath: m_Materials.Array.data[2]
       value: 
-      objectReference: {fileID: 2100000, guid: 9ee36b0e8e2474e4f93b6cc4613b689d, type: 2}
+      objectReference: {fileID: 2100000, guid: d82a9d49cfa4bdf4988d1f6352d04fe4, type: 2}
     - target: {fileID: 919132149155446097, guid: 9d21c92a9eeb74045a7ce1186d08f594,
         type: 3}
       propertyPath: m_Name
