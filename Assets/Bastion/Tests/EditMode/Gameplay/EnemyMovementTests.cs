@@ -38,6 +38,19 @@ namespace Bastion.Tests.EditMode.Gameplay
             Assert.Throws<ArgumentNullException>(() => new EnemyRuntimeState(null, 1f));
         }
 
+        [Test]
+        public void RuntimeState_RejectsPathEndingWithStop()
+        {
+            var path = new BattlePath("stopped", new[]
+            {
+                PathNode.Move(new Float2(0f, 0f)),
+                PathNode.Move(new Float2(1f, 0f)),
+                PathNode.Stop(new Float2(1f, 0f), 1f)
+            });
+
+            Assert.Throws<ArgumentException>(() => new EnemyRuntimeState(path, 1f));
+        }
+
         private static BattlePath CreateStraightPath()
         {
             return new BattlePath("straight", new[]
