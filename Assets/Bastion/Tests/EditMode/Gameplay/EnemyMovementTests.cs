@@ -148,6 +148,28 @@ namespace Bastion.Tests.EditMode.Gameplay
         }
 
         [Test]
+        public void Advance_RejectsMovementBudgetThatUnderflowsToZero()
+        {
+            var enemy = new EnemyRuntimeState(CreateUnitPath(), float.Epsilon);
+            var system = new EnemyMovementSystem();
+
+            Exception exception = CaptureException(() => system.Advance(enemy, double.Epsilon));
+
+            AssertUnrepresentableBudgetRejectedWithoutStateChange(enemy, exception);
+        }
+
+        [Test]
+        public void Advance_RejectsMovementBudgetThatOverflowsToInfinity()
+        {
+            var enemy = new EnemyRuntimeState(CreateUnitPath(), 2f);
+            var system = new EnemyMovementSystem();
+
+            Exception exception = CaptureException(() => system.Advance(enemy, double.MaxValue));
+
+            AssertUnrepresentableBudgetRejectedWithoutStateChange(enemy, exception);
+        }
+
+        [Test]
         public void Advance_PreservesSubMicroMovementBudget()
         {
             var path = new BattlePath("tiny-budget", new[]
@@ -396,6 +418,15 @@ namespace Bastion.Tests.EditMode.Gameplay
             });
         }
 
+        private static BattlePath CreateUnitPath()
+        {
+            return new BattlePath("unit", new[]
+            {
+                PathNode.Move(new Float2(0f, 0f)),
+                PathNode.Move(new Float2(1f, 0f))
+            });
+        }
+
         private static double GetInternalDouble(EnemyRuntimeState enemy, string propertyName)
         {
             PropertyInfo property = typeof(EnemyRuntimeState).GetProperty(
@@ -403,6 +434,32 @@ namespace Bastion.Tests.EditMode.Gameplay
                 BindingFlags.Instance | BindingFlags.NonPublic);
             Assert.That(property, Is.Not.Null, $"Expected internal property {propertyName}.");
             return (double)property.GetValue(enemy);
+        }
+
+        private static Exception CaptureException(TestDelegate action)
+        {
+            try
+            {
+                action();
+                return null;
+            }
+            catch (Exception exception)
+            {
+                return exception;
+            }
+        }
+
+        private static void AssertUnrepresentableBudgetRejectedWithoutStateChange(
+            EnemyRuntimeState enemy,
+            Exception exception)
+        {
+            Assert.That(enemy.State, Is.EqualTo(EnemyMovementState.Moving));
+            Assert.That(enemy.NextNodeIndex, Is.EqualTo(1));
+            Assert.That(GetInternalDouble(enemy, "SegmentProgress"), Is.Zero);
+            Assert.That(GetInternalDouble(enemy, "MovementCompensation"), Is.Zero);
+            Assert.That(exception, Is.TypeOf<ArgumentOutOfRangeException>());
+            Assert.That((exception as ArgumentOutOfRangeException)?.ParamName, Is.EqualTo("tickDuration"));
+            Assert.That(exception?.Message, Does.Contain("Movement budget must be finite and positive."));
         }
     }
 }
