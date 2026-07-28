@@ -107,6 +107,11 @@ namespace Bastion.Editor.Art
                     }
                 }
             }
+
+            if (restoreErrors.Count > 0)
+            {
+                throw new AggregateException("Failed to restore model material import settings.", restoreErrors);
+            }
         }
 
         private static void EnsureFolder(string path)
