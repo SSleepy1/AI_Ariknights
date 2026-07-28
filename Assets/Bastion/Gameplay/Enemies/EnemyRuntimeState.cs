@@ -20,8 +20,7 @@ namespace Bastion.Gameplay.Enemies
             }
 
             MoveSpeed = moveSpeed;
-            PreciseX = path[0].Position.X;
-            PreciseY = path[0].Position.Y;
+            CurrentMoveNodeIndex = 0;
             NextNodeIndex = 1;
             State = EnemyMovementState.Moving;
         }
@@ -32,13 +31,33 @@ namespace Bastion.Gameplay.Enemies
         public float MoveSpeed { get; }
         public EnemyMovementState State { get; internal set; }
         public double WaitRemaining { get; internal set; }
-        internal double PreciseX { get; private set; }
-        internal double PreciseY { get; private set; }
+        internal int CurrentMoveNodeIndex { get; set; }
+        internal double SegmentProgress { get; set; }
+        internal double MovementCompensation { get; set; }
+        internal double PreciseX => GetPrecisePosition().x;
+        internal double PreciseY => GetPrecisePosition().y;
 
-        internal void SetPrecisePosition(double x, double y)
+        private (double x, double y) GetPrecisePosition()
         {
-            PreciseX = x;
-            PreciseY = y;
+            Float2 start = Path[CurrentMoveNodeIndex].Position;
+            if (NextNodeIndex >= Path.NodeCount || Path[NextNodeIndex].Kind == PathNodeKind.Stop)
+            {
+                return (start.X, start.Y);
+            }
+
+            Float2 end = Path[NextNodeIndex].Position;
+            double dx = (double)end.X - start.X;
+            double dy = (double)end.Y - start.Y;
+            double segmentLength = Math.Sqrt(dx * dx + dy * dy);
+            if (segmentLength == 0.0)
+            {
+                return (start.X, start.Y);
+            }
+
+            double progress = SegmentProgress + MovementCompensation;
+            return (
+                start.X + dx / segmentLength * progress,
+                start.Y + dy / segmentLength * progress);
         }
     }
 }

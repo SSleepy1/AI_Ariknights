@@ -51,16 +51,13 @@ namespace Bastion.Gameplay.Enemies
                     return;
                 }
 
-                double targetX = node.Position.X;
-                double targetY = node.Position.Y;
-                double dx = targetX - enemy.PreciseX;
-                double dy = targetY - enemy.PreciseY;
-                double distance = Math.Sqrt(dx * dx + dy * dy);
-                if (distance == 0.0)
+                PathNode startNode = enemy.Path[enemy.CurrentMoveNodeIndex];
+                double dx = (double)node.Position.X - startNode.Position.X;
+                double dy = (double)node.Position.Y - startNode.Position.Y;
+                double segmentLength = Math.Sqrt(dx * dx + dy * dy);
+                if (segmentLength == 0.0)
                 {
-                    enemy.SetPrecisePosition(targetX, targetY);
-                    enemy.NextNodeIndex++;
-                    MarkReachedIfComplete(enemy);
+                    CompleteMoveNode(enemy);
                     continue;
                 }
 
@@ -69,20 +66,58 @@ namespace Bastion.Gameplay.Enemies
                     return;
                 }
 
-                if (remainingDistance < distance)
+                AddSegmentProgress(enemy, remainingDistance);
+                remainingDistance = 0.0;
+                if (!HasReachedSegmentEnd(enemy, segmentLength))
                 {
-                    double ratio = remainingDistance / distance;
-                    enemy.SetPrecisePosition(
-                        enemy.PreciseX + dx * ratio,
-                        enemy.PreciseY + dy * ratio);
                     return;
                 }
 
-                enemy.SetPrecisePosition(targetX, targetY);
-                remainingDistance -= distance;
-                enemy.NextNodeIndex++;
-                MarkReachedIfComplete(enemy);
+                remainingDistance =
+                    (enemy.SegmentProgress - segmentLength) + enemy.MovementCompensation;
+                CompleteMoveNode(enemy);
             }
+        }
+
+        private static void AddSegmentProgress(EnemyRuntimeState enemy, double distance)
+        {
+            double sum = enemy.SegmentProgress;
+            double updated = sum + distance;
+            if (Math.Abs(sum) >= Math.Abs(distance))
+            {
+                enemy.MovementCompensation += (sum - updated) + distance;
+            }
+            else
+            {
+                enemy.MovementCompensation += (distance - updated) + sum;
+            }
+
+            enemy.SegmentProgress = updated;
+        }
+
+        private static bool HasReachedSegmentEnd(EnemyRuntimeState enemy, double segmentLength)
+        {
+            if (enemy.SegmentProgress > segmentLength)
+            {
+                return enemy.MovementCompensation >= 0.0 ||
+                    enemy.SegmentProgress - segmentLength >= -enemy.MovementCompensation;
+            }
+
+            if (enemy.SegmentProgress < segmentLength)
+            {
+                return enemy.MovementCompensation >= segmentLength - enemy.SegmentProgress;
+            }
+
+            return enemy.MovementCompensation >= 0.0;
+        }
+
+        private static void CompleteMoveNode(EnemyRuntimeState enemy)
+        {
+            enemy.CurrentMoveNodeIndex = enemy.NextNodeIndex;
+            enemy.NextNodeIndex++;
+            enemy.SegmentProgress = 0.0;
+            enemy.MovementCompensation = 0.0;
+            MarkReachedIfComplete(enemy);
         }
 
         private static void MarkReachedIfComplete(EnemyRuntimeState enemy)
