@@ -73,16 +73,16 @@ namespace Bastion.Tests.EditMode.Gameplay
             var path = new BattlePath("short", new[]
             {
                 PathNode.Move(new Float2(0f, 0f)),
-                PathNode.Move(new Float2(0.05f, 0f)),
-                PathNode.Move(new Float2(0.1f, 0f)),
+                PathNode.Move(new Float2(0.0625f, 0f)),
+                PathNode.Move(new Float2(0.125f, 0f)),
                 PathNode.Move(new Float2(1f, 0f))
             });
-            var enemy = new EnemyRuntimeState(path, 3f);
+            var enemy = new EnemyRuntimeState(path, 3.75f);
             var system = new EnemyMovementSystem();
 
             system.Advance(enemy, 1.0 / 30.0);
 
-            Assert.That(enemy.Position.X, Is.EqualTo(0.1f).Within(0.0001f));
+            Assert.That(enemy.Position.X, Is.EqualTo(0.125f));
             Assert.That(enemy.NextNodeIndex, Is.EqualTo(3));
         }
 
@@ -220,6 +220,113 @@ namespace Bastion.Tests.EditMode.Gameplay
             Assert.That(enemy.Position.X, Is.EqualTo(0.0999995f).Within(1e-8f));
             Assert.That(enemy.NextNodeIndex, Is.EqualTo(1));
             Assert.That(enemy.State, Is.EqualTo(EnemyMovementState.Moving));
+        }
+
+        [Test]
+        public void Advance_AccumulatesSubUlpMovementAtLargeCoordinates()
+        {
+            var path = new BattlePath("large-coordinate", new[]
+            {
+                PathNode.Move(new Float2(100000000f, 0f)),
+                PathNode.Move(new Float2(100000016f, 0f))
+            });
+            var enemy = new EnemyRuntimeState(path, 1f);
+            var system = new EnemyMovementSystem();
+
+            for (int i = 0; i < 10; i++)
+            {
+                system.Advance(enemy, 1.0);
+            }
+
+            Assert.That(enemy.Position.X, Is.GreaterThan(100000000f));
+            Assert.That(enemy.State, Is.EqualTo(EnemyMovementState.Moving));
+        }
+
+        [Test]
+        public void Advance_DoesNotSnapAcrossLargeSegmentShortfall()
+        {
+            var path = new BattlePath("large-shortfall", new[]
+            {
+                PathNode.Move(new Float2(0f, 0f)),
+                PathNode.Move(new Float2(100f, 0f))
+            });
+            var enemy = new EnemyRuntimeState(path, 1f);
+            var system = new EnemyMovementSystem();
+
+            system.Advance(enemy, 99.999999);
+
+            Assert.That(enemy.NextNodeIndex, Is.EqualTo(1));
+            Assert.That(enemy.State, Is.EqualTo(EnemyMovementState.Moving));
+        }
+
+        [Test]
+        public void Advance_SkipsZeroLengthMoveAndUsesBudgetOnFollowingSegment()
+        {
+            var path = new BattlePath("zero-length-move", new[]
+            {
+                PathNode.Move(new Float2(0f, 0f)),
+                PathNode.Move(new Float2(0f, 0f)),
+                PathNode.Move(new Float2(1f, 0f))
+            });
+            var enemy = new EnemyRuntimeState(path, 0.5f);
+            var system = new EnemyMovementSystem();
+
+            system.Advance(enemy, 1.0);
+
+            Assert.That(enemy.Position.X, Is.EqualTo(0.5f));
+            Assert.That(enemy.NextNodeIndex, Is.EqualTo(2));
+            Assert.That(enemy.State, Is.EqualTo(EnemyMovementState.Moving));
+        }
+
+        [Test]
+        public void Advance_ProcessesConsecutiveStopsOnSeparateTicks()
+        {
+            var path = new BattlePath("consecutive-stops", new[]
+            {
+                PathNode.Move(new Float2(0f, 0f)),
+                PathNode.Move(new Float2(0.125f, 0f)),
+                PathNode.Stop(new Float2(0.125f, 0f), 0.25f),
+                PathNode.Stop(new Float2(0.125f, 0f), 0.5f),
+                PathNode.Move(new Float2(1f, 0f))
+            });
+            var enemy = new EnemyRuntimeState(path, 1f);
+            var system = new EnemyMovementSystem();
+
+            system.Advance(enemy, 0.125);
+            Assert.That(enemy.State, Is.EqualTo(EnemyMovementState.Waiting));
+            Assert.That(enemy.WaitRemaining, Is.EqualTo(0.25));
+
+            system.Advance(enemy, 0.25);
+            Assert.That(enemy.State, Is.EqualTo(EnemyMovementState.Moving));
+
+            system.Advance(enemy, 0.1);
+            Assert.That(enemy.State, Is.EqualTo(EnemyMovementState.Waiting));
+            Assert.That(enemy.WaitRemaining, Is.EqualTo(0.5));
+            Assert.That(enemy.NextNodeIndex, Is.EqualTo(4));
+        }
+
+        [Test]
+        public void Advance_ZeroDurationStopResumesWithoutMovingUntilFollowingTick()
+        {
+            var path = new BattlePath("zero-duration-stop", new[]
+            {
+                PathNode.Move(new Float2(0f, 0f)),
+                PathNode.Move(new Float2(0.125f, 0f)),
+                PathNode.Stop(new Float2(0.125f, 0f), 0f),
+                PathNode.Move(new Float2(1f, 0f))
+            });
+            var enemy = new EnemyRuntimeState(path, 1f);
+            var system = new EnemyMovementSystem();
+
+            system.Advance(enemy, 0.125);
+            Assert.That(enemy.State, Is.EqualTo(EnemyMovementState.Waiting));
+
+            system.Advance(enemy, 0.1);
+            Assert.That(enemy.State, Is.EqualTo(EnemyMovementState.Moving));
+            Assert.That(enemy.Position.X, Is.EqualTo(0.125f));
+
+            system.Advance(enemy, 0.1);
+            Assert.That(enemy.Position.X, Is.GreaterThan(0.125f));
         }
 
         private static BattlePath CreateStraightPath()
