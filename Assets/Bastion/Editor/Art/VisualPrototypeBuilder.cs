@@ -134,7 +134,7 @@ namespace Bastion.Editor.Art
             foreach (string agent in VisualPrototypeCatalog.Agents)
             {
                 string modelPath = $"{VisualPrototypeCatalog.CharacterRoot}/CHR_{agent}.fbx";
-                CreateVisualPrefab($"PFB_Agent_{agent}", modelPath, materials[agent], addHover: false);
+                CreateVisualPrefab($"PFB_Agent_{agent}", modelPath, materials[agent], materials["EmissionCyan"], addHover: false);
             }
 
             foreach (string enemy in VisualPrototypeCatalog.Enemies)
@@ -142,11 +142,16 @@ namespace Bastion.Editor.Art
                 string modelPath = $"{VisualPrototypeCatalog.EnemyRoot}/ENM_{enemy}.fbx";
                 bool isHeavy = enemy == "Ironhide" || enemy == "Siegebreaker";
                 Material material = materials[isHeavy ? "EnemyHeavy" : "EnemyLight"];
-                CreateVisualPrefab($"PFB_Enemy_{enemy}", modelPath, material, addHover: enemy == "Wasp");
+                CreateVisualPrefab($"PFB_Enemy_{enemy}", modelPath, material, materials["EmissionCyan"], addHover: enemy == "Wasp");
             }
         }
 
-        private static void CreateVisualPrefab(string prefabName, string modelPath, Material material, bool addHover)
+        private static void CreateVisualPrefab(
+            string prefabName,
+            string modelPath,
+            Material material,
+            Material emissionMaterial,
+            bool addHover)
         {
             GameObject model = AssetDatabase.LoadAssetAtPath<GameObject>(modelPath);
             if (model == null)
@@ -172,7 +177,7 @@ namespace Bastion.Editor.Art
                     $"Failed to instantiate model: {modelPath}");
                 visual.name = model.name;
                 visual.transform.SetParent(visualRoot.transform, false);
-                AssignMaterial(visual, material);
+                AssignMaterial(visual, material, emissionMaterial);
                 if (addHover)
                 {
                     visualRoot.AddComponent<PrototypeHover>();
@@ -208,14 +213,19 @@ namespace Bastion.Editor.Art
             return value;
         }
 
-        private static void AssignMaterial(GameObject root, Material material)
+        private static void AssignMaterial(GameObject root, Material material, Material emissionMaterial)
         {
             foreach (Renderer renderer in root.GetComponentsInChildren<Renderer>(true))
             {
-                var replacements = new Material[renderer.sharedMaterials.Length];
+                Material[] importedMaterials = renderer.sharedMaterials;
+                var replacements = new Material[importedMaterials.Length];
                 for (int i = 0; i < replacements.Length; i++)
                 {
-                    replacements[i] = material;
+                    Material importedMaterial = importedMaterials[i];
+                    replacements[i] = importedMaterial != null
+                        && importedMaterial.name.IndexOf("EmissionCyan", StringComparison.Ordinal) >= 0
+                            ? emissionMaterial
+                            : material;
                 }
 
                 renderer.sharedMaterials = replacements;
@@ -266,14 +276,16 @@ namespace Bastion.Editor.Art
                     Material material = high ? materials["HighGround"] : road ? materials["Road"] : materials["Ground"];
                     GameObject tile = InstantiateModel(source, $"Tile_{x}_{z}", parent);
                     tile.transform.position = new Vector3((x - 3.5f) * 1.5f, 0f, (z - 2.5f) * 1.5f);
-                    AssignMaterial(tile, material);
+                    AssignMaterial(tile, material, materials["EmissionCyan"]);
                 }
             }
 
             GameObject entry = InstantiateModel(LoadModel($"{VisualPrototypeCatalog.EnvironmentRoot}/ENV_Entry.fbx"), "Entry", parent);
             entry.transform.position = new Vector3(-6.0f, 0f, 0f);
+            AssignMaterial(entry, materials["Ground"], materials["EmissionCyan"]);
             GameObject goal = InstantiateModel(LoadModel($"{VisualPrototypeCatalog.EnvironmentRoot}/ENV_Goal.fbx"), "Goal", parent);
             goal.transform.position = new Vector3(6.0f, 0f, 0f);
+            AssignMaterial(goal, materials["Ground"], materials["EmissionCyan"]);
         }
 
         private static void BuildAgentDisplay(Transform parent)
