@@ -1,0 +1,290 @@
+using System;
+using System.Collections.Generic;
+using Bastion.Runtime.Art;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.SceneManagement;
+
+namespace Bastion.Editor.Art
+{
+    internal static class VisualPrototypeBuilder
+    {
+        private static readonly Dictionary<string, Color> Colors = new()
+        {
+            ["Pathfinder"] = new Color(0.95f, 0.42f, 0.12f),
+            ["Reclaimer"] = new Color(0.78f, 0.58f, 0.18f),
+            ["Bulwark"] = new Color(0.20f, 0.34f, 0.48f),
+            ["Skywatch"] = new Color(0.68f, 0.82f, 0.92f),
+            ["Arcweaver"] = new Color(0.08f, 0.72f, 0.88f),
+            ["Lifeline"] = new Color(0.12f, 0.72f, 0.52f),
+            ["EnemyLight"] = new Color(0.48f, 0.10f, 0.12f),
+            ["EnemyHeavy"] = new Color(0.24f, 0.07f, 0.09f),
+            ["Ground"] = new Color(0.18f, 0.21f, 0.24f),
+            ["Road"] = new Color(0.25f, 0.27f, 0.29f),
+            ["HighGround"] = new Color(0.13f, 0.17f, 0.21f),
+            ["EmissionCyan"] = new Color(0.02f, 0.65f, 0.88f),
+        };
+
+        [MenuItem("Bastion/Art/Rebuild Visual Prototype")]
+        private static void Rebuild()
+        {
+            EnsureFolder(VisualPrototypeCatalog.MaterialRoot);
+            EnsureFolder(VisualPrototypeCatalog.PrefabRoot);
+            Dictionary<string, Material> materials = CreateMaterials();
+            CreatePrefabs(materials);
+            BuildArtReviewScene(materials);
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+            Debug.Log("Visual prototype rebuilt successfully.");
+        }
+
+        private static void EnsureFolder(string path)
+        {
+            string[] segments = path.Split('/');
+            string current = segments[0];
+            for (int i = 1; i < segments.Length; i++)
+            {
+                string next = current + "/" + segments[i];
+                if (!AssetDatabase.IsValidFolder(next))
+                {
+                    AssetDatabase.CreateFolder(current, segments[i]);
+                }
+
+                current = next;
+            }
+        }
+
+        private static Dictionary<string, Material> CreateMaterials()
+        {
+            Shader shader = Shader.Find("Universal Render Pipeline/Lit");
+            if (shader == null)
+            {
+                throw new InvalidOperationException("URP/Lit shader is unavailable.");
+            }
+
+            var result = new Dictionary<string, Material>();
+            foreach (KeyValuePair<string, Color> pair in Colors)
+            {
+                string id = pair.Key;
+                Color color = pair.Value;
+                string path = $"{VisualPrototypeCatalog.MaterialRoot}/MAT_{id}.mat";
+                Material material = AssetDatabase.LoadAssetAtPath<Material>(path);
+                if (material == null)
+                {
+                    material = new Material(shader) { name = $"MAT_{id}" };
+                    AssetDatabase.CreateAsset(material, path);
+                }
+
+                material.shader = shader;
+                material.SetColor("_BaseColor", color);
+                material.SetFloat("_Smoothness", 0.12f);
+                if (id == "EmissionCyan")
+                {
+                    material.EnableKeyword("_EMISSION");
+                    material.SetColor("_EmissionColor", color * 2.0f);
+                }
+
+                EditorUtility.SetDirty(material);
+                result[id] = material;
+            }
+
+            return result;
+        }
+
+        private static void CreatePrefabs(IReadOnlyDictionary<string, Material> materials)
+        {
+            foreach (string agent in VisualPrototypeCatalog.Agents)
+            {
+                string modelPath = $"{VisualPrototypeCatalog.CharacterRoot}/CHR_{agent}.fbx";
+                CreateVisualPrefab($"PFB_Agent_{agent}", modelPath, materials[agent], addHover: false);
+            }
+
+            foreach (string enemy in VisualPrototypeCatalog.Enemies)
+            {
+                string modelPath = $"{VisualPrototypeCatalog.EnemyRoot}/ENM_{enemy}.fbx";
+                bool isHeavy = enemy == "Ironhide" || enemy == "Siegebreaker";
+                Material material = materials[isHeavy ? "EnemyHeavy" : "EnemyLight"];
+                CreateVisualPrefab($"PFB_Enemy_{enemy}", modelPath, material, addHover: enemy == "Wasp");
+            }
+        }
+
+        private static void CreateVisualPrefab(string prefabName, string modelPath, Material material, bool addHover)
+        {
+            GameObject model = AssetDatabase.LoadAssetAtPath<GameObject>(modelPath);
+            if (model == null)
+            {
+                throw new InvalidOperationException($"Missing model: {modelPath}");
+            }
+
+            var root = new GameObject(prefabName);
+            var gameplayRoot = new GameObject("GameplayRoot");
+            var selectionRoot = new GameObject("SelectionRoot");
+            var visualRoot = new GameObject("VisualRoot");
+            var sockets = new GameObject("EffectSockets");
+            gameplayRoot.transform.SetParent(root.transform, false);
+            selectionRoot.transform.SetParent(root.transform, false);
+            visualRoot.transform.SetParent(root.transform, false);
+            sockets.transform.SetParent(root.transform, false);
+
+            GameObject visual = (GameObject)PrefabUtility.InstantiatePrefab(model);
+            visual.name = model.name;
+            visual.transform.SetParent(visualRoot.transform, false);
+            AssignMaterial(visual, material);
+            if (addHover)
+            {
+                visualRoot.AddComponent<PrototypeHover>();
+            }
+
+            foreach (string socketName in new[] { "Socket_Muzzle", "Socket_Skill", "Socket_Head", "Socket_Foot" })
+            {
+                var socket = new GameObject(socketName);
+                socket.transform.SetParent(sockets.transform, false);
+            }
+
+            string path = $"{VisualPrototypeCatalog.PrefabRoot}/{prefabName}.prefab";
+            PrefabUtility.SaveAsPrefabAsset(root, path);
+            UnityEngine.Object.DestroyImmediate(root);
+        }
+
+        private static void AssignMaterial(GameObject root, Material material)
+        {
+            foreach (Renderer renderer in root.GetComponentsInChildren<Renderer>(true))
+            {
+                var replacements = new Material[renderer.sharedMaterials.Length];
+                for (int i = 0; i < replacements.Length; i++)
+                {
+                    replacements[i] = material;
+                }
+
+                renderer.sharedMaterials = replacements;
+            }
+        }
+
+        private static void BuildArtReviewScene(IReadOnlyDictionary<string, Material> materials)
+        {
+            Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+
+            GameObject environment = new GameObject("[Environment]");
+            GameObject agents = new GameObject("[Agents]");
+            GameObject enemies = new GameObject("[Enemies]");
+            GameObject lighting = new GameObject("[Lighting]");
+            GameObject cameraRoot = new GameObject("[Camera]");
+
+            BuildGrid(environment.transform, materials);
+            BuildAgentDisplay(agents.transform);
+            BuildEnemyDisplay(enemies.transform);
+            BuildLighting(lighting.transform);
+            BuildCamera(cameraRoot.transform);
+
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene, VisualPrototypeCatalog.ScenePath);
+        }
+
+        private static void BuildGrid(Transform parent, IReadOnlyDictionary<string, Material> materials)
+        {
+            GameObject groundModel = LoadModel($"{VisualPrototypeCatalog.EnvironmentRoot}/ENV_Tile_Ground.fbx");
+            GameObject roadModel = LoadModel($"{VisualPrototypeCatalog.EnvironmentRoot}/ENV_Tile_Road.fbx");
+            GameObject highModel = LoadModel($"{VisualPrototypeCatalog.EnvironmentRoot}/ENV_Tile_HighGround.fbx");
+
+            for (int z = 0; z < 6; z++)
+            {
+                for (int x = 0; x < 8; x++)
+                {
+                    bool road = z == 2 || z == 3;
+                    bool high = !road && (x == 2 || x == 5) && (z == 1 || z == 4);
+                    GameObject source = high ? highModel : road ? roadModel : groundModel;
+                    Material material = high ? materials["HighGround"] : road ? materials["Road"] : materials["Ground"];
+                    GameObject tile = InstantiateModel(source, $"Tile_{x}_{z}", parent);
+                    tile.transform.position = new Vector3((x - 3.5f) * 1.5f, 0f, (z - 2.5f) * 1.5f);
+                    AssignMaterial(tile, material);
+                }
+            }
+
+            GameObject entry = InstantiateModel(LoadModel($"{VisualPrototypeCatalog.EnvironmentRoot}/ENV_Entry.fbx"), "Entry", parent);
+            entry.transform.position = new Vector3(-6.0f, 0f, 0f);
+            GameObject goal = InstantiateModel(LoadModel($"{VisualPrototypeCatalog.EnvironmentRoot}/ENV_Goal.fbx"), "Goal", parent);
+            goal.transform.position = new Vector3(6.0f, 0f, 0f);
+        }
+
+        private static void BuildAgentDisplay(Transform parent)
+        {
+            for (int i = 0; i < VisualPrototypeCatalog.Agents.Length; i++)
+            {
+                string id = VisualPrototypeCatalog.Agents[i];
+                GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{VisualPrototypeCatalog.PrefabRoot}/PFB_Agent_{id}.prefab");
+                GameObject instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+                instance.name = id;
+                instance.transform.SetParent(parent, false);
+                int row = i / 3;
+                int column = i % 3;
+                instance.transform.position = new Vector3(-3.0f + column * 3.0f, row == 0 ? 0.2f : 0.95f, row == 0 ? -0.75f : 2.25f);
+                instance.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
+            }
+        }
+
+        private static void BuildEnemyDisplay(Transform parent)
+        {
+            for (int i = 0; i < VisualPrototypeCatalog.Enemies.Length; i++)
+            {
+                string id = VisualPrototypeCatalog.Enemies[i];
+                GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{VisualPrototypeCatalog.PrefabRoot}/PFB_Enemy_{id}.prefab");
+                GameObject instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+                instance.name = id;
+                instance.transform.SetParent(parent, false);
+                instance.transform.position = new Vector3(-4.5f + i * 1.8f, id == "Wasp" ? 1.8f : 0.2f, 0.75f);
+            }
+        }
+
+        private static void BuildLighting(Transform parent)
+        {
+            var lightObject = new GameObject("KeyLight");
+            lightObject.transform.SetParent(parent, false);
+            lightObject.transform.rotation = Quaternion.Euler(48f, -32f, 0f);
+            Light light = lightObject.AddComponent<Light>();
+            light.type = LightType.Directional;
+            light.intensity = 1.35f;
+            light.color = new Color(1.0f, 0.88f, 0.74f);
+            light.shadows = LightShadows.Soft;
+
+            RenderSettings.ambientMode = AmbientMode.Flat;
+            RenderSettings.ambientLight = new Color(0.18f, 0.22f, 0.30f);
+        }
+
+        private static void BuildCamera(Transform parent)
+        {
+            var cameraObject = new GameObject("Main Camera");
+            cameraObject.tag = "MainCamera";
+            cameraObject.transform.SetParent(parent, false);
+            cameraObject.transform.position = new Vector3(10.5f, 12.5f, -13.5f);
+            cameraObject.transform.LookAt(Vector3.zero);
+            Camera camera = cameraObject.AddComponent<Camera>();
+            camera.fieldOfView = 38f;
+            camera.nearClipPlane = 0.1f;
+            camera.farClipPlane = 100f;
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = new Color(0.025f, 0.032f, 0.045f);
+            cameraObject.AddComponent<AudioListener>();
+        }
+
+        private static GameObject LoadModel(string path)
+        {
+            GameObject model = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+            if (model == null)
+            {
+                throw new InvalidOperationException($"Missing model: {path}");
+            }
+
+            return model;
+        }
+
+        private static GameObject InstantiateModel(GameObject source, string name, Transform parent)
+        {
+            GameObject instance = (GameObject)PrefabUtility.InstantiatePrefab(source);
+            instance.name = name;
+            instance.transform.SetParent(parent, false);
+            return instance;
+        }
+    }
+}
