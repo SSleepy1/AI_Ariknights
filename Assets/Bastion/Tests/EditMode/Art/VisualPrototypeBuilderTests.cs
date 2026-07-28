@@ -112,6 +112,44 @@ namespace Bastion.Tests.EditMode.Art
         }
 
         [Test]
+        public void ConfigureEmissionMaterialPersistsThroughSaveRefreshAndReload()
+        {
+            const string MaterialPath = "Assets/Bastion/Tests/EditMode/Art/TempEmissionMaterial.mat";
+            Shader shader = Shader.Find("Universal Render Pipeline/Lit");
+            Assert.That(shader, Is.Not.Null);
+
+            var material = new Material(shader) { name = "TempEmissionMaterial" };
+            Color color = new Color(0.02f, 0.65f, 0.88f);
+            try
+            {
+                AssetDatabase.CreateAsset(material, MaterialPath);
+                RequireMethod("ConfigureMaterial").Invoke(null, new object[] { material, shader, color, true });
+                Assert.That(material.IsKeywordEnabled("_EMISSION"), Is.True, "ConfigureMaterial must enable emission before saving.");
+
+                EditorUtility.SetDirty(material);
+                AssetDatabase.SaveAssets();
+                AssetDatabase.Refresh(ImportAssetOptions.ForceUpdate);
+                Resources.UnloadAsset(material);
+                material = AssetDatabase.LoadAssetAtPath<Material>(MaterialPath);
+
+                Assert.That(material, Is.Not.Null);
+                Assert.That(material.IsKeywordEnabled("_EMISSION"), Is.True);
+                Assert.That(
+                    material.globalIlluminationFlags & MaterialGlobalIlluminationFlags.EmissiveIsBlack,
+                    Is.Zero);
+                Assert.That(material.GetColor("_EmissionColor").maxColorComponent, Is.GreaterThan(1f));
+                Assert.That(material.GetFloat("_Surface"), Is.Zero);
+                Assert.That(material.renderQueue, Is.EqualTo((int)UnityEngine.Rendering.RenderQueue.Geometry));
+                Assert.That(material.GetTag("RenderType", false), Is.EqualTo("Opaque"));
+                Assert.That(material.GetColor("_Color"), Is.EqualTo(material.GetColor("_BaseColor")));
+            }
+            finally
+            {
+                AssetDatabase.DeleteAsset(MaterialPath);
+            }
+        }
+
+        [Test]
         public void AssignMaterialPreservesEmissionCyanSlotSemantic()
         {
             Shader shader = Shader.Find("Universal Render Pipeline/Lit");
