@@ -232,6 +232,53 @@ namespace Bastion.Tests.EditMode.Art
             Assert.That(restoreErrors[0].Message, Is.EqualTo("restore failed"));
         }
 
+        [Test]
+        public void ReadableMaterialSlotsThrowAfterSuccessfulBuildWhenRestoreFails()
+        {
+            var modes = new Dictionary<string, ModelImporterMaterialImportMode>
+            {
+                ["A"] = ModelImporterMaterialImportMode.None,
+                ["B"] = ModelImporterMaterialImportMode.None,
+                ["C"] = ModelImporterMaterialImportMode.None,
+            };
+            var restoreAttempts = new List<string>();
+            var reportedErrors = new List<Exception>();
+            bool buildCalled = false;
+            Action<string, ModelImporterMaterialImportMode> reimport = (path, mode) =>
+            {
+                modes[path] = mode;
+                if (mode != ModelImporterMaterialImportMode.None)
+                {
+                    return;
+                }
+
+                restoreAttempts.Add(path);
+                if (path == "B")
+                {
+                    throw new InvalidOperationException("restore failed");
+                }
+            };
+
+            TargetInvocationException invocationException = Assert.Throws<TargetInvocationException>(() =>
+                RequireMethod("ExecuteWithReadableMaterialSlots").Invoke(null, new object[]
+                {
+                    (Action)(() => buildCalled = true),
+                    new[] { "A", "B", "C" },
+                    (Func<string, ModelImporterMaterialImportMode>)(path => modes[path]),
+                    reimport,
+                    (Action<Exception>)(error => reportedErrors.Add(error)),
+                }));
+
+            Assert.That(buildCalled, Is.True);
+            Assert.That(restoreAttempts, Is.EqualTo(new[] { "C", "B", "A" }));
+            Assert.That(reportedErrors, Has.Count.EqualTo(1));
+            Assert.That(reportedErrors[0].Message, Is.EqualTo("restore failed"));
+            var aggregateException = invocationException.InnerException as AggregateException;
+            Assert.That(aggregateException, Is.Not.Null);
+            Assert.That(aggregateException.InnerExceptions, Has.Count.EqualTo(1));
+            Assert.That(aggregateException.InnerExceptions[0], Is.SameAs(reportedErrors[0]));
+        }
+
         private static MethodInfo RequireMethod(string name)
         {
             MethodInfo method = BuilderType.GetMethod(name, StaticPrivate);
