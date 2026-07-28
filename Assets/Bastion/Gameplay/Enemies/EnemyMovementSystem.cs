@@ -6,7 +6,7 @@ namespace Bastion.Gameplay.Enemies
 {
     public sealed class EnemyMovementSystem
     {
-        private const double PositionEpsilon = 1e-6;
+        private const double DistanceComparisonRelativeTolerance = 4e-8;
 
         public void Advance(EnemyRuntimeState enemy, double tickDuration)
         {
@@ -28,7 +28,7 @@ namespace Bastion.Gameplay.Enemies
             if (enemy.State == EnemyMovementState.Waiting)
             {
                 enemy.WaitRemaining = Math.Max(0.0, enemy.WaitRemaining - tickDuration);
-                if (enemy.WaitRemaining <= PositionEpsilon)
+                if (enemy.WaitRemaining <= 0.0)
                 {
                     enemy.State = EnemyMovementState.Moving;
                 }
@@ -57,7 +57,7 @@ namespace Bastion.Gameplay.Enemies
                 double dx = (double)node.Position.X - enemy.Position.X;
                 double dy = (double)node.Position.Y - enemy.Position.Y;
                 double distance = Math.Sqrt(dx * dx + dy * dy);
-                if (distance <= PositionEpsilon)
+                if (distance == 0.0)
                 {
                     enemy.Position = node.Position;
                     enemy.NextNodeIndex++;
@@ -65,12 +65,15 @@ namespace Bastion.Gameplay.Enemies
                     continue;
                 }
 
-                if (remainingDistance <= PositionEpsilon)
+                if (remainingDistance <= 0.0)
                 {
                     return;
                 }
 
-                if (remainingDistance + PositionEpsilon < distance)
+                double comparisonTolerance = Math.Max(
+                    Math.Abs(distance),
+                    Math.Abs(remainingDistance)) * DistanceComparisonRelativeTolerance + double.Epsilon;
+                if (remainingDistance < distance && distance - remainingDistance > comparisonTolerance)
                 {
                     double ratio = remainingDistance / distance;
                     enemy.Position = new Float2(

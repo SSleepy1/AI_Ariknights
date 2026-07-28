@@ -93,7 +93,7 @@ namespace Bastion.Tests.EditMode.Gameplay
             {
                 PathNode.Move(new Float2(0f, 0f)),
                 PathNode.Move(new Float2(0.1f, 0f)),
-                PathNode.Stop(new Float2(0.1f, 0f), 0.1f),
+                PathNode.Stop(new Float2(0.1f, 0f), 0.125f),
                 PathNode.Move(new Float2(1f, 0f))
             });
             var enemy = new EnemyRuntimeState(path, 3f);
@@ -103,11 +103,11 @@ namespace Bastion.Tests.EditMode.Gameplay
             Assert.That(enemy.State, Is.EqualTo(EnemyMovementState.Waiting));
             Assert.That(enemy.Position.X, Is.EqualTo(0.1f).Within(0.0001f));
 
-            system.Advance(enemy, 0.05);
+            system.Advance(enemy, 0.0625);
             Assert.That(enemy.State, Is.EqualTo(EnemyMovementState.Waiting));
             Assert.That(enemy.Position.X, Is.EqualTo(0.1f).Within(0.0001f));
 
-            system.Advance(enemy, 0.05);
+            system.Advance(enemy, 0.0625);
             Assert.That(enemy.State, Is.EqualTo(EnemyMovementState.Moving));
             Assert.That(enemy.Position.X, Is.EqualTo(0.1f).Within(0.0001f));
 
