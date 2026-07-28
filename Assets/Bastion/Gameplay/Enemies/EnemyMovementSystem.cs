@@ -22,6 +22,14 @@ namespace Bastion.Gameplay.Enemies
                 return;
             }
 
+            double movementBudget = enemy.MoveSpeed * tickDuration;
+            if (movementBudget <= 0.0 || double.IsNaN(movementBudget) || double.IsInfinity(movementBudget))
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(tickDuration),
+                    "Movement budget must be finite and positive.");
+            }
+
             if (enemy.State == EnemyMovementState.Waiting)
             {
                 enemy.WaitRemaining = Math.Max(0.0, enemy.WaitRemaining - tickDuration);
@@ -33,7 +41,7 @@ namespace Bastion.Gameplay.Enemies
                 return;
             }
 
-            double remainingDistance = enemy.MoveSpeed * tickDuration;
+            double remainingDistance = movementBudget;
             while (enemy.State == EnemyMovementState.Moving)
             {
                 if (enemy.NextNodeIndex >= enemy.Path.NodeCount)
