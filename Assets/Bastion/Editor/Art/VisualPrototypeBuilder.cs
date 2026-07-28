@@ -31,23 +31,82 @@ namespace Bastion.Editor.Art
         private static void Rebuild()
         {
             Shader shader = ValidateInputs();
-            Dictionary<string, ModelImporterMaterialImportMode> importModes = EnableModelMaterialImport();
-            try
-            {
-                EnsureFolder(VisualPrototypeCatalog.MaterialRoot);
-                EnsureFolder(VisualPrototypeCatalog.PrefabRoot);
-                Dictionary<string, Material> materials = CreateMaterials(shader);
-                CreatePrefabs(materials);
-                BuildArtReviewScene(materials);
-                AssetDatabase.SaveAssets();
-            }
-            finally
-            {
-                RestoreModelMaterialImport(importModes);
-            }
+            ExecuteWithReadableMaterialSlots(
+                () =>
+                {
+                    EnsureFolder(VisualPrototypeCatalog.MaterialRoot);
+                    EnsureFolder(VisualPrototypeCatalog.PrefabRoot);
+                    Dictionary<string, Material> materials = CreateMaterials(shader);
+                    CreatePrefabs(materials);
+                    BuildArtReviewScene(materials);
+                    AssetDatabase.SaveAssets();
+                },
+                GetModelPaths(),
+                GetModelMaterialImportMode,
+                ReimportModelMaterials,
+                Debug.LogException);
 
             AssetDatabase.Refresh();
             Debug.Log("Visual prototype rebuilt successfully.");
+        }
+
+        private static void ExecuteWithReadableMaterialSlots(
+            Action build,
+            IEnumerable<string> modelPaths,
+            Func<string, ModelImporterMaterialImportMode> getImportMode,
+            Action<string, ModelImporterMaterialImportMode> reimport,
+            Action<Exception> reportRestoreError)
+        {
+            var importModes = new Dictionary<string, ModelImporterMaterialImportMode>();
+            foreach (string path in modelPaths)
+            {
+                importModes[path] = getImportMode(path);
+            }
+
+            var changedPaths = new List<string>();
+            var restoreErrors = new List<Exception>();
+            try
+            {
+                foreach (KeyValuePair<string, ModelImporterMaterialImportMode> pair in importModes)
+                {
+                    if (pair.Value != ModelImporterMaterialImportMode.None)
+                    {
+                        continue;
+                    }
+
+                    changedPaths.Add(pair.Key);
+                    reimport(pair.Key, ModelImporterMaterialImportMode.ImportStandard);
+                }
+
+                build();
+            }
+            finally
+            {
+                for (int i = changedPaths.Count - 1; i >= 0; i--)
+                {
+                    string path = changedPaths[i];
+                    try
+                    {
+                        reimport(path, importModes[path]);
+                    }
+                    catch (Exception exception)
+                    {
+                        restoreErrors.Add(exception);
+                    }
+                }
+
+                foreach (Exception exception in restoreErrors)
+                {
+                    try
+                    {
+                        reportRestoreError(exception);
+                    }
+                    catch (Exception)
+                    {
+                        // Preserve the original enable/build exception.
+                    }
+                }
+            }
         }
 
         private static void EnsureFolder(string path)
@@ -93,45 +152,27 @@ namespace Bastion.Editor.Art
             return shader;
         }
 
-        private static Dictionary<string, ModelImporterMaterialImportMode> EnableModelMaterialImport()
+        private static ModelImporterMaterialImportMode GetModelMaterialImportMode(string path)
         {
-            var importModes = new Dictionary<string, ModelImporterMaterialImportMode>();
-            foreach (string path in GetModelPaths())
+            var importer = AssetImporter.GetAtPath(path) as ModelImporter;
+            if (importer == null)
             {
-                var importer = AssetImporter.GetAtPath(path) as ModelImporter;
-                if (importer == null)
-                {
-                    throw new InvalidOperationException($"Missing model importer: {path}");
-                }
-
-                importModes[path] = importer.materialImportMode;
+                throw new InvalidOperationException($"Missing model importer: {path}");
             }
 
-            foreach (KeyValuePair<string, ModelImporterMaterialImportMode> pair in importModes)
-            {
-                if (pair.Value == ModelImporterMaterialImportMode.None)
-                {
-                    var importer = (ModelImporter)AssetImporter.GetAtPath(pair.Key);
-                    importer.materialImportMode = ModelImporterMaterialImportMode.ImportStandard;
-                    importer.SaveAndReimport();
-                }
-            }
-
-            return importModes;
+            return importer.materialImportMode;
         }
 
-        private static void RestoreModelMaterialImport(
-            IReadOnlyDictionary<string, ModelImporterMaterialImportMode> importModes)
+        private static void ReimportModelMaterials(string path, ModelImporterMaterialImportMode importMode)
         {
-            foreach (KeyValuePair<string, ModelImporterMaterialImportMode> pair in importModes)
+            var importer = AssetImporter.GetAtPath(path) as ModelImporter;
+            if (importer == null)
             {
-                var importer = AssetImporter.GetAtPath(pair.Key) as ModelImporter;
-                if (importer != null && importer.materialImportMode != pair.Value)
-                {
-                    importer.materialImportMode = pair.Value;
-                    importer.SaveAndReimport();
-                }
+                throw new InvalidOperationException($"Missing model importer: {path}");
             }
+
+            importer.materialImportMode = importMode;
+            importer.SaveAndReimport();
         }
 
         private static IEnumerable<string> GetModelPaths()

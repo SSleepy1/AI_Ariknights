@@ -62,10 +62,10 @@ namespace Bastion.Tests.EditMode.Art
         {
             MethodInfo rebuild = RequireMethod("Rebuild");
             MethodInfo validate = RequireMethod("ValidateInputs");
-            MethodInfo ensureFolder = RequireMethod("EnsureFolder");
+            MethodInfo execute = RequireMethod("ExecuteWithReadableMaterialSlots");
 
             int validateOffset = CallOffset(rebuild, validate);
-            int mutationOffset = CallOffset(rebuild, ensureFolder);
+            int mutationOffset = CallOffset(rebuild, execute);
 
             Assert.That(validateOffset, Is.GreaterThanOrEqualTo(0));
             Assert.That(mutationOffset, Is.GreaterThan(validateOffset));
