@@ -1,5 +1,6 @@
 using Bastion.Runtime.Battle;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace Bastion.Runtime.Bootstrap
 {
@@ -9,6 +10,9 @@ namespace Bastion.Runtime.Bootstrap
         private static GameBootstrap _instance;
 
         [SerializeField] private BattleRunner battleRunner;
+        [SerializeField] private string startupSceneName;
+
+        [System.NonSerialized] private bool _startupSceneRequested;
 
         private void OnEnable()
         {
@@ -34,6 +38,18 @@ namespace Bastion.Runtime.Bootstrap
             DontDestroyOnLoad(gameObject);
             if (!battleRunner.IsInitialized)
                 battleRunner.Initialize(30);
+
+            string activeSceneName = SceneManager.GetActiveScene().name;
+            if (!_startupSceneRequested && ShouldLoadStartupScene(startupSceneName, activeSceneName))
+            {
+                _startupSceneRequested = true;
+                SceneManager.LoadScene(startupSceneName, LoadSceneMode.Single);
+            }
+        }
+
+        private static bool ShouldLoadStartupScene(string targetSceneName, string activeSceneName)
+        {
+            return !string.IsNullOrWhiteSpace(targetSceneName) && targetSceneName != activeSceneName;
         }
 
         private void OnDestroy()
