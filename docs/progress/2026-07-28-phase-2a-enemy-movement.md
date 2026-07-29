@@ -24,13 +24,12 @@ Task 7 的先前里程碑证据如下：
 
 ## Final verification
 
-以下最终验证针对 verified HEAD `d66deb27`：
+先前针对 `d66deb27` 的最终验证已被下述结果取代，因为 Stop 计时修复改变了当前实现。以下最终验证针对代码提交 `33926e71aa6d716874b3490eae500092cd7a6cb5`：
 
-- fresh compile：耗时 `489 ms`，错误 `0`，警告 `0`。
-- EditMode 全量测试：`293/293` 通过，job `6841a787`。
-- PlayMode 全量测试：`28/28` 通过，job `20791274`。
-- 运行捕获 job `5c77e95c`：实际观察 `15.004` 秒，`healthy = true`，错误 `0`，`stoppedEarly = false`。
-- 捕获的 `observing` 阶段连续 `7` 次 `scene_get_info` 均为 `BattlePrototype`。
+- fresh compile：耗时 `484 ms`，错误 `0`，警告 `0`。
+- EditMode 全量测试：`295/295` 通过，job `49acd75d`。
+- PlayMode 全量测试：`28/28` 通过，job `7e185291`。
+- 运行捕获 job `ccbcbb5a`：配置并完成 `15` 秒运行观察，进入 `observing` 后正常退出 Play Mode；job 状态 `completed`，job error 为空。
 - 最终状态：活动 `Bootstrap` 场景 clean，Editor 已停止，debug 错误 `0`。
 - `git diff --check`：通过。
 
