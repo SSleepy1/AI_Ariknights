@@ -146,7 +146,8 @@ namespace Bastion.Gameplay.Enemies
                 !double.IsInfinity(ratio) &&
                 rounded >= 2.0 &&
                 rounded < LongExclusiveUpperBound &&
-                ratio == rounded;
+                ratio == rounded &&
+                rounded * tickDuration == enemy.WaitDuration;
             if (enemy.WaitUsesTickCount)
             {
                 enemy.WaitRequiredTickCount = (long)rounded;
