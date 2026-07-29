@@ -5,8 +5,6 @@ namespace Bastion.Gameplay.Enemies
 {
     public sealed class EnemyMovementSystem
     {
-        private const double WaitRelativeRoundingBound = 8.8817841970012523e-16;
-
         public void Advance(EnemyRuntimeState enemy, double tickDuration)
         {
             if (enemy == null)
@@ -35,19 +33,28 @@ namespace Bastion.Gameplay.Enemies
             if (enemy.State == EnemyMovementState.Waiting)
             {
                 AddWaitElapsed(enemy, tickDuration);
-                double elapsed = enemy.WaitElapsed + enemy.WaitCompensation;
-                double scale = Math.Max(enemy.WaitDuration, Math.Abs(elapsed));
-                double roundingBound = Math.Max(
-                    double.Epsilon,
-                    scale * WaitRelativeRoundingBound);
-                if (enemy.WaitDuration - elapsed <= roundingBound)
+                if (enemy.WaitUsesTickCount && tickDuration == enemy.WaitTickDuration)
+                {
+                    enemy.WaitTickCount++;
+                }
+                else
+                {
+                    enemy.WaitUsesTickCount = false;
+                }
+
+                bool completed = enemy.WaitUsesTickCount
+                    ? enemy.WaitTickCount >= enemy.WaitRequiredTickCount
+                    : HasCompletedWait(enemy);
+                if (completed)
                 {
                     enemy.WaitRemaining = 0.0;
                     enemy.State = EnemyMovementState.Moving;
                 }
                 else
                 {
-                    enemy.WaitRemaining = Math.Max(0.0, enemy.WaitDuration - elapsed);
+                    enemy.WaitRemaining = Math.Max(
+                        0.0,
+                        (enemy.WaitDuration - enemy.WaitElapsed) - enemy.WaitCompensation);
                 }
 
                 return;
@@ -70,6 +77,7 @@ namespace Bastion.Gameplay.Enemies
                     enemy.WaitElapsed = 0.0;
                     enemy.WaitCompensation = 0.0;
                     enemy.WaitRemaining = enemy.WaitDuration;
+                    ConfigureWaitTickCount(enemy, tickDuration);
                     enemy.State = EnemyMovementState.Waiting;
                     return;
                 }
@@ -123,6 +131,40 @@ namespace Bastion.Gameplay.Enemies
             }
 
             enemy.WaitElapsed = updated;
+        }
+
+        private static void ConfigureWaitTickCount(EnemyRuntimeState enemy, double tickDuration)
+        {
+            double ratio = enemy.WaitDuration / tickDuration;
+            double rounded = Math.Round(ratio);
+            enemy.WaitTickDuration = tickDuration;
+            enemy.WaitTickCount = 0;
+            enemy.WaitRequiredTickCount = 0;
+            enemy.WaitUsesTickCount = !double.IsNaN(ratio) &&
+                !double.IsInfinity(ratio) &&
+                rounded >= 2.0 &&
+                rounded <= long.MaxValue &&
+                ratio == rounded;
+            if (enemy.WaitUsesTickCount)
+            {
+                enemy.WaitRequiredTickCount = (long)rounded;
+            }
+        }
+
+        private static bool HasCompletedWait(EnemyRuntimeState enemy)
+        {
+            if (enemy.WaitElapsed > enemy.WaitDuration)
+            {
+                return enemy.WaitCompensation >= 0.0 ||
+                    enemy.WaitElapsed - enemy.WaitDuration >= -enemy.WaitCompensation;
+            }
+
+            if (enemy.WaitElapsed < enemy.WaitDuration)
+            {
+                return enemy.WaitCompensation >= enemy.WaitDuration - enemy.WaitElapsed;
+            }
+
+            return enemy.WaitCompensation >= 0.0;
         }
 
         private static void AddSegmentProgress(EnemyRuntimeState enemy, double distance)

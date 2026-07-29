@@ -34,6 +34,10 @@ namespace Bastion.Gameplay.Enemies
         internal double WaitDuration { get; set; }
         internal double WaitElapsed { get; set; }
         internal double WaitCompensation { get; set; }
+        internal double WaitTickDuration { get; set; }
+        internal long WaitTickCount { get; set; }
+        internal long WaitRequiredTickCount { get; set; }
+        internal bool WaitUsesTickCount { get; set; }
         internal int CurrentMoveNodeIndex { get; set; }
         internal double SegmentProgress { get; set; }
         internal double MovementCompensation { get; set; }
