@@ -21,6 +21,7 @@ namespace Bastion.Tests.EditMode.Battle
                 "Rebuild",
                 BindingFlags.Static | BindingFlags.NonPublic);
             Assert.That(rebuild, Is.Not.Null, "Expected private static Rebuild method.");
+            Assert.That(rebuild.IsPrivate, Is.True, "Expected Rebuild to be private.");
             MenuItem menuItem = rebuild.GetCustomAttribute<MenuItem>();
             Assert.That(menuItem, Is.Not.Null, "Expected Rebuild to have a MenuItem attribute.");
             Assert.That(
