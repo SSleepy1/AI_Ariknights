@@ -25,8 +25,8 @@ namespace Bastion.Tests.PlayMode
         [UnityTearDown]
         public IEnumerator Cleanup()
         {
-            SceneManager.LoadScene("SampleScene", LoadSceneMode.Single);
-            yield return null;
+            Scene neutralScene = SceneManager.CreateScene($"EnemyMovementTestCleanup-{Guid.NewGuid():N}");
+            Assert.That(SceneManager.SetActiveScene(neutralScene), Is.True, "Expected cleanup scene to become active.");
 
             foreach (BattlePrototypeInstaller installer in Resources.FindObjectsOfTypeAll<BattlePrototypeInstaller>())
             {
@@ -48,6 +48,22 @@ namespace Bastion.Tests.PlayMode
 
             _created.Clear();
             yield return null;
+
+            var scenesToUnload = new List<Scene>();
+            for (int index = 0; index < SceneManager.sceneCount; index++)
+            {
+                Scene scene = SceneManager.GetSceneAt(index);
+                if (scene != neutralScene)
+                    scenesToUnload.Add(scene);
+            }
+
+            foreach (Scene scene in scenesToUnload)
+            {
+                AsyncOperation unload = SceneManager.UnloadSceneAsync(scene);
+                Assert.That(unload, Is.Not.Null, $"Expected scene {scene.name} to begin unloading.");
+                yield return unload;
+            }
+
             ClearStaticInstance(typeof(GameBootstrap));
             ClearStaticInstance(typeof(BattlePrototypeInstaller));
         }
@@ -110,33 +126,33 @@ namespace Bastion.Tests.PlayMode
             Assert.That(runner.IsInitialized, Is.True, "Expected the scene BattleRunner to be initialized.");
 
             runner.SetScale(BattleTimeScale.Tactical);
-            yield return new WaitForEndOfFrame();
+            yield return null;
             Vector3 tacticalStart = RequireViewPosition(installer, "before Tactical sampling");
             long tacticalStartTick = runner.CurrentTick;
             yield return new WaitForSecondsRealtime(0.6f);
-            yield return new WaitForEndOfFrame();
+            yield return null;
             float tacticalDistance = Vector3.Distance(
                 tacticalStart,
                 RequireViewPosition(installer, "after Tactical sampling"));
             long tacticalTickDelta = runner.CurrentTick - tacticalStartTick;
 
             runner.SetScale(BattleTimeScale.Normal);
-            yield return new WaitForEndOfFrame();
+            yield return null;
             Vector3 normalStart = RequireViewPosition(installer, "before Normal sampling");
             long normalStartTick = runner.CurrentTick;
             yield return new WaitForSecondsRealtime(0.6f);
-            yield return new WaitForEndOfFrame();
+            yield return null;
             float normalDistance = Vector3.Distance(
                 normalStart,
                 RequireViewPosition(installer, "after Normal sampling"));
             long normalTickDelta = runner.CurrentTick - normalStartTick;
 
             runner.SetScale(BattleTimeScale.Fast);
-            yield return new WaitForEndOfFrame();
+            yield return null;
             Vector3 fastStart = RequireViewPosition(installer, "before Fast sampling");
             long fastStartTick = runner.CurrentTick;
             yield return new WaitForSecondsRealtime(0.6f);
-            yield return new WaitForEndOfFrame();
+            yield return null;
             float fastDistance = Vector3.Distance(
                 fastStart,
                 RequireViewPosition(installer, "after Fast sampling"));
@@ -184,11 +200,11 @@ namespace Bastion.Tests.PlayMode
                     && installer.ActiveEnemyState.Value == EnemyMovementState.Waiting,
                 6.0,
                 "Expected the prototype enemy to enter Waiting at the Stop node within 6 real seconds.");
-            yield return new WaitForEndOfFrame();
+            yield return null;
             Vector3 waitingPosition = RequireViewPosition(installer, "when entering the Stop node");
 
             yield return new WaitForSecondsRealtime(0.3f);
-            yield return new WaitForEndOfFrame();
+            yield return null;
 
             Assert.That(installer.ActiveEnemyState.HasValue, Is.True, "Expected an enemy state after waiting.");
             Assert.That(installer.ActiveEnemyState.Value, Is.EqualTo(EnemyMovementState.Waiting));
