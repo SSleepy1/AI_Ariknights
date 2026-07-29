@@ -24,18 +24,19 @@ Task 7 的先前里程碑证据如下：
 
 ### Stop timer TDD evidence
 
-- RED：定向 EditMode job `858fe8b0`，`29/30` 通过、`1` 失败。失败测试为 `Bastion.Tests.EditMode.Gameplay.EnemyMovementTests.Advance_ResumesOneSecondStopAfterThirtyTicksAtThirtyHertz`；第 30 个 30 Hz 等待 Tick 后期望 `Moving`，实际为 `Waiting`。
-- GREEN：应用 Stop 时间容差修复后，定向 EditMode job `0e3e0bbd`，`31/31` 通过、失败 `0`。
-- 上述 RED/GREEN 结果已在后续审计中通过 UnitySkills `test_get_result` 按 job ID 重新查询确认。
+- 固定 epsilon 尝试的 RED：定向 EditMode job `858fe8b0`，`29/30` 通过、`1` 失败。失败测试为 `Bastion.Tests.EditMode.Gameplay.EnemyMovementTests.Advance_ResumesOneSecondStopAfterThirtyTicksAtThirtyHertz`；第 30 个 30 Hz 等待 Tick 后期望 `Moving`，实际为 `Waiting`。
+- 固定 epsilon 尝试的 GREEN：job `0e3e0bbd`，`31/31` 通过。该实现提交为 `33926e7`，后续质量审查认为固定 `1e-12` 秒容差不能随等待尺度一般化，现已被补偿累计实现取代。
+- 补偿累计实现的 RED：fresh compile 错误 `0`、警告 `0` 后，定向 EditMode job `c53b47ca`，`32/33` 通过、`1` 失败。失败测试为 `Advance_ResumesHundredSecondStopAfterThreeThousandTicksAtThirtyHertz`；3000 个 30 Hz 等待 Tick 后期望 `Moving`，实际为 `Waiting`。相邻更大 `float` duration 的未结束边界测试同时通过。
+- 补偿累计实现的 GREEN：应用 Neumaier 补偿累计 elapsed 和相对舍入边界后，定向 EditMode job `b865d9cd`，`33/33` 通过、失败 `0`。
 
 ## Final verification
 
-先前针对 `d66deb27` 的最终验证已被下述结果取代，因为 Stop 计时修复改变了当前实现。以下最终验证针对代码提交 `33926e71aa6d716874b3490eae500092cd7a6cb5`：
+先前针对 `d66deb27` 和固定 epsilon 实现 `33926e7` 的最终验证已被下述结果取代。以下最终验证针对补偿累计代码提交 `175b1102920e540c29d7b2fa673be31826bedcb6`：
 
-- fresh compile：耗时 `484 ms`，错误 `0`，警告 `0`。
-- EditMode 全量测试：`295/295` 通过，job `49acd75d`。
-- PlayMode 全量测试：`28/28` 通过，job `7e185291`。
-- 运行捕获 job `ccbcbb5a`：配置 `15` 秒，实际观察 `15.002` 秒，`healthy = true`，运行时错误 `0`，`stoppedEarly = false`；进入 `observing` 后正常退出 Play Mode，job 状态 `completed`。
+- fresh compile：耗时 `466 ms`，错误 `0`，警告 `0`。
+- EditMode 全量测试：`297/297` 通过，job `7ba82dbb`。
+- PlayMode 全量测试：`28/28` 通过，job `0b26e45d`。
+- 运行捕获 job `32df69ce`：配置 `15` 秒，实际观察 `15.007` 秒，`healthy = true`，运行时错误 `0`，`stoppedEarly = false`；在 `observing` 阶段直接调用 `scene_get_info` 确认活动场景为 clean `BattlePrototype`。
 - 最终状态：活动 `Bootstrap` 场景 clean，Editor 已停止，debug 错误 `0`。
 - `git diff --check`：通过。
 
@@ -45,7 +46,7 @@ Task 7 的先前里程碑证据如下：
 
 核心交付范围为 `80f226f` 到 `82ef4b9`（包含两端），共 `34` 个提交：其中 `33` 个实现/测试提交从第一笔敌人移动运行时测试推进到移动原型 Builder 的事务恢复，另有 `1` 个计划校准提交 `4cfaba6`，用于对齐运行时生命周期描述，不称为实现提交。该范围是阶段 2A 的历史主体，不是当前实现的终止提交。
 
-交付范围之前另有设计提交 `60741fc` 和实施计划提交 `95ff053`，二者不属于上述核心交付范围。最终审查后的正确性修复为 `33926e7`（Stop timer 浮点漂移修复及回归测试）。里程碑与验证文档提交为 `d66deb2`、`beedbbb`、`bd89364`，也不属于核心交付范围；本节由后续文档提交继续更新，以记录本次审计补证。
+交付范围之前另有设计提交 `60741fc` 和实施计划提交 `95ff053`，二者不属于上述核心交付范围。最终审查后的固定 epsilon 修复 `33926e7` 已由补偿累计正确性修复 `175b110` 取代。里程碑与验证文档提交包括 `d66deb2`、`beedbbb`、`bd89364`、`a88b08a`，也不属于核心交付范围；本节由后续文档提交继续更新。
 
 关键实现包括：
 
@@ -70,29 +71,23 @@ Task 7 的先前里程碑证据如下：
 
 ### 关键代码阅读
 
-阅读 `Assets/Bastion/Gameplay/Enemies/EnemyMovementSystem.cs:44-59`：
+阅读 `Assets/Bastion/Gameplay/Enemies/EnemyMovementSystem.cs` 的 `Advance` Waiting 分支和 `AddWaitElapsed` 方法：
 
 ```csharp
-double remainingDistance = movementBudget;
-while (enemy.State == EnemyMovementState.Moving)
+AddWaitElapsed(enemy, tickDuration);
+double elapsed = enemy.WaitElapsed + enemy.WaitCompensation;
+double scale = Math.Max(enemy.WaitDuration, Math.Abs(elapsed));
+double roundingBound = Math.Max(
+    double.Epsilon,
+    scale * WaitRelativeRoundingBound);
+if (enemy.WaitDuration - elapsed <= roundingBound)
 {
-    if (enemy.NextNodeIndex >= enemy.Path.NodeCount)
-    {
-        enemy.State = EnemyMovementState.Reached;
-        return;
-    }
-
-    PathNode node = enemy.Path[enemy.NextNodeIndex];
-    if (node.Kind == PathNodeKind.Stop)
-    {
-        enemy.NextNodeIndex++;
-        enemy.WaitRemaining = node.Duration;
-        enemy.State = EnemyMovementState.Waiting;
-        return;
-    }
+    enemy.WaitRemaining = 0.0;
+    enemy.State = EnemyMovementState.Moving;
+}
 ```
 
-这段代码允许 `while` 在一个 Tick 内继续跨越 Move 节点，但遇到 Stop 会立即切换到 `Waiting` 并返回，因此当前 Tick 的剩余移动预算不会穿过等待点。
+Stop 会保存原始 duration，并用 Neumaier 补偿累计 elapsed。比较界限为 `max(duration, |elapsed|) * 2^-50`（约 8 个 binary64 unit roundoff），另以最小正 subnormal 防止尺度乘法下溢；因此界限随时间尺度增长，而不是固定秒数。Waiting 分支最后仍立即返回，所以等待结束 Tick 只切换状态，下一 Tick 才移动。
 
 ### Bug 判断题
 
