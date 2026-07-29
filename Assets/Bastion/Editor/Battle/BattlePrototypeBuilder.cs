@@ -70,7 +70,9 @@ namespace Bastion.Editor.Battle
                 {
                     IReadOnlyList<Exception> restoreErrors = RestoreTransaction(
                         targetExisted,
+                        BattlePrototypePath,
                         targetBackupPath,
+                        BootstrapPath,
                         bootstrapBackupPath,
                         originalBuildSettings);
                     rollbackSucceeded = restoreErrors.Count == 0;
@@ -356,7 +358,9 @@ namespace Bastion.Editor.Battle
 
         private static IReadOnlyList<Exception> RestoreTransaction(
             bool targetExisted,
+            string targetPath,
             string targetBackupPath,
+            string bootstrapPath,
             string bootstrapBackupPath,
             EditorBuildSettingsScene[] originalBuildSettings)
         {
@@ -369,16 +373,16 @@ namespace Bastion.Editor.Battle
                 () =>
                 {
                     if (targetExisted)
-                        RestoreScene(targetBackupPath, BattlePrototypePath);
+                        RestoreScene(targetBackupPath, targetPath);
                     else
                         TryDeleteCreatedTarget(
-                            BattlePrototypePath,
+                            targetPath,
                             AssetDatabase.DeleteAsset,
                             AssetExists,
                             errors);
                 },
                 errors);
-            TryRestore(() => RestoreScene(bootstrapBackupPath, BootstrapPath), errors);
+            TryRestore(() => RestoreScene(bootstrapBackupPath, bootstrapPath), errors);
             TryRestore(AssetDatabase.SaveAssets, errors);
             return errors;
         }
@@ -408,10 +412,11 @@ namespace Bastion.Editor.Battle
         {
             bool deleted = deleteAsset(path);
             bool stillExists = assetExists(path);
-            if (!deleted || stillExists)
+            if (stillExists)
             {
                 errors.Add(new InvalidOperationException(
-                    $"Failed strict rollback deletion for newly created asset: {path}"));
+                    $"Failed strict rollback deletion for newly created asset: {path} " +
+                    $"(DeleteAsset returned {deleted})."));
             }
         }
 
