@@ -5,6 +5,8 @@ namespace Bastion.Gameplay.Enemies
 {
     public sealed class EnemyMovementSystem
     {
+        private const double LongExclusiveUpperBound = 9223372036854775808d;
+
         public void Advance(EnemyRuntimeState enemy, double tickDuration)
         {
             if (enemy == null)
@@ -143,7 +145,7 @@ namespace Bastion.Gameplay.Enemies
             enemy.WaitUsesTickCount = !double.IsNaN(ratio) &&
                 !double.IsInfinity(ratio) &&
                 rounded >= 2.0 &&
-                rounded <= long.MaxValue &&
+                rounded < LongExclusiveUpperBound &&
                 ratio == rounded;
             if (enemy.WaitUsesTickCount)
             {

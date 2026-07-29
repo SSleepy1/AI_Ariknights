@@ -235,6 +235,28 @@ namespace Bastion.Tests.EditMode.Gameplay
         }
 
         [Test]
+        public void Advance_DoesNotUseTickCountWhenRequiredCountIsTwoToTheSixtyThird()
+        {
+            const double longExclusiveUpperBound = 9223372036854775808d;
+            double tickDuration = (double)float.MaxValue / longExclusiveUpperBound;
+            var path = new BattlePath("long-count-boundary-stop", new[]
+            {
+                PathNode.Move(new Float2(0f, 0f)),
+                PathNode.Stop(new Float2(0f, 0f), float.MaxValue),
+                PathNode.Move(new Float2(1f, 0f))
+            });
+            var enemy = new EnemyRuntimeState(path, 1f);
+            var system = new EnemyMovementSystem();
+
+            system.Advance(enemy, tickDuration);
+            system.Advance(enemy, tickDuration);
+
+            Assert.That(enemy.State, Is.EqualTo(EnemyMovementState.Waiting));
+            Assert.That(enemy.WaitRemaining, Is.GreaterThan(0.0));
+            Assert.That(enemy.Position, Is.EqualTo(new Float2(0f, 0f)));
+        }
+
+        [Test]
         public void Advance_ReachesFinalMoveNode()
         {
             var enemy = new EnemyRuntimeState(CreateStraightPath(), 3f);
