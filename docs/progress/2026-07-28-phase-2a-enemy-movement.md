@@ -30,20 +30,22 @@ Task 7 的先前里程碑证据如下：
 - 相对 tolerance 实现的 GREEN：job `b865d9cd`，`33/33` 通过。后续复审发现该实现会吞掉真实的 previous-double 短缺，因此提交 `175b110` 已被离散 tick 边界实现取代。
 - 精确边界 RED：fresh compile 错误 `0`、警告 `0` 后，job `add58be2`，`33/36` 通过、`3` 失败；`1f`、`float.Epsilon`、`float.MaxValue` 三种 Stop 在前一个正 double tick 后都错误切为 `Moving`。移除 tolerance 后的诊断 job `513bc102` 使这三项通过，但揭示纯 elapsed 比较会让 1 秒/30 tick 和 100 秒/3000 tick 仍然 `Waiting`。
 - 离散 tick 决策的 GREEN：job `e812012c`，`36/36` 通过；固定 30 Hz 整 tick 边界、previous-double 短缺、mixed tick、连续 Stop 和结束 tick 不移动语义同时通过。
+- Tick count 上界 RED：fresh compile 错误 `0`、警告 `0` 后，job `b78b164d`，`36/37` 通过、`1` 失败；required count 精确为 `2^63` 时期望禁用 tick count 并保持 `Waiting`，实际因 cast 边界错误切为 `Moving`。
+- Tick count 上界 GREEN：将合法 required count 改为严格小于 `2^63` 后，job `6c8b43b6`，`37/37` 通过、失败 `0`。
 
 ### Stop timing decision
 
-- Decision：固定 30 Hz 离散 battle tick 是生产时间真值。Stop duration 除以进入 Stop 时的 tick quantum 后，只有结果严格等于至少 `2` 的整数且可表示为 `long` 时，才启用整数 tick count；相同 quantum 达到 required count 即结束等待。
+- Decision：固定 30 Hz 离散 battle tick 是生产时间真值。Stop duration 除以进入 Stop 时的 tick quantum 后，只有结果严格等于整数且位于 `[2, 2^63)` 时，才启用整数 tick count；相同 quantum 达到 required count 即结束等待。上界使用可精确表示的 `2^63` exclusive constant，不比较舍入后的 `double(long.MaxValue)`。
 - Consequences：每个 Waiting tick 仍同步做 Neumaier 补偿累计。quantum 一旦变化，整数模式永久关闭，并从已经累计的 expansion 继续做无 tolerance 的精确比较；单 tick、非整数 tick 数、任意或 mixed duration 不会吞掉 previous-double 短缺。等待结束的 tick 仍只切换状态，下一 tick 才移动。
 
 ## Final verification
 
-先前针对固定 epsilon 实现 `33926e7` 和相对 tolerance 实现 `175b110` 的最终验证已被下述结果取代。以下最终验证针对离散 tick 边界代码提交 `741de665fd16a3f3cea7e691a2c531ae0bba9548`：
+先前针对离散 tick 边界实现 `741de66` 的最终验证已被下述上界修复结果取代。以下最终验证针对代码提交 `f1e2664aaf09e441318963e557b1a73a4f1d91d2`：
 
-- fresh compile：耗时 `457 ms`，错误 `0`，警告 `0`。
-- EditMode 全量测试：`300/300` 通过，job `a5c3daa3`。
-- PlayMode 全量测试：`28/28` 通过，job `f247aa23`。
-- 运行捕获 job `70cf454c`：配置 `15` 秒，实际观察 `15.004` 秒，`healthy = true`，运行时错误 `0`，`stoppedEarly = false`；在 `observing` 阶段直接调用 `scene_get_info` 确认活动场景为 clean `BattlePrototype`。
+- fresh compile：耗时 `498 ms`，错误 `0`，警告 `0`。
+- EditMode 全量测试：`301/301` 通过，job `6a903774`。
+- PlayMode 全量测试：`28/28` 通过，job `b59eb987`。
+- 运行捕获 job `e2b2c256`：配置 `15` 秒，实际观察 `15.0` 秒，`healthy = true`，运行时错误 `0`，`stoppedEarly = false`；在 `observing` 阶段直接调用 `scene_get_info` 确认活动场景为 clean `BattlePrototype`。
 - 最终状态：活动 `Bootstrap` 场景 clean，Editor 已停止，debug 错误 `0`。
 - `git diff --check`：通过。
 
@@ -53,7 +55,7 @@ Task 7 的先前里程碑证据如下：
 
 核心交付范围为 `80f226f` 到 `82ef4b9`（包含两端），共 `34` 个提交：其中 `33` 个实现/测试提交从第一笔敌人移动运行时测试推进到移动原型 Builder 的事务恢复，另有 `1` 个计划校准提交 `4cfaba6`，用于对齐运行时生命周期描述，不称为实现提交。该范围是阶段 2A 的历史主体，不是当前实现的终止提交。
 
-交付范围之前另有设计提交 `60741fc` 和实施计划提交 `95ff053`，二者不属于上述核心交付范围。固定 epsilon 修复 `33926e7` 与相对 tolerance 修复 `175b110` 已由离散 tick 边界修复 `741de66` 取代。里程碑与验证文档提交包括 `d66deb2`、`beedbbb`、`bd89364`、`a88b08a`、`be735ce`，也不属于核心交付范围；本节由后续文档提交继续更新。
+交付范围之前另有设计提交 `60741fc` 和实施计划提交 `95ff053`，二者不属于上述核心交付范围。固定 epsilon 修复 `33926e7`、相对 tolerance 修复 `175b110` 和初始离散 tick 边界修复 `741de66` 已由 tick count 上界修复 `f1e2664` 取代。里程碑与验证文档提交包括 `d66deb2`、`beedbbb`、`bd89364`、`a88b08a`、`be735ce`、`0f090fa`，也不属于核心交付范围；本节由后续文档提交继续更新。
 
 关键实现包括：
 
