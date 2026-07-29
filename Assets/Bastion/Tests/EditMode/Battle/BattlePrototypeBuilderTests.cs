@@ -21,10 +21,12 @@ namespace Bastion.Tests.EditMode.Battle
                 "Rebuild",
                 BindingFlags.Static | BindingFlags.NonPublic);
             Assert.That(rebuild, Is.Not.Null, "Expected private static Rebuild method.");
+            MenuItem menuItem = rebuild.GetCustomAttribute<MenuItem>();
+            Assert.That(menuItem, Is.Not.Null, "Expected Rebuild to have a MenuItem attribute.");
             Assert.That(
-                rebuild.GetCustomAttribute<MenuItem>(),
-                Is.Not.Null,
-                "Expected Rebuild to have a MenuItem attribute.");
+                menuItem.menuItem,
+                Is.EqualTo("Bastion/Battle/Rebuild Movement Prototype"),
+                "Expected Rebuild to use the movement prototype menu path.");
         }
     }
 }

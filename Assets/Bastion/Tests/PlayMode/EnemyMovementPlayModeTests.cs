@@ -75,6 +75,7 @@ namespace Bastion.Tests.PlayMode
                 () => !installer.HasActiveEnemy,
                 15.0,
                 "Expected the prototype enemy to reach the path end within 15 real seconds.");
+            yield return null;
 
             Assert.That(installer.ActiveEnemyState.HasValue, Is.True, "Expected the reached state to be retained.");
             Assert.That(installer.ActiveEnemyState.Value, Is.EqualTo(EnemyMovementState.Reached));
@@ -102,32 +103,32 @@ namespace Bastion.Tests.PlayMode
 
             runner.SetScale(BattleTimeScale.Tactical);
             Vector3 tacticalStart = RequireViewPosition(installer, "before Tactical sampling");
-            yield return new WaitForSecondsRealtime(0.4f);
+            yield return new WaitForSecondsRealtime(0.6f);
             float tacticalDistance = Vector3.Distance(
                 tacticalStart,
                 RequireViewPosition(installer, "after Tactical sampling"));
 
             runner.SetScale(BattleTimeScale.Normal);
             Vector3 normalStart = RequireViewPosition(installer, "before Normal sampling");
-            yield return new WaitForSecondsRealtime(0.4f);
+            yield return new WaitForSecondsRealtime(0.6f);
             float normalDistance = Vector3.Distance(
                 normalStart,
                 RequireViewPosition(installer, "after Normal sampling"));
 
             runner.SetScale(BattleTimeScale.Fast);
             Vector3 fastStart = RequireViewPosition(installer, "before Fast sampling");
-            yield return new WaitForSecondsRealtime(0.4f);
+            yield return new WaitForSecondsRealtime(0.6f);
             float fastDistance = Vector3.Distance(
                 fastStart,
                 RequireViewPosition(installer, "after Fast sampling"));
 
             Assert.That(
                 normalDistance,
-                Is.GreaterThan(tacticalDistance * 1.4f),
+                Is.GreaterThan(tacticalDistance * 1.5f),
                 "Expected Normal movement to exceed Tactical movement despite 30 Hz quantization.");
             Assert.That(
                 fastDistance,
-                Is.GreaterThan(normalDistance * 1.4f),
+                Is.GreaterThan(normalDistance * 1.5f),
                 "Expected Fast movement to exceed Normal movement despite 30 Hz quantization.");
         }
 
