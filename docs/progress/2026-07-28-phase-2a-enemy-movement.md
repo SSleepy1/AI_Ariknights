@@ -22,6 +22,12 @@ Task 7 的先前里程碑证据如下：
 - 运行捕获 job `623bd2c6`：实际观察 `15.001` 秒，错误 `0`；在 `observing` 阶段连续 `7` 次 `scene_get_info` 均为 `BattlePrototype`。
 - 捕获完成后已退出 Play Mode，活动 `Bootstrap` 场景 clean。
 
+### Stop timer TDD evidence
+
+- RED：定向 EditMode job `858fe8b0`，`29/30` 通过、`1` 失败。失败测试为 `Bastion.Tests.EditMode.Gameplay.EnemyMovementTests.Advance_ResumesOneSecondStopAfterThirtyTicksAtThirtyHertz`；第 30 个 30 Hz 等待 Tick 后期望 `Moving`，实际为 `Waiting`。
+- GREEN：应用 Stop 时间容差修复后，定向 EditMode job `0e3e0bbd`，`31/31` 通过、失败 `0`。
+- 上述 RED/GREEN 结果已在后续审计中通过 UnitySkills `test_get_result` 按 job ID 重新查询确认。
+
 ## Final verification
 
 先前针对 `d66deb27` 的最终验证已被下述结果取代，因为 Stop 计时修复改变了当前实现。以下最终验证针对代码提交 `33926e71aa6d716874b3490eae500092cd7a6cb5`：
@@ -29,7 +35,7 @@ Task 7 的先前里程碑证据如下：
 - fresh compile：耗时 `484 ms`，错误 `0`，警告 `0`。
 - EditMode 全量测试：`295/295` 通过，job `49acd75d`。
 - PlayMode 全量测试：`28/28` 通过，job `7e185291`。
-- 运行捕获 job `ccbcbb5a`：配置并完成 `15` 秒运行观察，进入 `observing` 后正常退出 Play Mode；job 状态 `completed`，job error 为空。
+- 运行捕获 job `ccbcbb5a`：配置 `15` 秒，实际观察 `15.002` 秒，`healthy = true`，运行时错误 `0`，`stoppedEarly = false`；进入 `observing` 后正常退出 Play Mode，job 状态 `completed`。
 - 最终状态：活动 `Bootstrap` 场景 clean，Editor 已停止，debug 错误 `0`。
 - `git diff --check`：通过。
 
@@ -37,9 +43,9 @@ Task 7 的先前里程碑证据如下：
 
 ## 本地提交
 
-阶段 2A 交付范围为 `80f226f` 到 `82ef4b9`（包含两端），共 `34` 个提交：其中 `33` 个实现/测试提交从第一笔敌人移动运行时测试推进到移动原型 Builder 的事务恢复，另有 `1` 个计划校准提交 `4cfaba6`，用于对齐运行时生命周期描述，不称为实现提交。
+核心交付范围为 `80f226f` 到 `82ef4b9`（包含两端），共 `34` 个提交：其中 `33` 个实现/测试提交从第一笔敌人移动运行时测试推进到移动原型 Builder 的事务恢复，另有 `1` 个计划校准提交 `4cfaba6`，用于对齐运行时生命周期描述，不称为实现提交。该范围是阶段 2A 的历史主体，不是当前实现的终止提交。
 
-交付范围之前另有设计提交 `60741fc` 和实施计划提交 `95ff053`，二者不属于上述交付范围。里程碑文档提交为 `d66deb2`，也不属于阶段 2A implementation/交付范围。
+交付范围之前另有设计提交 `60741fc` 和实施计划提交 `95ff053`，二者不属于上述核心交付范围。最终审查后的正确性修复为 `33926e7`（Stop timer 浮点漂移修复及回归测试）。里程碑与验证文档提交为 `d66deb2`、`beedbbb`、`bd89364`，也不属于核心交付范围；本节由后续文档提交继续更新，以记录本次审计补证。
 
 关键实现包括：
 
