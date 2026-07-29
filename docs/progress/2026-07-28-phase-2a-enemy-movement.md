@@ -27,16 +27,23 @@ Task 7 的先前里程碑证据如下：
 - 固定 epsilon 尝试的 RED：定向 EditMode job `858fe8b0`，`29/30` 通过、`1` 失败。失败测试为 `Bastion.Tests.EditMode.Gameplay.EnemyMovementTests.Advance_ResumesOneSecondStopAfterThirtyTicksAtThirtyHertz`；第 30 个 30 Hz 等待 Tick 后期望 `Moving`，实际为 `Waiting`。
 - 固定 epsilon 尝试的 GREEN：job `0e3e0bbd`，`31/31` 通过。该实现提交为 `33926e7`，后续质量审查认为固定 `1e-12` 秒容差不能随等待尺度一般化，现已被补偿累计实现取代。
 - 补偿累计实现的 RED：fresh compile 错误 `0`、警告 `0` 后，定向 EditMode job `c53b47ca`，`32/33` 通过、`1` 失败。失败测试为 `Advance_ResumesHundredSecondStopAfterThreeThousandTicksAtThirtyHertz`；3000 个 30 Hz 等待 Tick 后期望 `Moving`，实际为 `Waiting`。相邻更大 `float` duration 的未结束边界测试同时通过。
-- 补偿累计实现的 GREEN：应用 Neumaier 补偿累计 elapsed 和相对舍入边界后，定向 EditMode job `b865d9cd`，`33/33` 通过、失败 `0`。
+- 相对 tolerance 实现的 GREEN：job `b865d9cd`，`33/33` 通过。后续复审发现该实现会吞掉真实的 previous-double 短缺，因此提交 `175b110` 已被离散 tick 边界实现取代。
+- 精确边界 RED：fresh compile 错误 `0`、警告 `0` 后，job `add58be2`，`33/36` 通过、`3` 失败；`1f`、`float.Epsilon`、`float.MaxValue` 三种 Stop 在前一个正 double tick 后都错误切为 `Moving`。移除 tolerance 后的诊断 job `513bc102` 使这三项通过，但揭示纯 elapsed 比较会让 1 秒/30 tick 和 100 秒/3000 tick 仍然 `Waiting`。
+- 离散 tick 决策的 GREEN：job `e812012c`，`36/36` 通过；固定 30 Hz 整 tick 边界、previous-double 短缺、mixed tick、连续 Stop 和结束 tick 不移动语义同时通过。
+
+### Stop timing decision
+
+- Decision：固定 30 Hz 离散 battle tick 是生产时间真值。Stop duration 除以进入 Stop 时的 tick quantum 后，只有结果严格等于至少 `2` 的整数且可表示为 `long` 时，才启用整数 tick count；相同 quantum 达到 required count 即结束等待。
+- Consequences：每个 Waiting tick 仍同步做 Neumaier 补偿累计。quantum 一旦变化，整数模式永久关闭，并从已经累计的 expansion 继续做无 tolerance 的精确比较；单 tick、非整数 tick 数、任意或 mixed duration 不会吞掉 previous-double 短缺。等待结束的 tick 仍只切换状态，下一 tick 才移动。
 
 ## Final verification
 
-先前针对 `d66deb27` 和固定 epsilon 实现 `33926e7` 的最终验证已被下述结果取代。以下最终验证针对补偿累计代码提交 `175b1102920e540c29d7b2fa673be31826bedcb6`：
+先前针对固定 epsilon 实现 `33926e7` 和相对 tolerance 实现 `175b110` 的最终验证已被下述结果取代。以下最终验证针对离散 tick 边界代码提交 `741de665fd16a3f3cea7e691a2c531ae0bba9548`：
 
-- fresh compile：耗时 `466 ms`，错误 `0`，警告 `0`。
-- EditMode 全量测试：`297/297` 通过，job `7ba82dbb`。
-- PlayMode 全量测试：`28/28` 通过，job `0b26e45d`。
-- 运行捕获 job `32df69ce`：配置 `15` 秒，实际观察 `15.007` 秒，`healthy = true`，运行时错误 `0`，`stoppedEarly = false`；在 `observing` 阶段直接调用 `scene_get_info` 确认活动场景为 clean `BattlePrototype`。
+- fresh compile：耗时 `457 ms`，错误 `0`，警告 `0`。
+- EditMode 全量测试：`300/300` 通过，job `a5c3daa3`。
+- PlayMode 全量测试：`28/28` 通过，job `f247aa23`。
+- 运行捕获 job `70cf454c`：配置 `15` 秒，实际观察 `15.004` 秒，`healthy = true`，运行时错误 `0`，`stoppedEarly = false`；在 `observing` 阶段直接调用 `scene_get_info` 确认活动场景为 clean `BattlePrototype`。
 - 最终状态：活动 `Bootstrap` 场景 clean，Editor 已停止，debug 错误 `0`。
 - `git diff --check`：通过。
 
@@ -46,7 +53,7 @@ Task 7 的先前里程碑证据如下：
 
 核心交付范围为 `80f226f` 到 `82ef4b9`（包含两端），共 `34` 个提交：其中 `33` 个实现/测试提交从第一笔敌人移动运行时测试推进到移动原型 Builder 的事务恢复，另有 `1` 个计划校准提交 `4cfaba6`，用于对齐运行时生命周期描述，不称为实现提交。该范围是阶段 2A 的历史主体，不是当前实现的终止提交。
 
-交付范围之前另有设计提交 `60741fc` 和实施计划提交 `95ff053`，二者不属于上述核心交付范围。最终审查后的固定 epsilon 修复 `33926e7` 已由补偿累计正确性修复 `175b110` 取代。里程碑与验证文档提交包括 `d66deb2`、`beedbbb`、`bd89364`、`a88b08a`，也不属于核心交付范围；本节由后续文档提交继续更新。
+交付范围之前另有设计提交 `60741fc` 和实施计划提交 `95ff053`，二者不属于上述核心交付范围。固定 epsilon 修复 `33926e7` 与相对 tolerance 修复 `175b110` 已由离散 tick 边界修复 `741de66` 取代。里程碑与验证文档提交包括 `d66deb2`、`beedbbb`、`bd89364`、`a88b08a`、`be735ce`，也不属于核心交付范围；本节由后续文档提交继续更新。
 
 关键实现包括：
 
@@ -71,23 +78,21 @@ Task 7 的先前里程碑证据如下：
 
 ### 关键代码阅读
 
-阅读 `Assets/Bastion/Gameplay/Enemies/EnemyMovementSystem.cs` 的 `Advance` Waiting 分支和 `AddWaitElapsed` 方法：
+阅读 `Assets/Bastion/Gameplay/Enemies/EnemyMovementSystem.cs` 的 `Advance` Waiting 分支、`ConfigureWaitTickCount` 和 `HasCompletedWait` 方法：
 
 ```csharp
 AddWaitElapsed(enemy, tickDuration);
-double elapsed = enemy.WaitElapsed + enemy.WaitCompensation;
-double scale = Math.Max(enemy.WaitDuration, Math.Abs(elapsed));
-double roundingBound = Math.Max(
-    double.Epsilon,
-    scale * WaitRelativeRoundingBound);
-if (enemy.WaitDuration - elapsed <= roundingBound)
+if (enemy.WaitUsesTickCount && tickDuration == enemy.WaitTickDuration)
 {
-    enemy.WaitRemaining = 0.0;
-    enemy.State = EnemyMovementState.Moving;
+    enemy.WaitTickCount++;
+}
+else
+{
+    enemy.WaitUsesTickCount = false;
 }
 ```
 
-Stop 会保存原始 duration，并用 Neumaier 补偿累计 elapsed。比较界限为 `max(duration, |elapsed|) * 2^-50`（约 8 个 binary64 unit roundoff），另以最小正 subnormal 防止尺度乘法下溢；因此界限随时间尺度增长，而不是固定秒数。Waiting 分支最后仍立即返回，所以等待结束 Tick 只切换状态，下一 Tick 才移动。
+整数模式只接受严格整数 ratio 和完全相同的 tick quantum；没有时间 epsilon。mixed tick 降级后，`HasCompletedWait` 按 high/comp expansion 分支比较，不先把二者相加丢失低位。Waiting 分支最后仍立即返回，所以等待结束 tick 只切换状态，下一 tick 才移动。
 
 ### Bug 判断题
 
