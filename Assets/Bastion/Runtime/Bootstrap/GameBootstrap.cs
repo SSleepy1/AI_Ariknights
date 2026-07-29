@@ -1,3 +1,5 @@
+using System;
+using System.Collections;
 using Bastion.Runtime.Battle;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -43,13 +45,42 @@ namespace Bastion.Runtime.Bootstrap
             if (!_startupSceneRequested && ShouldLoadStartupScene(startupSceneName, activeSceneName))
             {
                 _startupSceneRequested = true;
-                SceneManager.LoadScene(startupSceneName, LoadSceneMode.Single);
+                StartCoroutine(LoadStartupSceneAfterInitialization());
+            }
+        }
+
+        private IEnumerator LoadStartupSceneAfterInitialization()
+        {
+            yield return null;
+
+            string activeSceneName = SceneManager.GetActiveScene().name;
+            if (!ShouldLoadStartupScene(startupSceneName, activeSceneName))
+            {
+                _startupSceneRequested = false;
+                yield break;
+            }
+
+            LoadStartupScene(sceneName => SceneManager.LoadScene(sceneName, LoadSceneMode.Single));
+        }
+
+        private void LoadStartupScene(Action<string> loadScene)
+        {
+            try
+            {
+                loadScene(startupSceneName);
+            }
+            catch
+            {
+                _startupSceneRequested = false;
+                throw;
             }
         }
 
         private static bool ShouldLoadStartupScene(string targetSceneName, string activeSceneName)
         {
-            return !string.IsNullOrWhiteSpace(targetSceneName) && targetSceneName != activeSceneName;
+            return !string.IsNullOrWhiteSpace(targetSceneName)
+                && activeSceneName == "Bootstrap"
+                && targetSceneName != activeSceneName;
         }
 
         private void OnDestroy()
