@@ -12,7 +12,7 @@ Editor Builder 可重复生成 `BattlePrototype`、配置 Bootstrap 启动目标
 
 ## 验证证据
 
-Task 7 的 fresh evidence 如下；本记录任务不重复全量 Unity 验证：
+Task 7 的先前里程碑证据如下：
 
 - Unity：`2022.3.57f1c2`。
 - 编译：错误 `0`，警告 `0`，耗时 `501 ms`，完成于 `2026-07-29T10:15:10.7005231Z`。
@@ -22,9 +22,25 @@ Task 7 的 fresh evidence 如下；本记录任务不重复全量 Unity 验证�
 - 运行捕获 job `623bd2c6`：实际观察 `15.001` 秒，错误 `0`；在 `observing` 阶段连续 `7` 次 `scene_get_info` 均为 `BattlePrototype`。
 - 捕获完成后已退出 Play Mode，活动 `Bootstrap` 场景 clean。
 
+## Final verification
+
+以下最终验证针对 verified HEAD `d66deb27`：
+
+- fresh compile：耗时 `489 ms`，错误 `0`，警告 `0`。
+- EditMode 全量测试：`293/293` 通过，job `6841a787`。
+- PlayMode 全量测试：`28/28` 通过，job `20791274`。
+- 运行捕获 job `5c77e95c`：实际观察 `15.004` 秒，`healthy = true`，错误 `0`，`stoppedEarly = false`。
+- 捕获的 `observing` 阶段连续 `7` 次 `scene_get_info` 均为 `BattlePrototype`。
+- 最终状态：活动 `Bootstrap` 场景 clean，Editor 已停止，debug 错误 `0`。
+- `git diff --check`：通过。
+
+上述 job 结果来自本地 UnitySkills，本进度文档只保存验证结果摘要；仓库不包含原始机器日志。
+
 ## 本地提交
 
-阶段 2A 实现提交范围为 `80f226f` 到 `82ef4b9`（包含两端），共 `34` 个提交：从第一笔敌人移动运行时测试，到完成移动原型 Builder 的事务恢复。`60741fc` 是阶段 2A 设计文档提交，`95ff053` 是实施计划文档提交；二者是实现前文档，不混入 implementation range。范围内的 `4cfaba6` 仅校准实施计划中的运行时生命周期描述，也不称为实现提交。
+阶段 2A 交付范围为 `80f226f` 到 `82ef4b9`（包含两端），共 `34` 个提交：其中 `33` 个实现/测试提交从第一笔敌人移动运行时测试推进到移动原型 Builder 的事务恢复，另有 `1` 个计划校准提交 `4cfaba6`，用于对齐运行时生命周期描述，不称为实现提交。
+
+交付范围之前另有设计提交 `60741fc` 和实施计划提交 `95ff053`，二者不属于上述交付范围。里程碑文档提交为 `d66deb2`，也不属于阶段 2A implementation/交付范围。
 
 关键实现包括：
 
