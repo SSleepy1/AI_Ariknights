@@ -537,8 +537,9 @@ namespace Bastion.Runtime.Enemies
         private EnemyView _view;
 
         public bool HasActiveEnemy => _enemy != null && _enemy.State != EnemyMovementState.Reached;
-        public EnemyMovementState ActiveEnemyState => _enemy?.State ?? EnemyMovementState.Reached;
-        public Vector3 ActiveViewPosition => _view != null ? _view.transform.position : Vector3.zero;
+        public EnemyMovementState? ActiveEnemyState => _enemy?.State;
+        public Vector3? ActiveViewPosition =>
+            _view != null ? _view.transform.position : (Vector3?)null;
 
         private void OnEnable()
         {
@@ -770,9 +771,10 @@ public IEnumerator BootstrapScene_RunsCompleteDrifterRoute()
     Assert.That(installer, Is.Not.Null);
     Assert.That(installer.HasActiveEnemy, Is.True);
 
-    Vector3 start = installer.ActiveViewPosition;
+    Assert.That(installer.ActiveViewPosition.HasValue, Is.True);
+    Vector3 start = installer.ActiveViewPosition.Value;
     yield return WaitForCondition(
-        () => installer.ActiveViewPosition != start,
+        () => installer.ActiveViewPosition.HasValue && installer.ActiveViewPosition.Value != start,
         2.0,
         "Drifter View did not move.");
     yield return WaitForCondition(
@@ -798,19 +800,23 @@ public IEnumerator BattlePrototype_RespectsTacticalNormalAndFastTimeScales()
     BattlePrototypeInstaller installer = Object.FindObjectOfType<BattlePrototypeInstaller>();
 
     runner.SetScale(BattleTimeScale.Tactical);
-    Vector3 tacticalStart = installer.ActiveViewPosition;
+    Assert.That(installer.ActiveViewPosition.HasValue, Is.True);
+    Vector3 tacticalStart = installer.ActiveViewPosition.Value;
     yield return WaitForSecondsRealtime(0.4);
-    float tacticalDistance = Vector3.Distance(tacticalStart, installer.ActiveViewPosition);
+    Assert.That(installer.ActiveViewPosition.HasValue, Is.True);
+    float tacticalDistance = Vector3.Distance(tacticalStart, installer.ActiveViewPosition.Value);
 
     runner.SetScale(BattleTimeScale.Normal);
-    Vector3 normalStart = installer.ActiveViewPosition;
+    Vector3 normalStart = installer.ActiveViewPosition.Value;
     yield return WaitForSecondsRealtime(0.4);
-    float normalDistance = Vector3.Distance(normalStart, installer.ActiveViewPosition);
+    Assert.That(installer.ActiveViewPosition.HasValue, Is.True);
+    float normalDistance = Vector3.Distance(normalStart, installer.ActiveViewPosition.Value);
 
     runner.SetScale(BattleTimeScale.Fast);
-    Vector3 fastStart = installer.ActiveViewPosition;
+    Vector3 fastStart = installer.ActiveViewPosition.Value;
     yield return WaitForSecondsRealtime(0.4);
-    float fastDistance = Vector3.Distance(fastStart, installer.ActiveViewPosition);
+    Assert.That(installer.ActiveViewPosition.HasValue, Is.True);
+    float fastDistance = Vector3.Distance(fastStart, installer.ActiveViewPosition.Value);
 
     Assert.That(normalDistance, Is.GreaterThan(tacticalDistance * 1.5f));
     Assert.That(fastDistance, Is.GreaterThan(normalDistance * 1.5f));
@@ -831,11 +837,12 @@ public IEnumerator BattlePrototype_HoldsViewStillWhileWaitingAtStopNode()
         6.0,
         "Drifter did not enter the authored Stop node.");
 
-    Vector3 waitingPosition = installer.ActiveViewPosition;
+    Assert.That(installer.ActiveViewPosition.HasValue, Is.True);
+    Vector3 waitingPosition = installer.ActiveViewPosition.Value;
     yield return WaitForSecondsRealtime(0.3);
 
     Assert.That(installer.ActiveEnemyState, Is.EqualTo(EnemyMovementState.Waiting));
-    Assert.That(installer.ActiveViewPosition, Is.EqualTo(waitingPosition));
+    Assert.That(installer.ActiveViewPosition, Is.EqualTo((Vector3?)waitingPosition));
 }
 
 private static IEnumerator WaitForSecondsRealtime(double duration)
