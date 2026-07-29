@@ -84,6 +84,9 @@ namespace Bastion.Runtime.Enemies
 
         private void OnBattleTick(long _, double tickDuration)
         {
+            if (this == null || !isActiveAndEnabled || _enemy == null)
+                return;
+
             _movementSystem.Advance(_enemy, tickDuration);
             if (_enemy.State != EnemyMovementState.Reached)
                 return;
