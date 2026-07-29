@@ -25,15 +25,18 @@ namespace Bastion.Tests.PlayMode
         [UnityTearDown]
         public IEnumerator Cleanup()
         {
-            foreach (BattlePrototypeInstaller installer in Object.FindObjectsOfType<BattlePrototypeInstaller>())
+            SceneManager.LoadScene("SampleScene", LoadSceneMode.Single);
+            yield return null;
+
+            foreach (BattlePrototypeInstaller installer in Resources.FindObjectsOfTypeAll<BattlePrototypeInstaller>())
             {
-                if (installer != null)
+                if (IsRuntimeSceneObject(installer))
                     Object.Destroy(installer.gameObject);
             }
 
-            foreach (GameBootstrap bootstrap in Object.FindObjectsOfType<GameBootstrap>())
+            foreach (GameBootstrap bootstrap in Resources.FindObjectsOfTypeAll<GameBootstrap>())
             {
-                if (bootstrap != null)
+                if (IsRuntimeSceneObject(bootstrap))
                     Object.Destroy(bootstrap.gameObject);
             }
 
@@ -45,6 +48,8 @@ namespace Bastion.Tests.PlayMode
 
             _created.Clear();
             yield return null;
+            ClearStaticInstance(typeof(GameBootstrap));
+            ClearStaticInstance(typeof(BattlePrototypeInstaller));
         }
 
         [UnityTest]
@@ -80,7 +85,10 @@ namespace Bastion.Tests.PlayMode
             Assert.That(installer.ActiveEnemyState.HasValue, Is.True, "Expected the reached state to be retained.");
             Assert.That(installer.ActiveEnemyState.Value, Is.EqualTo(EnemyMovementState.Reached));
             Assert.That(installer.ActiveViewPosition, Is.Null, "Expected the reached enemy view to be removed.");
-            Assert.That(GameObject.Find("Drifter"), Is.Null, "Expected no Drifter GameObject after completion.");
+            int drifterCount = Array.FindAll(
+                Resources.FindObjectsOfTypeAll<EnemyView>(),
+                view => IsRuntimeSceneObject(view) && view.gameObject.name == "Drifter").Length;
+            Assert.That(drifterCount, Is.Zero, "Expected no active or inactive Drifter after completion.");
         }
 
         [UnityTest]
@@ -102,26 +110,49 @@ namespace Bastion.Tests.PlayMode
             Assert.That(runner.IsInitialized, Is.True, "Expected the scene BattleRunner to be initialized.");
 
             runner.SetScale(BattleTimeScale.Tactical);
+            yield return new WaitForEndOfFrame();
             Vector3 tacticalStart = RequireViewPosition(installer, "before Tactical sampling");
+            long tacticalStartTick = runner.CurrentTick;
             yield return new WaitForSecondsRealtime(0.6f);
+            yield return new WaitForEndOfFrame();
             float tacticalDistance = Vector3.Distance(
                 tacticalStart,
                 RequireViewPosition(installer, "after Tactical sampling"));
+            long tacticalTickDelta = runner.CurrentTick - tacticalStartTick;
 
             runner.SetScale(BattleTimeScale.Normal);
+            yield return new WaitForEndOfFrame();
             Vector3 normalStart = RequireViewPosition(installer, "before Normal sampling");
+            long normalStartTick = runner.CurrentTick;
             yield return new WaitForSecondsRealtime(0.6f);
+            yield return new WaitForEndOfFrame();
             float normalDistance = Vector3.Distance(
                 normalStart,
                 RequireViewPosition(installer, "after Normal sampling"));
+            long normalTickDelta = runner.CurrentTick - normalStartTick;
 
             runner.SetScale(BattleTimeScale.Fast);
+            yield return new WaitForEndOfFrame();
             Vector3 fastStart = RequireViewPosition(installer, "before Fast sampling");
+            long fastStartTick = runner.CurrentTick;
             yield return new WaitForSecondsRealtime(0.6f);
+            yield return new WaitForEndOfFrame();
             float fastDistance = Vector3.Distance(
                 fastStart,
                 RequireViewPosition(installer, "after Fast sampling"));
+            long fastTickDelta = runner.CurrentTick - fastStartTick;
 
+            Assert.That(tacticalTickDelta, Is.GreaterThan(0), "Expected Tactical time to publish ticks.");
+            Assert.That(normalTickDelta, Is.GreaterThan(0), "Expected Normal time to publish ticks.");
+            Assert.That(fastTickDelta, Is.GreaterThan(0), "Expected Fast time to publish ticks.");
+            Assert.That(
+                normalTickDelta,
+                Is.GreaterThan(tacticalTickDelta * 1.5),
+                "Expected Normal time to publish more ticks than Tactical time.");
+            Assert.That(
+                fastTickDelta,
+                Is.GreaterThan(normalTickDelta * 1.5),
+                "Expected Fast time to publish more ticks than Normal time.");
             Assert.That(
                 normalDistance,
                 Is.GreaterThan(tacticalDistance * 1.5f),
@@ -141,19 +172,23 @@ namespace Bastion.Tests.PlayMode
                 3.0,
                 "Expected Bootstrap to route to the active BattlePrototype scene within 3 real seconds.");
             yield return WaitForCondition(
-                () => Object.FindObjectOfType<BattlePrototypeInstaller>() != null,
+                () => Object.FindObjectsOfType<BattlePrototypeInstaller>().Length == 1,
                 1.0,
-                "Expected one BattlePrototypeInstaller in the prototype scene.");
+                "Expected exactly one BattlePrototypeInstaller in the prototype scene.");
 
-            BattlePrototypeInstaller installer = Object.FindObjectOfType<BattlePrototypeInstaller>();
+            BattlePrototypeInstaller[] installers = Object.FindObjectsOfType<BattlePrototypeInstaller>();
+            Assert.That(installers, Has.Length.EqualTo(1), "Expected exactly one BattlePrototypeInstaller.");
+            BattlePrototypeInstaller installer = installers[0];
             yield return WaitForCondition(
                 () => installer.ActiveEnemyState.HasValue
                     && installer.ActiveEnemyState.Value == EnemyMovementState.Waiting,
                 6.0,
                 "Expected the prototype enemy to enter Waiting at the Stop node within 6 real seconds.");
+            yield return new WaitForEndOfFrame();
             Vector3 waitingPosition = RequireViewPosition(installer, "when entering the Stop node");
 
             yield return new WaitForSecondsRealtime(0.3f);
+            yield return new WaitForEndOfFrame();
 
             Assert.That(installer.ActiveEnemyState.HasValue, Is.True, "Expected an enemy state after waiting.");
             Assert.That(installer.ActiveEnemyState.Value, Is.EqualTo(EnemyMovementState.Waiting));
@@ -419,6 +454,20 @@ namespace Bastion.Tests.PlayMode
             Vector3? position = installer.ActiveViewPosition;
             Assert.That(position.HasValue, Is.True, $"Expected an active enemy view position {context}.");
             return position.Value;
+        }
+
+        private static bool IsRuntimeSceneObject(Component component)
+        {
+            return component != null
+                && component.gameObject.scene.IsValid()
+                && component.gameObject.scene.isLoaded;
+        }
+
+        private static void ClearStaticInstance(Type type)
+        {
+            FieldInfo instance = type.GetField("_instance", BindingFlags.Static | BindingFlags.NonPublic);
+            Assert.That(instance, Is.Not.Null, $"Expected {type.Name}._instance for test cleanup.");
+            instance.SetValue(null, null);
         }
 
         private static IEnumerator WaitForCondition(
