@@ -11,7 +11,12 @@ namespace Bastion.Runtime.Enemies
 
         public void Bind(EnemyRuntimeState state, float worldY)
         {
-            _state = state ?? throw new ArgumentNullException(nameof(state));
+            if (state == null)
+                throw new ArgumentNullException(nameof(state));
+            if (float.IsNaN(worldY) || float.IsInfinity(worldY))
+                throw new ArgumentOutOfRangeException(nameof(worldY));
+
+            _state = state;
             _worldY = worldY;
             Refresh();
         }

@@ -22,8 +22,8 @@ namespace Bastion.Runtime.Enemies
         private EnemyView _view;
 
         public bool HasActiveEnemy => _enemy != null && _enemy.State != EnemyMovementState.Reached;
-        public EnemyMovementState ActiveEnemyState => _enemy?.State ?? EnemyMovementState.Reached;
-        public Vector3 ActiveViewPosition => _view != null ? _view.transform.position : Vector3.zero;
+        public EnemyMovementState? ActiveEnemyState => _enemy?.State;
+        public Vector3? ActiveViewPosition => _view != null ? _view.transform.position : (Vector3?)null;
 
         private void OnEnable()
         {
@@ -53,9 +53,12 @@ namespace Bastion.Runtime.Enemies
             }
 
             BattleRunner[] runners = FindObjectsOfType<BattleRunner>();
-            if (runners.Length != 1 || !runners[0].IsInitialized)
+            if (runners.Length != 1 || !runners[0].isActiveAndEnabled ||
+                !runners[0].IsInitialized || runners[0].IsFaulted)
             {
-                Debug.LogError("BattlePrototypeInstaller requires one initialized BattleRunner.", this);
+                Debug.LogError(
+                    "BattlePrototypeInstaller requires one active initialized non-faulted BattleRunner.",
+                    this);
                 enabled = false;
                 return;
             }
@@ -73,15 +76,8 @@ namespace Bastion.Runtime.Enemies
             }
             catch
             {
-                if (_runner != null)
-                    _runner.Tick -= OnBattleTick;
-                if (instance != null)
-                    Destroy(instance);
-                _view = null;
-                _enemy = null;
-                _runner = null;
-                if (_instance == this)
-                    _instance = null;
+                enabled = false;
+                CleanupRuntime(instance);
                 throw;
             }
         }
@@ -92,10 +88,7 @@ namespace Bastion.Runtime.Enemies
             if (_enemy.State != EnemyMovementState.Reached)
                 return;
 
-            _runner.Tick -= OnBattleTick;
-            if (_view != null)
-                Destroy(_view.gameObject);
-            _view = null;
+            CleanupRuntime(clearEnemy: false, releaseInstance: false);
         }
 
         private void OnDisable()
@@ -103,14 +96,25 @@ namespace Bastion.Runtime.Enemies
             if (!Application.isPlaying)
                 return;
 
+            CleanupRuntime();
+        }
+
+        private void CleanupRuntime(
+            GameObject spawned = null,
+            bool clearEnemy = true,
+            bool releaseInstance = true)
+        {
             if (_runner != null)
                 _runner.Tick -= OnBattleTick;
             if (_view != null)
                 Destroy(_view.gameObject);
+            else if (spawned != null)
+                Destroy(spawned);
             _view = null;
-            _enemy = null;
+            if (clearEnemy)
+                _enemy = null;
             _runner = null;
-            if (_instance == this)
+            if (releaseInstance && _instance == this)
                 _instance = null;
         }
 

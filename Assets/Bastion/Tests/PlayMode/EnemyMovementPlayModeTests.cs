@@ -117,13 +117,16 @@ namespace Bastion.Tests.PlayMode
             CreateRunner();
             BattlePrototypeInstaller installer = CreateConfiguredInstaller(float.NaN);
             Transform enemyRoot = GetField<Transform>(installer, "enemyRoot");
-            LogAssert.Expect(
-                LogType.Exception,
-                new Regex("ArgumentOutOfRangeException:.*worldY", RegexOptions.Singleline));
+            MethodInfo onEnable = typeof(BattlePrototypeInstaller).GetMethod(
+                "OnEnable",
+                BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(onEnable, Is.Not.Null);
 
-            installer.gameObject.SetActive(true);
+            TargetInvocationException exception = Assert.Throws<TargetInvocationException>(
+                () => onEnable.Invoke(installer, null));
             yield return null;
 
+            Assert.That(exception.InnerException, Is.TypeOf<System.ArgumentOutOfRangeException>());
             Assert.That(installer.enabled, Is.False);
             Assert.That(installer.ActiveEnemyState, Is.Null);
             Assert.That(installer.ActiveViewPosition, Is.Null);
@@ -170,6 +173,41 @@ namespace Bastion.Tests.PlayMode
             Assert.That(installer.ActiveViewPosition, Is.Null);
         }
 
+        [UnityTest]
+        public IEnumerator Installer_PreservesReachedStateAfterRemovingView()
+        {
+            CreateRunner();
+            BattlePrototypeInstaller installer = CreateConfiguredInstaller(moveSpeed: 1000f);
+            installer.gameObject.SetActive(true);
+
+            yield return WaitForCondition(
+                () => !installer.HasActiveEnemy,
+                2.0);
+            yield return null;
+
+            Assert.That(installer.HasActiveEnemy, Is.False);
+            Assert.That(installer.ActiveEnemyState, Is.EqualTo(EnemyMovementState.Reached));
+            Assert.That(installer.ActiveViewPosition, Is.Null);
+        }
+
+        [UnityTest]
+        public IEnumerator CompletedInstaller_StillRejectsDuplicate()
+        {
+            CreateRunner();
+            BattlePrototypeInstaller first = CreateConfiguredInstaller(moveSpeed: 1000f);
+            first.gameObject.SetActive(true);
+            yield return WaitForCondition(() => !first.HasActiveEnemy, 2.0);
+            BattlePrototypeInstaller duplicate = CreateConfiguredInstaller();
+            LogAssert.Expect(LogType.Error, "BattlePrototype only supports one installer.");
+
+            duplicate.gameObject.SetActive(true);
+            yield return null;
+
+            Assert.That(first.enabled, Is.True);
+            Assert.That(first.ActiveEnemyState, Is.EqualTo(EnemyMovementState.Reached));
+            Assert.That(duplicate.enabled, Is.False);
+        }
+
         private BattleRunner CreateRunner()
         {
             var runner = CreateGameObject("BattleRunner").AddComponent<BattleRunner>();
@@ -177,13 +215,16 @@ namespace Bastion.Tests.PlayMode
             return runner;
         }
 
-        private BattlePrototypeInstaller CreateConfiguredInstaller(float worldY = 0.2f)
+        private BattlePrototypeInstaller CreateConfiguredInstaller(
+            float worldY = 0.2f,
+            float moveSpeed = 1.5f)
         {
             GameObject host = CreateGameObject("Installer", false);
             var installer = host.AddComponent<BattlePrototypeInstaller>();
             SetField(installer, "drifterPrefab", CreateGameObject("DrifterPrefab"));
             SetField(installer, "enemyRoot", CreateGameObject("EnemyRoot").transform);
             SetField(installer, "worldY", worldY);
+            SetField(installer, "moveSpeed", moveSpeed);
             return installer;
         }
 
@@ -213,9 +254,9 @@ namespace Bastion.Tests.PlayMode
             return (T)field.GetValue(installer);
         }
 
-        private static IEnumerator WaitForCondition(System.Func<bool> condition)
+        private static IEnumerator WaitForCondition(System.Func<bool> condition, double timeout = 1.0)
         {
-            double timeoutAt = Time.realtimeSinceStartupAsDouble + 1.0;
+            double timeoutAt = Time.realtimeSinceStartupAsDouble + timeout;
             while (!condition() && Time.realtimeSinceStartupAsDouble < timeoutAt)
                 yield return null;
         }
