@@ -116,6 +116,20 @@ namespace Bastion.Tests.PlayMode
         }
 
         [Test]
+        public void Bootstrap_LoadsConfiguredSceneOnlyWhenItDiffersFromActiveScene()
+        {
+            MethodInfo method = typeof(GameBootstrap).GetMethod(
+                "ShouldLoadStartupScene",
+                BindingFlags.NonPublic | BindingFlags.Static);
+
+            Assert.That(method, Is.Not.Null);
+            Assert.That(method.Invoke(null, new object[] { "BattlePrototype", "Bootstrap" }), Is.True);
+            Assert.That(method.Invoke(null, new object[] { "BattlePrototype", "BattlePrototype" }), Is.False);
+            Assert.That(method.Invoke(null, new object[] { string.Empty, "Bootstrap" }), Is.False);
+            Assert.That(method.Invoke(null, new object[] { "   ", "Bootstrap" }), Is.False);
+        }
+
+        [Test]
         public void Runner_ExposesInitializationState()
         {
             GameObject gameObject = CreateGameObject();
