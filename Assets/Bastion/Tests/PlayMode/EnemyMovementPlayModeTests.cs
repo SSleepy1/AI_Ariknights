@@ -174,6 +174,33 @@ namespace Bastion.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator Installer_DisabledByEarlierTickListenerDoesNotFaultRunner()
+        {
+            BattleRunner runner = CreateRunner();
+            BattlePrototypeInstaller installer = null;
+            bool earlierInvoked = false;
+            runner.Tick += (_, _) =>
+            {
+                earlierInvoked = true;
+                installer.enabled = false;
+            };
+            installer = CreateConfiguredInstaller();
+            Transform enemyRoot = GetField<Transform>(installer, "enemyRoot");
+            installer.gameObject.SetActive(true);
+
+            yield return WaitForCondition(() => earlierInvoked);
+            yield return null;
+
+            Assert.That(earlierInvoked, Is.True);
+            Assert.That(runner.IsFaulted, Is.False);
+            Assert.That(installer.enabled, Is.False);
+            Assert.That(installer.ActiveEnemyState, Is.Null);
+            Assert.That(installer.ActiveViewPosition, Is.Null);
+            Assert.That(enemyRoot.childCount, Is.Zero);
+            LogAssert.NoUnexpectedReceived();
+        }
+
+        [UnityTest]
         public IEnumerator Installer_PreservesReachedStateAfterRemovingView()
         {
             CreateRunner();
