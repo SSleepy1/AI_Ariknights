@@ -31,6 +31,9 @@ namespace Bastion.Gameplay.Enemies
         public float MoveSpeed { get; }
         public EnemyMovementState State { get; internal set; }
         public double WaitRemaining { get; internal set; }
+        internal double WaitDuration { get; set; }
+        internal double WaitElapsed { get; set; }
+        internal double WaitCompensation { get; set; }
         internal int CurrentMoveNodeIndex { get; set; }
         internal double SegmentProgress { get; set; }
         internal double MovementCompensation { get; set; }

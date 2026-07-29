@@ -5,7 +5,7 @@ namespace Bastion.Gameplay.Enemies
 {
     public sealed class EnemyMovementSystem
     {
-        private const double WaitTimeEpsilon = 1e-12;
+        private const double WaitRelativeRoundingBound = 8.8817841970012523e-16;
 
         public void Advance(EnemyRuntimeState enemy, double tickDuration)
         {
@@ -34,11 +34,20 @@ namespace Bastion.Gameplay.Enemies
 
             if (enemy.State == EnemyMovementState.Waiting)
             {
-                enemy.WaitRemaining -= tickDuration;
-                if (enemy.WaitRemaining <= WaitTimeEpsilon)
+                AddWaitElapsed(enemy, tickDuration);
+                double elapsed = enemy.WaitElapsed + enemy.WaitCompensation;
+                double scale = Math.Max(enemy.WaitDuration, Math.Abs(elapsed));
+                double roundingBound = Math.Max(
+                    double.Epsilon,
+                    scale * WaitRelativeRoundingBound);
+                if (enemy.WaitDuration - elapsed <= roundingBound)
                 {
                     enemy.WaitRemaining = 0.0;
                     enemy.State = EnemyMovementState.Moving;
+                }
+                else
+                {
+                    enemy.WaitRemaining = Math.Max(0.0, enemy.WaitDuration - elapsed);
                 }
 
                 return;
@@ -57,7 +66,10 @@ namespace Bastion.Gameplay.Enemies
                 if (node.Kind == PathNodeKind.Stop)
                 {
                     enemy.NextNodeIndex++;
-                    enemy.WaitRemaining = node.Duration;
+                    enemy.WaitDuration = node.Duration;
+                    enemy.WaitElapsed = 0.0;
+                    enemy.WaitCompensation = 0.0;
+                    enemy.WaitRemaining = enemy.WaitDuration;
                     enemy.State = EnemyMovementState.Waiting;
                     return;
                 }
@@ -88,6 +100,29 @@ namespace Bastion.Gameplay.Enemies
                     (enemy.SegmentProgress - segmentLength) + enemy.MovementCompensation;
                 CompleteMoveNode(enemy);
             }
+        }
+
+        private static void AddWaitElapsed(EnemyRuntimeState enemy, double duration)
+        {
+            double sum = enemy.WaitElapsed;
+            double updated = sum + duration;
+            if (double.IsInfinity(updated))
+            {
+                enemy.WaitElapsed = updated;
+                enemy.WaitCompensation = 0.0;
+                return;
+            }
+
+            if (Math.Abs(sum) >= Math.Abs(duration))
+            {
+                enemy.WaitCompensation += (sum - updated) + duration;
+            }
+            else
+            {
+                enemy.WaitCompensation += (duration - updated) + sum;
+            }
+
+            enemy.WaitElapsed = updated;
         }
 
         private static void AddSegmentProgress(EnemyRuntimeState enemy, double distance)
