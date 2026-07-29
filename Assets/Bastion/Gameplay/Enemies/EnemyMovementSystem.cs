@@ -5,6 +5,8 @@ namespace Bastion.Gameplay.Enemies
 {
     public sealed class EnemyMovementSystem
     {
+        private const double WaitTimeEpsilon = 1e-12;
+
         public void Advance(EnemyRuntimeState enemy, double tickDuration)
         {
             if (enemy == null)
@@ -32,9 +34,10 @@ namespace Bastion.Gameplay.Enemies
 
             if (enemy.State == EnemyMovementState.Waiting)
             {
-                enemy.WaitRemaining = Math.Max(0.0, enemy.WaitRemaining - tickDuration);
-                if (enemy.WaitRemaining <= 0.0)
+                enemy.WaitRemaining -= tickDuration;
+                if (enemy.WaitRemaining <= WaitTimeEpsilon)
                 {
+                    enemy.WaitRemaining = 0.0;
                     enemy.State = EnemyMovementState.Moving;
                 }
 
