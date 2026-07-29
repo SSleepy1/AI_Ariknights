@@ -185,6 +185,7 @@ namespace Bastion.Tests.PlayMode
             var runner = gameObject.AddComponent<BattleRunner>();
             bool subscriberInvoked = false;
             runner.Initialize(30);
+            Assert.That(runner.IsFaulted, Is.False);
             runner.Tick += (_, _) =>
             {
                 subscriberInvoked = true;
@@ -197,6 +198,7 @@ namespace Bastion.Tests.PlayMode
 
             Assert.That(subscriberInvoked, Is.True);
             Assert.That(runner.enabled, Is.False);
+            Assert.That(runner.IsFaulted, Is.True);
             Assert.That(runner.CurrentTick, Is.EqualTo(publishedTick));
             yield return null;
             yield return null;
