@@ -40,6 +40,8 @@ namespace Bastion.Editor.Battle
             string bootstrapBackupPath =
                 $"Assets/Bastion/Scenes/Bootstrap_backup_{suffix}.unity";
             bool transactionStarted = false;
+            bool transactionSucceeded = false;
+            bool rollbackSucceeded = false;
 
             try
             {
@@ -59,6 +61,7 @@ namespace Bastion.Editor.Battle
                 SaveScene(battleScene, BattlePrototypePath);
                 AssetDatabase.SaveAssets();
                 AssetDatabase.Refresh();
+                transactionSucceeded = true;
                 Debug.Log("Battle movement prototype rebuilt successfully.");
             }
             catch (Exception rebuildException)
@@ -70,12 +73,22 @@ namespace Bastion.Editor.Battle
                         targetBackupPath,
                         bootstrapBackupPath,
                         originalBuildSettings);
-                    if (restoreErrors.Count > 0)
+                    rollbackSucceeded = restoreErrors.Count == 0;
+                    if (!rollbackSucceeded)
                     {
                         var errors = new List<Exception> { rebuildException };
                         errors.AddRange(restoreErrors);
-                        throw new AggregateException("Rebuild failed and rollback was incomplete.", errors);
+                        string recoveryMessage = CreateRecoveryAssetMessage(
+                            new[] { targetBackupPath, bootstrapBackupPath },
+                            AssetExists);
+                        throw new AggregateException(
+                            $"Rebuild failed and rollback was incomplete. {recoveryMessage}",
+                            errors);
                     }
+                }
+                else
+                {
+                    rollbackSucceeded = true;
                 }
 
                 throw;
@@ -83,8 +96,12 @@ namespace Bastion.Editor.Battle
             finally
             {
                 DeleteAssetIfPresent(workingPath);
-                DeleteAssetIfPresent(targetBackupPath);
-                DeleteAssetIfPresent(bootstrapBackupPath);
+                if (ShouldCleanupBackups(transactionSucceeded, rollbackSucceeded))
+                {
+                    DeleteAssetIfPresent(targetBackupPath);
+                    DeleteAssetIfPresent(bootstrapBackupPath);
+                }
+
                 AssetDatabase.Refresh();
             }
         }
@@ -354,12 +371,53 @@ namespace Bastion.Editor.Battle
                     if (targetExisted)
                         RestoreScene(targetBackupPath, BattlePrototypePath);
                     else
-                        DeleteAssetIfPresent(BattlePrototypePath);
+                        TryDeleteCreatedTarget(
+                            BattlePrototypePath,
+                            AssetDatabase.DeleteAsset,
+                            AssetExists,
+                            errors);
                 },
                 errors);
             TryRestore(() => RestoreScene(bootstrapBackupPath, BootstrapPath), errors);
             TryRestore(AssetDatabase.SaveAssets, errors);
             return errors;
+        }
+
+        private static bool ShouldCleanupBackups(
+            bool transactionSucceeded,
+            bool rollbackSucceeded)
+        {
+            return transactionSucceeded || rollbackSucceeded;
+        }
+
+        private static string CreateRecoveryAssetMessage(
+            IEnumerable<string> backupPaths,
+            Func<string, bool> assetExists)
+        {
+            string[] existingPaths = backupPaths.Where(assetExists).ToArray();
+            return existingPaths.Length == 0
+                ? "No recovery backup assets remain."
+                : $"Preserved manual recovery assets: {string.Join(", ", existingPaths)}";
+        }
+
+        private static void TryDeleteCreatedTarget(
+            string path,
+            Func<string, bool> deleteAsset,
+            Func<string, bool> assetExists,
+            ICollection<Exception> errors)
+        {
+            bool deleted = deleteAsset(path);
+            bool stillExists = assetExists(path);
+            if (!deleted || stillExists)
+            {
+                errors.Add(new InvalidOperationException(
+                    $"Failed strict rollback deletion for newly created asset: {path}"));
+            }
+        }
+
+        private static bool AssetExists(string path)
+        {
+            return AssetDatabase.LoadMainAssetAtPath(path) != null;
         }
 
         private static void TryRestore(Action restore, ICollection<Exception> errors)

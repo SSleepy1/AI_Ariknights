@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
@@ -123,6 +124,66 @@ namespace Bastion.Tests.EditMode.Battle
             Assert.That(path, Is.EqualTo(
                 "Assets/Bastion/Scenes/BattlePrototype_backup_0123456789abcdef.unity"));
             Assert.That(System.IO.Path.GetFileName(path), Does.Not.StartWith("."));
+        }
+
+        [TestCase(true, false, true)]
+        [TestCase(false, true, true)]
+        [TestCase(false, false, false)]
+        public void ShouldCleanupBackups_RequiresCommitOrCompleteRollback(
+            bool transactionSucceeded,
+            bool rollbackSucceeded,
+            bool expected)
+        {
+            bool actual = (bool)InvokeBuilderMethod(
+                "ShouldCleanupBackups",
+                transactionSucceeded,
+                rollbackSucceeded);
+
+            Assert.That(actual, Is.EqualTo(expected));
+        }
+
+        [Test]
+        public void CreateRecoveryAssetMessage_ListsExistingBackupPaths()
+        {
+            string[] backupPaths =
+            {
+                "Assets/Bastion/Scenes/BattlePrototype_backup_test.unity",
+                "Assets/Bastion/Scenes/Bootstrap_backup_test.unity",
+                "Assets/Bastion/Scenes/Missing_backup_test.unity"
+            };
+            Func<string, bool> exists = path => path != backupPaths[2];
+
+            string message = (string)InvokeBuilderMethod(
+                "CreateRecoveryAssetMessage",
+                backupPaths,
+                exists);
+
+            Assert.That(message, Does.Contain(backupPaths[0]));
+            Assert.That(message, Does.Contain(backupPaths[1]));
+            Assert.That(message, Does.Not.Contain(backupPaths[2]));
+            Assert.That(message, Does.Contain("manual recovery"));
+        }
+
+        [TestCase(false, false)]
+        [TestCase(true, true)]
+        public void TryDeleteCreatedTarget_CollectsStrictDeletionFailure(
+            bool deleteResult,
+            bool stillExists)
+        {
+            var errors = new List<Exception>();
+            Func<string, bool> deleteAsset = _ => deleteResult;
+            Func<string, bool> assetExists = _ => stillExists;
+
+            InvokeBuilderMethod(
+                "TryDeleteCreatedTarget",
+                "Assets/Bastion/Scenes/BattlePrototype.unity",
+                deleteAsset,
+                assetExists,
+                errors);
+
+            Assert.That(errors, Has.Count.EqualTo(1));
+            Assert.That(errors[0].Message, Does.Contain("BattlePrototype.unity"));
+            Assert.That(errors[0].Message, Does.Contain("strict rollback deletion"));
         }
 
         private static object InvokeBuilderMethod(string name, params object[] arguments)
