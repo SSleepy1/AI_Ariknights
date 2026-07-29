@@ -125,8 +125,56 @@ namespace Bastion.Tests.PlayMode
             Assert.That(method, Is.Not.Null);
             Assert.That(method.Invoke(null, new object[] { "BattlePrototype", "Bootstrap" }), Is.True);
             Assert.That(method.Invoke(null, new object[] { "BattlePrototype", "BattlePrototype" }), Is.False);
+            Assert.That(method.Invoke(null, new object[] { "BattlePrototype", "Other" }), Is.False);
+            Assert.That(method.Invoke(null, new object[] { "Bootstrap", "Bootstrap" }), Is.False);
             Assert.That(method.Invoke(null, new object[] { string.Empty, "Bootstrap" }), Is.False);
             Assert.That(method.Invoke(null, new object[] { "   ", "Bootstrap" }), Is.False);
+        }
+
+        [Test]
+        public void Bootstrap_DefersStartupSceneLoadByOneFrame()
+        {
+            GameObject gameObject = CreateGameObject(false);
+            AddBootstrap(gameObject);
+            var bootstrap = gameObject.GetComponent<GameBootstrap>();
+            MethodInfo method = typeof(GameBootstrap).GetMethod(
+                "LoadStartupSceneAfterInitialization",
+                BindingFlags.NonPublic | BindingFlags.Instance);
+
+            Assert.That(method, Is.Not.Null);
+            Assert.That(method.ReturnType, Is.EqualTo(typeof(IEnumerator)));
+            var routine = (IEnumerator)method.Invoke(bootstrap, null);
+
+            Assert.That(routine.MoveNext(), Is.True);
+            Assert.That(routine.Current, Is.Null);
+        }
+
+        [Test]
+        public void Bootstrap_LoadFailureClearsStartupSceneRequest()
+        {
+            GameObject gameObject = CreateGameObject(false);
+            AddBootstrap(gameObject);
+            var bootstrap = gameObject.GetComponent<GameBootstrap>();
+            FieldInfo requestedField = typeof(GameBootstrap).GetField(
+                "_startupSceneRequested",
+                BindingFlags.NonPublic | BindingFlags.Instance);
+            FieldInfo sceneNameField = typeof(GameBootstrap).GetField(
+                "startupSceneName",
+                BindingFlags.NonPublic | BindingFlags.Instance);
+            MethodInfo method = typeof(GameBootstrap).GetMethod(
+                "LoadStartupScene",
+                BindingFlags.NonPublic | BindingFlags.Instance);
+            var expected = new InvalidOperationException("load failed");
+            Action<string> loadScene = _ => throw expected;
+            Assert.That(method, Is.Not.Null);
+            requestedField.SetValue(bootstrap, true);
+            sceneNameField.SetValue(bootstrap, "BattlePrototype");
+
+            TargetInvocationException exception = Assert.Throws<TargetInvocationException>(
+                () => method.Invoke(bootstrap, new object[] { loadScene }));
+
+            Assert.That(exception.InnerException, Is.SameAs(expected));
+            Assert.That(requestedField.GetValue(bootstrap), Is.False);
         }
 
         [Test]
