@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Bastion.Runtime.Bootstrap;
 using Bastion.Runtime.Enemies;
 using UnityEditor;
@@ -17,18 +18,179 @@ namespace Bastion.Editor.Battle
         private const string DrifterPrefabPath =
             "Assets/Bastion/Art/Prefabs/Prototype/PFB_Enemy_Drifter.prefab";
 
+        private static readonly HashSet<string> ManagedRootNames = new HashSet<string>
+        {
+            "[Agents]",
+            "[Enemies]",
+            "[Battle]"
+        };
+
         [MenuItem("Bastion/Battle/Rebuild Movement Prototype")]
         private static void Rebuild()
         {
-            SceneAsset artReview = RequireAsset<SceneAsset>(ArtReviewPath);
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+                return;
+
+            GameObject drifterPrefab = ValidateInputs();
+            EditorBuildSettingsScene[] originalBuildSettings = EditorBuildSettings.scenes;
+            bool targetExisted = AssetDatabase.LoadAssetAtPath<SceneAsset>(BattlePrototypePath) != null;
+            string suffix = Guid.NewGuid().ToString("N");
+            string workingPath = CreateTemporaryScenePath("build", suffix);
+            string targetBackupPath = CreateTemporaryScenePath("backup", suffix);
+            string bootstrapBackupPath =
+                $"Assets/Bastion/Scenes/Bootstrap_backup_{suffix}.unity";
+            bool transactionStarted = false;
+
+            try
+            {
+                if (targetExisted)
+                    CopyAsset(BattlePrototypePath, targetBackupPath);
+                CopyAsset(BootstrapPath, bootstrapBackupPath);
+                transactionStarted = true;
+
+                CopyAsset(ArtReviewPath, workingPath);
+                BuildBattlePrototype(workingPath, drifterPrefab);
+                ConfigureBootstrap();
+                ConfigureBuildSettings();
+
+                Scene battleScene = EditorSceneManager.OpenScene(
+                    BattlePrototypePath,
+                    OpenSceneMode.Single);
+                SaveScene(battleScene, BattlePrototypePath);
+                AssetDatabase.SaveAssets();
+                AssetDatabase.Refresh();
+                Debug.Log("Battle movement prototype rebuilt successfully.");
+            }
+            catch (Exception rebuildException)
+            {
+                if (transactionStarted)
+                {
+                    IReadOnlyList<Exception> restoreErrors = RestoreTransaction(
+                        targetExisted,
+                        targetBackupPath,
+                        bootstrapBackupPath,
+                        originalBuildSettings);
+                    if (restoreErrors.Count > 0)
+                    {
+                        var errors = new List<Exception> { rebuildException };
+                        errors.AddRange(restoreErrors);
+                        throw new AggregateException("Rebuild failed and rollback was incomplete.", errors);
+                    }
+                }
+
+                throw;
+            }
+            finally
+            {
+                DeleteAssetIfPresent(workingPath);
+                DeleteAssetIfPresent(targetBackupPath);
+                DeleteAssetIfPresent(bootstrapBackupPath);
+                AssetDatabase.Refresh();
+            }
+        }
+
+        private static GameObject ValidateInputs()
+        {
+            RequireAsset<SceneAsset>(ArtReviewPath);
             RequireAsset<SceneAsset>(BootstrapPath);
             GameObject drifterPrefab = RequireAsset<GameObject>(DrifterPrefabPath);
 
-            Scene battleScene = EditorSceneManager.OpenScene(
-                AssetDatabase.GetAssetPath(artReview),
-                OpenSceneMode.Single);
-            DestroyRoot(battleScene, "[Agents]");
-            DestroyRoot(battleScene, "[Enemies]");
+            ValidateArtReview();
+            ValidateBootstrap();
+            ValidateInstallerProperties();
+            return drifterPrefab;
+        }
+
+        private static void ValidateArtReview()
+        {
+            Scene scene = SceneManager.GetSceneByPath(ArtReviewPath);
+            bool openedForValidation = !scene.IsValid() || !scene.isLoaded;
+            if (openedForValidation)
+                scene = EditorSceneManager.OpenScene(ArtReviewPath, OpenSceneMode.Additive);
+            try
+            {
+                string[] expectedRoots =
+                {
+                    "[Environment]",
+                    "[Agents]",
+                    "[Enemies]",
+                    "[Lighting]",
+                    "[Camera]"
+                };
+                string[] actualRoots = scene.GetRootGameObjects().Select(root => root.name).ToArray();
+                if (actualRoots.Length != expectedRoots.Length ||
+                    expectedRoots.Any(name => actualRoots.Count(candidate => candidate == name) != 1))
+                {
+                    throw new InvalidOperationException(
+                        "ArtReview requires exactly [Environment], [Agents], [Enemies], [Lighting], and [Camera] roots.");
+                }
+
+                RequireSceneObject(scene, "[Environment]/Entry");
+                RequireSceneObject(scene, "[Environment]/Goal");
+            }
+            finally
+            {
+                if (openedForValidation)
+                    EditorSceneManager.CloseScene(scene, true);
+            }
+        }
+
+        private static void ValidateBootstrap()
+        {
+            Scene scene = SceneManager.GetSceneByPath(BootstrapPath);
+            bool openedForValidation = !scene.IsValid() || !scene.isLoaded;
+            if (openedForValidation)
+                scene = EditorSceneManager.OpenScene(BootstrapPath, OpenSceneMode.Additive);
+            try
+            {
+                GameObject[] roots = scene.GetRootGameObjects();
+                if (roots.Length != 1 || roots[0].name != "[AppRoot]")
+                    throw new InvalidOperationException("Bootstrap requires exactly one [AppRoot] root.");
+
+                GameBootstrap[] bootstraps = roots[0].GetComponents<GameBootstrap>();
+                if (bootstraps.Length != 1)
+                    throw new InvalidOperationException("Bootstrap [AppRoot] requires exactly one GameBootstrap.");
+
+                var serializedObject = new SerializedObject(bootstraps[0]);
+                RequireProperty(serializedObject, "startupSceneName");
+            }
+            finally
+            {
+                if (openedForValidation)
+                    EditorSceneManager.CloseScene(scene, true);
+            }
+        }
+
+        private static void ValidateInstallerProperties()
+        {
+            Scene scene = EditorSceneManager.NewPreviewScene();
+            try
+            {
+                var host = new GameObject("InstallerValidation");
+                SceneManager.MoveGameObjectToScene(host, scene);
+                var serializedObject = new SerializedObject(
+                    host.AddComponent<BattlePrototypeInstaller>());
+                foreach (string propertyName in new[]
+                         {
+                             "drifterPrefab",
+                             "enemyRoot",
+                             "moveSpeed",
+                             "worldY"
+                         })
+                {
+                    RequireProperty(serializedObject, propertyName);
+                }
+            }
+            finally
+            {
+                EditorSceneManager.ClosePreviewScene(scene);
+            }
+        }
+
+        private static void BuildBattlePrototype(string workingPath, GameObject drifterPrefab)
+        {
+            Scene scene = EditorSceneManager.OpenScene(workingPath, OpenSceneMode.Single);
+            RemoveManagedRoots(scene);
 
             var enemyRoot = new GameObject("[Enemies]");
             var battleRoot = new GameObject("[Battle]");
@@ -42,32 +204,36 @@ namespace Bastion.Editor.Battle
             SetFloat(installerObject, "worldY", 0.2f);
             installerObject.ApplyModifiedPropertiesWithoutUndo();
 
-            RequireSceneObject(battleScene, "[Environment]/Entry").transform.position =
+            RequireSceneObject(scene, "[Environment]/Entry").transform.position =
                 new Vector3(-6f, 0f, -0.75f);
-            RequireSceneObject(battleScene, "[Environment]/Goal").transform.position =
+            RequireSceneObject(scene, "[Environment]/Goal").transform.position =
                 new Vector3(6f, 0f, 0.75f);
-            EditorSceneManager.MarkSceneDirty(battleScene);
-            SaveScene(battleScene, BattlePrototypePath);
+            EditorSceneManager.MarkSceneDirty(scene);
+            SaveScene(scene, BattlePrototypePath);
+        }
 
-            Scene bootstrapScene = EditorSceneManager.OpenScene(BootstrapPath, OpenSceneMode.Single);
-            GameObject appRoot = RequireRoot(bootstrapScene, "[AppRoot]");
-            GameBootstrap bootstrap = appRoot.GetComponent<GameBootstrap>();
-            if (bootstrap == null)
-                throw new InvalidOperationException("Bootstrap [AppRoot] requires GameBootstrap.");
+        private static void ConfigureBootstrap()
+        {
+            Scene scene = EditorSceneManager.OpenScene(BootstrapPath, OpenSceneMode.Single);
+            GameObject appRoot = RequireUniqueRoot(scene, "[AppRoot]");
+            GameBootstrap[] bootstraps = appRoot.GetComponents<GameBootstrap>();
+            if (bootstraps.Length != 1)
+                throw new InvalidOperationException("Bootstrap [AppRoot] requires exactly one GameBootstrap.");
 
-            var bootstrapObject = new SerializedObject(bootstrap);
-            SerializedProperty startupSceneName = RequireProperty(bootstrapObject, "startupSceneName");
-            startupSceneName.stringValue = "BattlePrototype";
-            bootstrapObject.ApplyModifiedPropertiesWithoutUndo();
-            EditorSceneManager.MarkSceneDirty(bootstrapScene);
-            SaveScene(bootstrapScene, BootstrapPath);
+            var serializedObject = new SerializedObject(bootstraps[0]);
+            RequireProperty(serializedObject, "startupSceneName").stringValue = "BattlePrototype";
+            serializedObject.ApplyModifiedPropertiesWithoutUndo();
+            EditorSceneManager.MarkSceneDirty(scene);
+            SaveScene(scene, BootstrapPath);
+        }
 
-            ConfigureBuildSettings();
-            battleScene = EditorSceneManager.OpenScene(BattlePrototypePath, OpenSceneMode.Single);
-            SaveScene(battleScene, BattlePrototypePath);
-            AssetDatabase.SaveAssets();
-            AssetDatabase.Refresh();
-            Debug.Log("Battle movement prototype rebuilt successfully.");
+        private static void RemoveManagedRoots(Scene scene)
+        {
+            foreach (GameObject root in scene.GetRootGameObjects())
+            {
+                if (ManagedRootNames.Contains(root.name))
+                    UnityEngine.Object.DestroyImmediate(root);
+            }
         }
 
         private static T RequireAsset<T>(string path) where T : UnityEngine.Object
@@ -79,37 +245,21 @@ namespace Bastion.Editor.Battle
             return asset;
         }
 
-        private static void DestroyRoot(Scene scene, string name)
+        private static GameObject RequireUniqueRoot(Scene scene, string name)
         {
-            GameObject root = FindRoot(scene, name);
-            if (root != null)
-                UnityEngine.Object.DestroyImmediate(root);
-        }
+            GameObject[] matches = scene.GetRootGameObjects()
+                .Where(root => root.name == name)
+                .ToArray();
+            if (matches.Length != 1)
+                throw new InvalidOperationException($"Scene {scene.name} requires exactly one root {name}.");
 
-        private static GameObject RequireRoot(Scene scene, string name)
-        {
-            GameObject root = FindRoot(scene, name);
-            if (root == null)
-                throw new InvalidOperationException($"Scene {scene.name} requires root {name}.");
-
-            return root;
-        }
-
-        private static GameObject FindRoot(Scene scene, string name)
-        {
-            foreach (GameObject root in scene.GetRootGameObjects())
-            {
-                if (root.name == name)
-                    return root;
-            }
-
-            return null;
+            return matches[0];
         }
 
         private static GameObject RequireSceneObject(Scene scene, string path)
         {
             string[] segments = path.Split('/');
-            Transform current = RequireRoot(scene, segments[0]).transform;
+            Transform current = RequireUniqueRoot(scene, segments[0]).transform;
             for (int index = 1; index < segments.Length; index++)
             {
                 current = current.Find(segments[index]);
@@ -147,6 +297,17 @@ namespace Bastion.Editor.Battle
             return property;
         }
 
+        private static void CopyAsset(string source, string destination)
+        {
+            if (!AssetDatabase.CopyAsset(source, destination))
+                throw new InvalidOperationException($"Failed to copy asset from {source} to {destination}.");
+        }
+
+        private static string CreateTemporaryScenePath(string purpose, string suffix)
+        {
+            return $"Assets/Bastion/Scenes/BattlePrototype_{purpose}_{suffix}.unity";
+        }
+
         private static void SaveScene(Scene scene, string path)
         {
             if (!EditorSceneManager.SaveScene(scene, path))
@@ -155,21 +316,74 @@ namespace Bastion.Editor.Battle
 
         private static void ConfigureBuildSettings()
         {
+            EditorBuildSettings.scenes = CreateBuildSettings(EditorBuildSettings.scenes);
+        }
+
+        private static EditorBuildSettingsScene[] CreateBuildSettings(
+            EditorBuildSettingsScene[] currentScenes)
+        {
             var scenes = new List<EditorBuildSettingsScene>
             {
                 new EditorBuildSettingsScene(BootstrapPath, true)
             };
 
-            foreach (EditorBuildSettingsScene scene in EditorBuildSettings.scenes)
+            foreach (EditorBuildSettingsScene scene in currentScenes)
             {
-                if (scene.path == BootstrapPath || scene.path == BattlePrototypePath)
-                    continue;
-
-                scenes.Add(new EditorBuildSettingsScene(scene.path, scene.enabled));
+                if (scene.path != BootstrapPath && scene.path != BattlePrototypePath)
+                    scenes.Add(scene);
             }
 
             scenes.Add(new EditorBuildSettingsScene(BattlePrototypePath, true));
-            EditorBuildSettings.scenes = scenes.ToArray();
+            return scenes.ToArray();
+        }
+
+        private static IReadOnlyList<Exception> RestoreTransaction(
+            bool targetExisted,
+            string targetBackupPath,
+            string bootstrapBackupPath,
+            EditorBuildSettingsScene[] originalBuildSettings)
+        {
+            var errors = new List<Exception>();
+            TryRestore(() => EditorBuildSettings.scenes = originalBuildSettings, errors);
+            TryRestore(
+                () => EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single),
+                errors);
+            TryRestore(
+                () =>
+                {
+                    if (targetExisted)
+                        RestoreScene(targetBackupPath, BattlePrototypePath);
+                    else
+                        DeleteAssetIfPresent(BattlePrototypePath);
+                },
+                errors);
+            TryRestore(() => RestoreScene(bootstrapBackupPath, BootstrapPath), errors);
+            TryRestore(AssetDatabase.SaveAssets, errors);
+            return errors;
+        }
+
+        private static void TryRestore(Action restore, ICollection<Exception> errors)
+        {
+            try
+            {
+                restore();
+            }
+            catch (Exception exception)
+            {
+                errors.Add(exception);
+            }
+        }
+
+        private static void RestoreScene(string backupPath, string destinationPath)
+        {
+            Scene backup = EditorSceneManager.OpenScene(backupPath, OpenSceneMode.Single);
+            SaveScene(backup, destinationPath);
+        }
+
+        private static void DeleteAssetIfPresent(string path)
+        {
+            if (!AssetDatabase.DeleteAsset(path) && AssetDatabase.LoadMainAssetAtPath(path) != null)
+                Debug.LogError($"Failed to delete temporary asset: {path}");
         }
     }
 }
