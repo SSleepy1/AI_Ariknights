@@ -1,0 +1,30 @@
+using System;
+using System.Reflection;
+using NUnit.Framework;
+using UnityEditor;
+
+namespace Bastion.Tests.EditMode.Battle
+{
+    public sealed class BattlePrototypeBuilderTests
+    {
+        [Test]
+        public void Rebuild_IsExposedAsAnEditorMenuCommand()
+        {
+            Type builderType = Type.GetType(
+                "Bastion.Editor.Battle.BattlePrototypeBuilder, Bastion.Editor");
+            Assert.That(
+                builderType,
+                Is.Not.Null,
+                "Expected Bastion.Editor.Battle.BattlePrototypeBuilder in Bastion.Editor.");
+
+            MethodInfo rebuild = builderType.GetMethod(
+                "Rebuild",
+                BindingFlags.Static | BindingFlags.NonPublic);
+            Assert.That(rebuild, Is.Not.Null, "Expected private static Rebuild method.");
+            Assert.That(
+                rebuild.GetCustomAttribute<MenuItem>(),
+                Is.Not.Null,
+                "Expected Rebuild to have a MenuItem attribute.");
+        }
+    }
+}

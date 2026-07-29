@@ -1,15 +1,20 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
 using System.Text.RegularExpressions;
 using Bastion.Core.Math;
+using Bastion.Core.Time;
 using Bastion.Gameplay.Enemies;
 using Bastion.Gameplay.Pathing;
 using Bastion.Runtime.Battle;
+using Bastion.Runtime.Bootstrap;
 using Bastion.Runtime.Enemies;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using Object = UnityEngine.Object;
 
 namespace Bastion.Tests.PlayMode
 {
@@ -20,6 +25,18 @@ namespace Bastion.Tests.PlayMode
         [UnityTearDown]
         public IEnumerator Cleanup()
         {
+            foreach (BattlePrototypeInstaller installer in Object.FindObjectsOfType<BattlePrototypeInstaller>())
+            {
+                if (installer != null)
+                    Object.Destroy(installer.gameObject);
+            }
+
+            foreach (GameBootstrap bootstrap in Object.FindObjectsOfType<GameBootstrap>())
+            {
+                if (bootstrap != null)
+                    Object.Destroy(bootstrap.gameObject);
+            }
+
             foreach (GameObject gameObject in _created)
             {
                 if (gameObject != null)
@@ -28,6 +45,121 @@ namespace Bastion.Tests.PlayMode
 
             _created.Clear();
             yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator BattlePrototypeScene_RunsEnemyToCompletion()
+        {
+            SceneManager.LoadScene("Bootstrap", LoadSceneMode.Single);
+            yield return WaitForCondition(
+                () => SceneManager.GetActiveScene().name == "BattlePrototype",
+                3.0,
+                "Expected Bootstrap to route to the active BattlePrototype scene within 3 real seconds.");
+
+            BattleRunner[] runners = Object.FindObjectsOfType<BattleRunner>();
+            BattlePrototypeInstaller[] installers = Object.FindObjectsOfType<BattlePrototypeInstaller>();
+            Assert.That(runners, Has.Length.EqualTo(1), "Expected exactly one active BattleRunner.");
+            Assert.That(runners[0].IsInitialized, Is.True, "Expected the scene BattleRunner to be initialized.");
+            Assert.That(installers, Has.Length.EqualTo(1), "Expected exactly one active BattlePrototypeInstaller.");
+            BattlePrototypeInstaller installer = installers[0];
+            Assert.That(installer.HasActiveEnemy, Is.True, "Expected the prototype enemy to be active.");
+            Assert.That(installer.ActiveViewPosition.HasValue, Is.True, "Expected the prototype enemy view position.");
+            Vector3 initialPosition = installer.ActiveViewPosition.Value;
+
+            yield return WaitForCondition(
+                () => installer.ActiveViewPosition.HasValue
+                    && Vector3.Distance(initialPosition, installer.ActiveViewPosition.Value) > 0.01f,
+                2.0,
+                "Expected the prototype enemy view position to change.");
+            yield return WaitForCondition(
+                () => !installer.HasActiveEnemy,
+                15.0,
+                "Expected the prototype enemy to reach the path end within 15 real seconds.");
+
+            Assert.That(installer.ActiveEnemyState.HasValue, Is.True, "Expected the reached state to be retained.");
+            Assert.That(installer.ActiveEnemyState.Value, Is.EqualTo(EnemyMovementState.Reached));
+            Assert.That(installer.ActiveViewPosition, Is.Null, "Expected the reached enemy view to be removed.");
+            Assert.That(GameObject.Find("Drifter"), Is.Null, "Expected no Drifter GameObject after completion.");
+        }
+
+        [UnityTest]
+        public IEnumerator BattlePrototypeScene_TimeScalesChangeMovementDistance()
+        {
+            SceneManager.LoadScene("Bootstrap", LoadSceneMode.Single);
+            yield return WaitForCondition(
+                () => SceneManager.GetActiveScene().name == "BattlePrototype",
+                3.0,
+                "Expected Bootstrap to route to the active BattlePrototype scene within 3 real seconds.");
+            yield return WaitForCondition(
+                () => Object.FindObjectsOfType<BattlePrototypeInstaller>().Length == 1
+                    && Object.FindObjectsOfType<BattleRunner>().Length == 1,
+                1.0,
+                "Expected exactly one BattlePrototypeInstaller and BattleRunner.");
+
+            BattlePrototypeInstaller installer = Object.FindObjectOfType<BattlePrototypeInstaller>();
+            BattleRunner runner = Object.FindObjectOfType<BattleRunner>();
+            Assert.That(runner.IsInitialized, Is.True, "Expected the scene BattleRunner to be initialized.");
+
+            runner.SetScale(BattleTimeScale.Tactical);
+            Vector3 tacticalStart = RequireViewPosition(installer, "before Tactical sampling");
+            yield return new WaitForSecondsRealtime(0.4f);
+            float tacticalDistance = Vector3.Distance(
+                tacticalStart,
+                RequireViewPosition(installer, "after Tactical sampling"));
+
+            runner.SetScale(BattleTimeScale.Normal);
+            Vector3 normalStart = RequireViewPosition(installer, "before Normal sampling");
+            yield return new WaitForSecondsRealtime(0.4f);
+            float normalDistance = Vector3.Distance(
+                normalStart,
+                RequireViewPosition(installer, "after Normal sampling"));
+
+            runner.SetScale(BattleTimeScale.Fast);
+            Vector3 fastStart = RequireViewPosition(installer, "before Fast sampling");
+            yield return new WaitForSecondsRealtime(0.4f);
+            float fastDistance = Vector3.Distance(
+                fastStart,
+                RequireViewPosition(installer, "after Fast sampling"));
+
+            Assert.That(
+                normalDistance,
+                Is.GreaterThan(tacticalDistance * 1.4f),
+                "Expected Normal movement to exceed Tactical movement despite 30 Hz quantization.");
+            Assert.That(
+                fastDistance,
+                Is.GreaterThan(normalDistance * 1.4f),
+                "Expected Fast movement to exceed Normal movement despite 30 Hz quantization.");
+        }
+
+        [UnityTest]
+        public IEnumerator BattlePrototypeScene_StopNodeHoldsPositionWhileWaiting()
+        {
+            SceneManager.LoadScene("Bootstrap", LoadSceneMode.Single);
+            yield return WaitForCondition(
+                () => SceneManager.GetActiveScene().name == "BattlePrototype",
+                3.0,
+                "Expected Bootstrap to route to the active BattlePrototype scene within 3 real seconds.");
+            yield return WaitForCondition(
+                () => Object.FindObjectOfType<BattlePrototypeInstaller>() != null,
+                1.0,
+                "Expected one BattlePrototypeInstaller in the prototype scene.");
+
+            BattlePrototypeInstaller installer = Object.FindObjectOfType<BattlePrototypeInstaller>();
+            yield return WaitForCondition(
+                () => installer.ActiveEnemyState.HasValue
+                    && installer.ActiveEnemyState.Value == EnemyMovementState.Waiting,
+                6.0,
+                "Expected the prototype enemy to enter Waiting at the Stop node within 6 real seconds.");
+            Vector3 waitingPosition = RequireViewPosition(installer, "when entering the Stop node");
+
+            yield return new WaitForSecondsRealtime(0.3f);
+
+            Assert.That(installer.ActiveEnemyState.HasValue, Is.True, "Expected an enemy state after waiting.");
+            Assert.That(installer.ActiveEnemyState.Value, Is.EqualTo(EnemyMovementState.Waiting));
+            Assert.That(
+                RequireViewPosition(installer, "after waiting at the Stop node"),
+                Is.EqualTo(waitingPosition),
+                "Expected the enemy view to remain fixed during the Stop wait.");
         }
 
         [Test]
@@ -281,11 +413,23 @@ namespace Bastion.Tests.PlayMode
             return (T)field.GetValue(installer);
         }
 
-        private static IEnumerator WaitForCondition(System.Func<bool> condition, double timeout = 1.0)
+        private static Vector3 RequireViewPosition(BattlePrototypeInstaller installer, string context)
+        {
+            Vector3? position = installer.ActiveViewPosition;
+            Assert.That(position.HasValue, Is.True, $"Expected an active enemy view position {context}.");
+            return position.Value;
+        }
+
+        private static IEnumerator WaitForCondition(
+            Func<bool> condition,
+            double timeout = 1.0,
+            string failureMessage = "Condition was not met before the real-time timeout.")
         {
             double timeoutAt = Time.realtimeSinceStartupAsDouble + timeout;
             while (!condition() && Time.realtimeSinceStartupAsDouble < timeoutAt)
                 yield return null;
+
+            Assert.That(condition(), Is.True, failureMessage);
         }
     }
 }
