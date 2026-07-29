@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "assets": [
+    {
+      "id": "visual-prototype-2026-07-24",
+      "name": "Project Bastion Visual Prototype",
+      "author": "Project Bastion Team",
+      "sourceUrl": null,
+      "license": "Original",
+      "licenseUrl": null,
+      "downloadedAt": null,
+      "modified": false,
+      "modifications": "Generated from project-owned Blender Python source.",
+      "paths": [
+        "ArtSource/Blender/Shared/VisualPrototype.blend",
+        "Assets/Bastion/Art/Models/Environment/Prototype",
+        "Assets/Bastion/Art/Models/Characters/Prototype",
+        "Assets/Bastion/Art/Models/Enemies/Prototype"
+      ]
+    }
+  ]
+}

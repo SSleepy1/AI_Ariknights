@@ -1,0 +1,29 @@
+{
+  "blenderVersion": "5.2.0 LTS",
+  "generatedAssets": 18,
+  "environmentAssets": 6,
+  "agentAssets": 6,
+  "enemyAssets": 6,
+  "triangleCounts": {
+    "ENV_Tile_Ground": 44,
+    "ENV_Tile_Road": 44,
+    "ENV_Tile_HighGround": 88,
+    "ENV_Wall": 88,
+    "ENV_Entry": 176,
+    "ENV_Goal": 144,
+    "CHR_Pathfinder": 260,
+    "CHR_Reclaimer": 260,
+    "CHR_Bulwark": 304,
+    "CHR_Skywatch": 244,
+    "CHR_Arcweaver": 228,
+    "CHR_Lifeline": 260,
+    "ENM_Drifter": 172,
+    "ENM_Rusher": 216,
+    "ENM_Ironhide": 260,
+    "ENM_Wasp": 144,
+    "ENM_Bombardier": 260,
+    "ENM_Siegebreaker": 304
+  },
+  "maxTriangleAsset": "CHR_Bulwark",
+  "maxTriangleCount": 304
+}

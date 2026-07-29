@@ -1,0 +1,16 @@
+{
+    "name": "Bastion.Gameplay",
+    "rootNamespace": "Bastion.Gameplay",
+    "references": [
+        "Bastion.Core"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": true
+}

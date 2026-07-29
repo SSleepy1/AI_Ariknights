@@ -1,0 +1,14 @@
+{
+  "name": "Bastion.Editor",
+  "rootNamespace": "Bastion.Editor",
+  "references": ["Bastion.Core", "Bastion.Gameplay", "Bastion.Runtime"],
+  "includePlatforms": ["Editor"],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}
