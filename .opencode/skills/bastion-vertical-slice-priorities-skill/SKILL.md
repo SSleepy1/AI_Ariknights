@@ -1,0 +1,134 @@
+---
+name: bastion-vertical-slice-priorities-skill
+description: Use when planning, implementing, debugging, testing, reviewing, or completing Project Bastion gameplay increments, especially when edge cases, review findings, test expansion, or infrastructure work could delay a playable internship portfolio slice.
+---
+
+# /bastion-vertical-slice-priorities-skill - Vertical Slice Priorities
+
+## Trigger
+
+Use this skill for Project Bastion feature planning, implementation, debugging, testing, code review, milestone completion, and internship-oriented retrospectives. It may also be invoked explicitly as `/bastion-vertical-slice-priorities-skill`.
+
+## Overview
+
+Project Bastion is an 8-10 week Unity client internship portfolio project. Optimize first for a playable, understandable, demonstrable tower-defense vertical slice. Engineering quality supports delivery; theoretical completeness must not replace it.
+
+## Delivery Order
+
+Use this priority order when scope competes:
+
+1. A player-visible path from startup to outcome.
+2. Correct normal gameplay and explicit domain invariants.
+3. Unity lifecycle safety on paths the demo actually uses.
+4. A small automated regression set plus a clean runtime smoke test.
+5. Presentation, feedback, and internship explanation.
+6. Unreachable edge cases, generalized infrastructure, exhaustive matrices, and speculative abstractions.
+
+Prefer one thin vertical slice over several individually complete subsystems. Keep data/rules in plain C# where useful and Unity-facing code thin, but do not create frameworks before the current slice needs them.
+
+## Risk Gate
+
+Before turning a discovery or review finding into current work, classify it:
+
+| Class | Examples | Action |
+|---|---|---|
+| Blocker | Reproducible failure affecting legal-input acceptance flow, the current demo/build, persistent data, scene/prefab integrity, or the next required dependency | Fix now with a focused regression test |
+| High reachable risk | Duplicate settlement, stale event subscription, destroyed target used by combat, legal configuration breaks normal play | Fix now; test the invariant and one lifecycle path |
+| Medium visible issue | Noticeable feedback/UI defect or common authoring mistake with a safe fallback | Time-box; fix if it affects the demo, otherwise record |
+| Deferred risk | Type extremes, exhaustive ordering, impossible-duration simulation, manual-tool crash atomicity, scale not claimed by the demo | Record in `docs/backlog/technical-risks.md`; continue the slice |
+
+Reviewer labels are evidence, not automatic scheduling. `Important`, `Minor`, or `Residual` becomes blocking only when it meets the project risk gate or the user explicitly expands scope.
+
+A non-core manual tool failure is blocking only when it damages real project data, prevents the current milestone, or is on a required build/release path. A hypothetical crash-atomicity gap with recoverable generated data remains deferred.
+
+## Debug Timeboxes
+
+| Impact | Investigation budget | At the limit |
+|---|---:|---|
+| Demo/build blocked or data at risk | 90 minutes | Stop the current approach; restore the last runnable state and shrink the acceptance path |
+| Wrong core gameplay result | 60 minutes | Add one invariant guard or reduce the design |
+| Visible but non-blocking issue | 30 minutes | Apply safe fallback or defer |
+| Theoretical/minor issue | 15 minutes | Record evidence and stop |
+
+Do not continue because time has already been invested. At the limit, ask: Is it reachable with legal project data? Does it affect the acceptance path, recording, build, or a dependency needed next? If not, defer it.
+
+Timeboxes do not permit shipping a broken core path. When a core blocker reaches its limit, stop that solution, preserve or restore the last runnable version, reduce the increment to a smaller demonstrable path, record evidence, and set a new bounded plan. Do not declare the increment complete until its reduced acceptance path works.
+
+## Testing Budget
+
+For each selected gameplay behavior, default to the smallest useful subset of:
+
+- One normal-path domain test.
+- One high-value boundary or invariant test.
+- One Unity lifecycle or integration test only for a reachable lifecycle risk.
+
+Run one end-to-end runtime smoke per demonstrable increment, covering its complete acceptance path. Do not repeat the full smoke once per behavior.
+
+Do not automatically add exhaustive floating-point combinations, event-order permutations, fault-injection matrices, unsupported scale tests, or complete transaction recovery. Add them only when required by legal input, a shipped claim, a real reproduction, or a release gate.
+
+Do not require a standalone Windows build for every small increment. Require it for a phase milestone, release candidate, build/pipeline change, or when Editor-only behavior is a real risk. Otherwise a clean runtime smoke is sufficient.
+
+Use TDD for behavior selected for implementation or immediate repair. TDD does not require scheduling every discovered theoretical defect now.
+
+## Scope Control
+
+Before implementation, write the current increment's:
+
+- Player-visible outcome.
+- Three to seven acceptance checks.
+- Explicit non-goals.
+- Timebox and feature-freeze point.
+- Highest two reachable risks.
+
+When work exceeds its timebox, cut future-proofing, content variety, polish, and low-risk edge coverage before cutting the playable loop.
+
+## Deferred Risk Record
+
+For a non-blocking issue, update `docs/backlog/technical-risks.md` with:
+
+- Risk and trigger.
+- Reachability under current legal data.
+- Player/project impact.
+- Current mitigation.
+- Why it is deferred.
+- Revisit trigger.
+- Suggested future verification.
+
+Recording the risk closes the current review item unless the risk gate says it blocks. Reopen it only when its revisit trigger is met, new reachability or impact evidence appears, or the user changes scope or priority.
+
+## Internship Review Gate
+
+After every playable or demonstrable increment, proactively persist a concise internship-oriented review. Follow `docs/templates/internship-increment-review.md` and add the review to the existing `docs/progress/YYYY-MM-DD-<increment>.md` record, or create that record when the increment has none. Include:
+
+1. What the player can now see or do.
+2. The architecture boundary and one meaningful trade-off.
+3. A key code reading of no more than 20 lines.
+4. One bug-judgment question with answer and reason.
+5. A factual 30-60 second interview explanation.
+6. Verification evidence and what was intentionally not tested.
+7. Portfolio value: video, screenshot, build, metric, or README evidence to retain.
+8. Deferred risks and the next smallest playable increment.
+
+Do not wait for the user to request this review. Do not invent metrics or claim deferred systems exist.
+
+## Red Flags
+
+- Core combat or UI is missing, but work continues on type limits or exhaustive proofs.
+- A manual editor tool becomes a transaction framework without a real data-loss incident or release requirement.
+- Every reviewer observation becomes a blocking fix.
+- Tests grow faster than player-visible behavior.
+- A task has passed its timebox but scope is not reduced.
+- Completion is reported without a fresh runtime smoke test and internship review.
+
+When a red flag appears, stop expanding the edge case, record it if needed, and return to the current playable acceptance path.
+
+## Quick Decision
+
+```text
+Does it reproducibly break legal-input acceptance gameplay, the current demo/build,
+persistent project data, scene/prefab integrity, or the next required dependency?
+  Yes -> fix now with the smallest regression test.
+  No  -> can it be shown or explained as portfolio value this increment?
+           Yes -> time-box it.
+           No  -> record it in technical risks and continue the vertical slice.
+```
