@@ -14,6 +14,7 @@ namespace Bastion.Runtime.Battle
         public event Action<long, double> Tick;
 
         public long CurrentTick => _publishedTick;
+        public bool IsFaulted => _faulted;
         public bool IsInitialized => _initialized;
 
         public void Initialize(int ticksPerSecond = 30)

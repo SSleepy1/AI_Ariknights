@@ -4,7 +4,7 @@ Project Bastion 是一款原创 3D 网格塔防垂直切片，战略结构参考
 
 ## 当前状态
 
-阶段 1.5 已完成：工程基础和第一天低模视觉原型已经通过验证。当前可查看 8x6 工业地图、6 名 Agent、6 类敌人和固定游戏视角；下一阶段是敌人移动与基础战斗。
+阶段 2A 已完成：工程基础、第一天低模视觉原型和 single-enemy movement loop 已通过验证。当前可从 Bootstrap 自动进入 BattlePrototype，观察一个 Drifter 由 30 Hz 领域 Tick 驱动完成移动、等待和到达闭环；下一增量是 leak resolution 或 basic combat，二者尚未实现。
 
 ## 项目目标
 
@@ -31,6 +31,7 @@ Project Bastion 是一款原创 3D 网格塔防垂直切片，战略结构参考
 - [已批准的完整设计规格](docs/superpowers/specs/2026-07-24-project-bastion-design.md)
 - [阶段 1 基础进度记录](docs/progress/2026-07-24-phase-1-foundation.md)
 - [阶段 1.5 视觉原型记录](docs/progress/2026-07-24-phase-1-5-visual-prototype.md)
+- [阶段 2A 单敌人移动记录](docs/progress/2026-07-28-phase-2a-enemy-movement.md)
 
 ## 进度管理
 

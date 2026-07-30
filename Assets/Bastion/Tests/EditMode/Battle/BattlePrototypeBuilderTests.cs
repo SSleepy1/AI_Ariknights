@@ -1,0 +1,378 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using NUnit.Framework;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace Bastion.Tests.EditMode.Battle
+{
+    public sealed class BattlePrototypeBuilderTests
+    {
+        private const BindingFlags PrivateStatic = BindingFlags.Static | BindingFlags.NonPublic;
+
+        [Test]
+        public void Rebuild_IsExposedAsAnEditorMenuCommand()
+        {
+            Type builderType = Type.GetType(
+                "Bastion.Editor.Battle.BattlePrototypeBuilder, Bastion.Editor");
+            Assert.That(
+                builderType,
+                Is.Not.Null,
+                "Expected Bastion.Editor.Battle.BattlePrototypeBuilder in Bastion.Editor.");
+
+            MethodInfo rebuild = builderType.GetMethod(
+                "Rebuild",
+                BindingFlags.Static | BindingFlags.NonPublic,
+                binder: null,
+                types: Type.EmptyTypes,
+                modifiers: null);
+            Assert.That(rebuild, Is.Not.Null, "Expected private static Rebuild method.");
+            Assert.That(rebuild.IsPrivate, Is.True, "Expected Rebuild to be private.");
+            Assert.That(rebuild.ReturnType, Is.EqualTo(typeof(void)), "Expected Rebuild to return void.");
+            MenuItem menuItem = rebuild.GetCustomAttribute<MenuItem>();
+            Assert.That(menuItem, Is.Not.Null, "Expected Rebuild to have a MenuItem attribute.");
+            Assert.That(
+                menuItem.menuItem,
+                Is.EqualTo("Bastion/Battle/Rebuild Movement Prototype"),
+                "Expected Rebuild to use the movement prototype menu path.");
+        }
+
+        [Test]
+        public void ConfigureBuildSettings_PreservesNonTargetEntriesByIdentityAndOrder()
+        {
+            var first = new EditorBuildSettingsScene("Assets/Tests/PreservedDisabled.unity", false);
+            var bootstrap = new EditorBuildSettingsScene(
+                "Assets/Bastion/Scenes/Bootstrap.unity",
+                false);
+            var second = new EditorBuildSettingsScene("Assets/Tests/PreservedEnabled.unity", true);
+            var duplicateTarget = new EditorBuildSettingsScene(
+                "Assets/Bastion/Scenes/BattlePrototype.unity",
+                false);
+
+            var configured = (EditorBuildSettingsScene[])InvokeBuilderMethod(
+                "CreateBuildSettings",
+                new object[]
+                {
+                    new[]
+                    {
+                        first,
+                        bootstrap,
+                        second,
+                        duplicateTarget,
+                        duplicateTarget
+                    }
+                });
+
+            Assert.That(configured[0].path, Is.EqualTo("Assets/Bastion/Scenes/Bootstrap.unity"));
+            Assert.That(configured[0].enabled, Is.True);
+            Assert.That(configured[1], Is.SameAs(first));
+            Assert.That(configured[1].guid, Is.EqualTo(first.guid));
+            Assert.That(configured[1].enabled, Is.False);
+            Assert.That(configured[2], Is.SameAs(second));
+            Assert.That(configured[2].guid, Is.EqualTo(second.guid));
+            Assert.That(configured[2].enabled, Is.True);
+            Assert.That(
+                configured.Count(scene =>
+                    scene.path == "Assets/Bastion/Scenes/BattlePrototype.unity"),
+                Is.EqualTo(1));
+            Assert.That(configured[3].enabled, Is.True);
+        }
+
+        [Test]
+        public void RemoveManagedRoots_RemovesEveryManagedRootDuplicate()
+        {
+            SceneSetup[] originalSetup = EditorSceneManager.GetSceneManagerSetup();
+            Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            try
+            {
+                foreach (string name in new[]
+                         {
+                             "[Environment]",
+                             "[Agents]",
+                             "[Agents]",
+                             "[Enemies]",
+                             "[Enemies]",
+                             "[Battle]",
+                             "[Battle]"
+                         })
+                {
+                    SceneManager.MoveGameObjectToScene(new GameObject(name), scene);
+                }
+
+                InvokeBuilderMethod("RemoveManagedRoots", scene);
+
+                string[] remaining = scene.GetRootGameObjects().Select(root => root.name).ToArray();
+                Assert.That(remaining, Is.EqualTo(new[] { "[Environment]" }));
+            }
+            finally
+            {
+                EditorSceneManager.RestoreSceneManagerSetup(originalSetup);
+            }
+        }
+
+        [Test]
+        public void CreateTemporaryScenePath_UsesAssetDatabaseVisibleName()
+        {
+            const string suffix = "0123456789abcdef";
+
+            string path = (string)InvokeBuilderMethod("CreateTemporaryScenePath", "backup", suffix);
+
+            Assert.That(path, Is.EqualTo(
+                "Assets/Bastion/Scenes/BattlePrototype_backup_0123456789abcdef.unity"));
+            Assert.That(System.IO.Path.GetFileName(path), Does.Not.StartWith("."));
+        }
+
+        [TestCase(true, false, true)]
+        [TestCase(false, true, true)]
+        [TestCase(false, false, false)]
+        public void ShouldCleanupBackups_RequiresCommitOrCompleteRollback(
+            bool transactionSucceeded,
+            bool rollbackSucceeded,
+            bool expected)
+        {
+            bool actual = (bool)InvokeBuilderMethod(
+                "ShouldCleanupBackups",
+                transactionSucceeded,
+                rollbackSucceeded);
+
+            Assert.That(actual, Is.EqualTo(expected));
+        }
+
+        [Test]
+        public void CreateRecoveryAssetMessage_ListsExistingBackupPaths()
+        {
+            string[] backupPaths =
+            {
+                "Assets/Bastion/Scenes/BattlePrototype_backup_test.unity",
+                "Assets/Bastion/Scenes/Bootstrap_backup_test.unity",
+                "Assets/Bastion/Scenes/Missing_backup_test.unity"
+            };
+            Func<string, bool> exists = path => path != backupPaths[2];
+
+            string message = (string)InvokeBuilderMethod(
+                "CreateRecoveryAssetMessage",
+                backupPaths,
+                exists);
+
+            Assert.That(message, Does.Contain(backupPaths[0]));
+            Assert.That(message, Does.Contain(backupPaths[1]));
+            Assert.That(message, Does.Not.Contain(backupPaths[2]));
+            Assert.That(message, Does.Contain("manual recovery"));
+        }
+
+        [TestCase(false, false, 0)]
+        [TestCase(true, false, 0)]
+        [TestCase(false, true, 1)]
+        [TestCase(true, true, 1)]
+        public void TryDeleteCreatedTarget_UsesAssetAbsenceAsSuccessCondition(
+            bool deleteResult,
+            bool stillExists,
+            int expectedErrorCount)
+        {
+            var errors = new List<Exception>();
+            Func<string, bool> deleteAsset = _ => deleteResult;
+            Func<string, bool> assetExists = _ => stillExists;
+
+            InvokeBuilderMethod(
+                "TryDeleteCreatedTarget",
+                "Assets/Bastion/Scenes/BattlePrototype.unity",
+                deleteAsset,
+                assetExists,
+                errors);
+
+            Assert.That(errors, Has.Count.EqualTo(expectedErrorCount));
+            if (stillExists)
+            {
+                Assert.That(errors[0].Message, Does.Contain("BattlePrototype.unity"));
+                Assert.That(errors[0].Message, Does.Contain("strict rollback deletion"));
+            }
+        }
+
+        [Test]
+        public void RestoreTransaction_RestoresExistingSceneAssetsAndBuildSettings()
+        {
+            EditorBuildSettingsScene[] originalProjectSettings = EditorBuildSettings.scenes;
+            string folder = CreateTransactionTestFolder();
+            string targetPath = $"{folder}/Target.unity";
+            string targetBackupPath = $"{folder}/TargetBackup.unity";
+            string bootstrapPath = $"{folder}/Bootstrap.unity";
+            string bootstrapBackupPath = $"{folder}/BootstrapBackup.unity";
+            EditorBuildSettingsScene[] snapshot = null;
+
+            try
+            {
+                CreateSceneAsset(targetPath, "TargetOriginal");
+                CreateSceneAsset(bootstrapPath, "BootstrapOriginal");
+                EditorBuildSettings.scenes = new[]
+                {
+                    new EditorBuildSettingsScene(targetPath, false),
+                    new EditorBuildSettingsScene(bootstrapPath, true)
+                };
+                snapshot = EditorBuildSettings.scenes;
+                Assert.That(AssetDatabase.CopyAsset(targetPath, targetBackupPath), Is.True);
+                Assert.That(AssetDatabase.CopyAsset(bootstrapPath, bootstrapBackupPath), Is.True);
+                CreateSceneAsset(targetPath, "TargetModified");
+                CreateSceneAsset(bootstrapPath, "BootstrapModified");
+                EditorBuildSettings.scenes = new[]
+                {
+                    new EditorBuildSettingsScene(bootstrapBackupPath, false)
+                };
+
+                var errors = (IReadOnlyList<Exception>)InvokeBuilderMethod(
+                    "RestoreTransaction",
+                    true,
+                    targetPath,
+                    targetBackupPath,
+                    bootstrapPath,
+                    bootstrapBackupPath,
+                    snapshot);
+
+                Assert.That(errors, Is.Empty);
+                Assert.That(ReadSceneMarker(targetPath), Is.EqualTo("TargetOriginal"));
+                Assert.That(ReadSceneMarker(bootstrapPath), Is.EqualTo("BootstrapOriginal"));
+                AssertBuildSettingsEqual(EditorBuildSettings.scenes, snapshot);
+                Assert.That((bool)InvokeBuilderMethod("ShouldCleanupBackups", false, true), Is.True);
+                Assert.That(AssetDatabase.DeleteAsset(targetBackupPath), Is.True);
+                Assert.That(AssetDatabase.DeleteAsset(bootstrapBackupPath), Is.True);
+                Assert.That(AssetDatabase.LoadMainAssetAtPath(targetBackupPath), Is.Null);
+                Assert.That(AssetDatabase.LoadMainAssetAtPath(bootstrapBackupPath), Is.Null);
+            }
+            finally
+            {
+                EditorBuildSettings.scenes = originalProjectSettings;
+                AssetDatabase.SaveAssets();
+                EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+                AssetDatabase.DeleteAsset(folder);
+                DeleteEmptyTransactionTestFolders();
+            }
+        }
+
+        [Test]
+        public void RestoreTransaction_RemovesTargetCreatedDuringFailedTransaction()
+        {
+            EditorBuildSettingsScene[] originalProjectSettings = EditorBuildSettings.scenes;
+            string folder = CreateTransactionTestFolder();
+            string targetPath = $"{folder}/CreatedTarget.unity";
+            string targetBackupPath = $"{folder}/UnusedTargetBackup.unity";
+            string bootstrapPath = $"{folder}/Bootstrap.unity";
+            string bootstrapBackupPath = $"{folder}/BootstrapBackup.unity";
+            EditorBuildSettingsScene[] snapshot = null;
+
+            try
+            {
+                CreateSceneAsset(bootstrapPath, "BootstrapOriginal");
+                EditorBuildSettings.scenes = new[]
+                {
+                    new EditorBuildSettingsScene(bootstrapPath, false)
+                };
+                snapshot = EditorBuildSettings.scenes;
+                Assert.That(AssetDatabase.CopyAsset(bootstrapPath, bootstrapBackupPath), Is.True);
+                CreateSceneAsset(targetPath, "CreatedDuringTransaction");
+                CreateSceneAsset(bootstrapPath, "BootstrapModified");
+                EditorBuildSettings.scenes = Array.Empty<EditorBuildSettingsScene>();
+
+                var errors = (IReadOnlyList<Exception>)InvokeBuilderMethod(
+                    "RestoreTransaction",
+                    false,
+                    targetPath,
+                    targetBackupPath,
+                    bootstrapPath,
+                    bootstrapBackupPath,
+                    snapshot);
+
+                Assert.That(errors, Is.Empty);
+                Assert.That(AssetDatabase.LoadMainAssetAtPath(targetPath), Is.Null);
+                Assert.That(ReadSceneMarker(bootstrapPath), Is.EqualTo("BootstrapOriginal"));
+                AssertBuildSettingsEqual(EditorBuildSettings.scenes, snapshot);
+            }
+            finally
+            {
+                EditorBuildSettings.scenes = originalProjectSettings;
+                AssetDatabase.SaveAssets();
+                EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+                AssetDatabase.DeleteAsset(folder);
+                DeleteEmptyTransactionTestFolders();
+            }
+        }
+
+        private static string CreateTransactionTestFolder()
+        {
+            EnsureFolder("Assets/Bastion/Temp");
+            EnsureFolder("Assets/Bastion/Temp/BuilderTransactionTests");
+            string folder = $"Assets/Bastion/Temp/BuilderTransactionTests/{Guid.NewGuid():N}";
+            EnsureFolder(folder);
+            return folder;
+        }
+
+        private static void EnsureFolder(string path)
+        {
+            string parent = System.IO.Path.GetDirectoryName(path)?.Replace('\\', '/');
+            if (!AssetDatabase.IsValidFolder(parent))
+                EnsureFolder(parent);
+            if (!AssetDatabase.IsValidFolder(path))
+                AssetDatabase.CreateFolder(parent, System.IO.Path.GetFileName(path));
+        }
+
+        private static void DeleteEmptyTransactionTestFolders()
+        {
+            const string testRoot = "Assets/Bastion/Temp/BuilderTransactionTests";
+            if (AssetDatabase.IsValidFolder(testRoot) &&
+                AssetDatabase.FindAssets(string.Empty, new[] { testRoot }).Length == 0)
+            {
+                AssetDatabase.DeleteAsset(testRoot);
+            }
+
+            const string tempRoot = "Assets/Bastion/Temp";
+            if (AssetDatabase.IsValidFolder(tempRoot) &&
+                AssetDatabase.FindAssets(string.Empty, new[] { tempRoot }).Length == 0)
+            {
+                AssetDatabase.DeleteAsset(tempRoot);
+            }
+        }
+
+        private static void CreateSceneAsset(string path, string marker)
+        {
+            Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            new GameObject(marker);
+            Assert.That(EditorSceneManager.SaveScene(scene, path), Is.True);
+        }
+
+        private static string ReadSceneMarker(string path)
+        {
+            Scene scene = EditorSceneManager.OpenScene(path, OpenSceneMode.Single);
+            GameObject[] roots = scene.GetRootGameObjects();
+            Assert.That(roots, Has.Length.EqualTo(1));
+            return roots[0].name;
+        }
+
+        private static void AssertBuildSettingsEqual(
+            EditorBuildSettingsScene[] actual,
+            EditorBuildSettingsScene[] expected)
+        {
+            Assert.That(actual, Has.Length.EqualTo(expected.Length));
+            for (int index = 0; index < expected.Length; index++)
+            {
+                Assert.That(actual[index].path, Is.EqualTo(expected[index].path));
+                Assert.That(actual[index].guid, Is.EqualTo(expected[index].guid));
+                Assert.That(actual[index].enabled, Is.EqualTo(expected[index].enabled));
+            }
+        }
+
+        private static object InvokeBuilderMethod(string name, params object[] arguments)
+        {
+            Type builderType = Type.GetType(
+                "Bastion.Editor.Battle.BattlePrototypeBuilder, Bastion.Editor");
+            Assert.That(builderType, Is.Not.Null);
+            MethodInfo method = builderType.GetMethods(PrivateStatic)
+                .SingleOrDefault(candidate =>
+                    candidate.Name == name &&
+                    candidate.GetParameters().Length == arguments.Length);
+            Assert.That(method, Is.Not.Null, $"Expected private static {name} method.");
+            return method.Invoke(null, arguments);
+        }
+    }
+}
