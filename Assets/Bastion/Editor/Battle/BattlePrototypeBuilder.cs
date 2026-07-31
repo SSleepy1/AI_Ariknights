@@ -17,6 +17,8 @@ namespace Bastion.Editor.Battle
         private const string BootstrapPath = "Assets/Bastion/Scenes/Bootstrap.unity";
         private const string DrifterPrefabPath =
             "Assets/Bastion/Art/Prefabs/Prototype/PFB_Enemy_Drifter.prefab";
+        private const string PathfinderPrefabPath =
+            "Assets/Bastion/Art/Prefabs/Prototype/PFB_Agent_Pathfinder.prefab";
 
         private static readonly HashSet<string> ManagedRootNames = new HashSet<string>
         {
@@ -31,7 +33,7 @@ namespace Bastion.Editor.Battle
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
                 return;
 
-            GameObject drifterPrefab = ValidateInputs();
+            (GameObject drifterPrefab, GameObject pathfinderPrefab) = ValidateInputs();
             EditorBuildSettingsScene[] originalBuildSettings = EditorBuildSettings.scenes;
             bool targetExisted = AssetDatabase.LoadAssetAtPath<SceneAsset>(BattlePrototypePath) != null;
             string suffix = Guid.NewGuid().ToString("N");
@@ -51,7 +53,7 @@ namespace Bastion.Editor.Battle
                 transactionStarted = true;
 
                 CopyAsset(ArtReviewPath, workingPath);
-                BuildBattlePrototype(workingPath, drifterPrefab);
+                BuildBattlePrototype(workingPath, drifterPrefab, pathfinderPrefab);
                 ConfigureBootstrap();
                 ConfigureBuildSettings();
 
@@ -108,16 +110,17 @@ namespace Bastion.Editor.Battle
             }
         }
 
-        private static GameObject ValidateInputs()
+        private static (GameObject drifterPrefab, GameObject pathfinderPrefab) ValidateInputs()
         {
             RequireAsset<SceneAsset>(ArtReviewPath);
             RequireAsset<SceneAsset>(BootstrapPath);
             GameObject drifterPrefab = RequireAsset<GameObject>(DrifterPrefabPath);
+            GameObject pathfinderPrefab = RequireAsset<GameObject>(PathfinderPrefabPath);
 
             ValidateArtReview();
             ValidateBootstrap();
             ValidateInstallerProperties();
-            return drifterPrefab;
+            return (drifterPrefab, pathfinderPrefab);
         }
 
         private static void ValidateArtReview()
@@ -192,8 +195,9 @@ namespace Bastion.Editor.Battle
                 foreach (string propertyName in new[]
                          {
                              "drifterPrefab",
+                             "pathfinderPrefab",
                              "enemyRoot",
-                             "moveSpeed",
+                             "agentRoot",
                              "worldY"
                          })
                 {
@@ -206,20 +210,26 @@ namespace Bastion.Editor.Battle
             }
         }
 
-        private static void BuildBattlePrototype(string workingPath, GameObject drifterPrefab)
+        private static void BuildBattlePrototype(
+            string workingPath,
+            GameObject drifterPrefab,
+            GameObject pathfinderPrefab)
         {
             Scene scene = EditorSceneManager.OpenScene(workingPath, OpenSceneMode.Single);
             RemoveManagedRoots(scene);
 
+            var agentRoot = new GameObject("[Agents]");
             var enemyRoot = new GameObject("[Enemies]");
             var battleRoot = new GameObject("[Battle]");
             battleRoot.transform.SetSiblingIndex(1);
-            enemyRoot.transform.SetSiblingIndex(2);
+            agentRoot.transform.SetSiblingIndex(2);
+            enemyRoot.transform.SetSiblingIndex(3);
             BattlePrototypeInstaller installer = battleRoot.AddComponent<BattlePrototypeInstaller>();
             var installerObject = new SerializedObject(installer);
             SetObjectReference(installerObject, "drifterPrefab", drifterPrefab);
+            SetObjectReference(installerObject, "pathfinderPrefab", pathfinderPrefab);
             SetObjectReference(installerObject, "enemyRoot", enemyRoot.transform);
-            SetFloat(installerObject, "moveSpeed", 1.5f);
+            SetObjectReference(installerObject, "agentRoot", agentRoot.transform);
             SetFloat(installerObject, "worldY", 0.2f);
             installerObject.ApplyModifiedPropertiesWithoutUndo();
 

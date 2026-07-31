@@ -84,8 +84,8 @@ namespace Bastion.Tests.PlayMode
             var runner = runnerObject.AddComponent<BattleRunner>();
             runner.Initialize();
             var installerObject = new GameObject("Installer");
-            var installer = installerObject.AddComponent<BattlePrototypeInstaller>();
             installerObject.SetActive(false);
+            var installer = installerObject.AddComponent<BattlePrototypeInstaller>();
 
             SetField(installer, "enemyRoot", new GameObject("EnemyRoot").transform);
             SetField(installer, "agentRoot", new GameObject("AgentRoot").transform);

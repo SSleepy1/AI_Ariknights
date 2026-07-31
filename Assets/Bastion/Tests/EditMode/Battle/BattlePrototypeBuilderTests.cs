@@ -42,6 +42,12 @@ namespace Bastion.Tests.EditMode.Battle
         }
 
         [Test]
+        public void ValidateInstallerProperties_MatchesCurrentInstallerContract()
+        {
+            Assert.DoesNotThrow(() => InvokeBuilderMethod("ValidateInstallerProperties"));
+        }
+
+        [Test]
         public void ConfigureBuildSettings_PreservesNonTargetEntriesByIdentityAndOrder()
         {
             var first = new EditorBuildSettingsScene("Assets/Tests/PreservedDisabled.unity", false);
