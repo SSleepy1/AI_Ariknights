@@ -9,6 +9,22 @@ namespace Bastion.Gameplay.Enemies
 
         public void Advance(EnemyRuntimeState enemy, double tickDuration)
         {
+            AdvanceCore(enemy, tickDuration, -1);
+        }
+
+        public bool AdvanceUntilMoveNode(
+            EnemyRuntimeState enemy,
+            double tickDuration,
+            int stopAtMoveNodeIndex)
+        {
+            return AdvanceCore(enemy, tickDuration, stopAtMoveNodeIndex);
+        }
+
+        private static bool AdvanceCore(
+            EnemyRuntimeState enemy,
+            double tickDuration,
+            int stopAtMoveNodeIndex)
+        {
             if (enemy == null)
             {
                 throw new ArgumentNullException(nameof(enemy));
@@ -19,9 +35,17 @@ namespace Bastion.Gameplay.Enemies
                 throw new ArgumentOutOfRangeException(nameof(tickDuration));
             }
 
+            if (stopAtMoveNodeIndex != -1 &&
+                (stopAtMoveNodeIndex <= 0 ||
+                    stopAtMoveNodeIndex >= enemy.Path.NodeCount ||
+                    enemy.Path[stopAtMoveNodeIndex].Kind != PathNodeKind.Move))
+            {
+                throw new ArgumentOutOfRangeException(nameof(stopAtMoveNodeIndex));
+            }
+
             if (tickDuration == 0.0 || enemy.State == EnemyMovementState.Reached)
             {
-                return;
+                return false;
             }
 
             double movementBudget = enemy.MoveSpeed * tickDuration;
@@ -59,7 +83,7 @@ namespace Bastion.Gameplay.Enemies
                         (enemy.WaitDuration - enemy.WaitElapsed) - enemy.WaitCompensation);
                 }
 
-                return;
+                return false;
             }
 
             double remainingDistance = movementBudget;
@@ -68,7 +92,7 @@ namespace Bastion.Gameplay.Enemies
                 if (enemy.NextNodeIndex >= enemy.Path.NodeCount)
                 {
                     enemy.State = EnemyMovementState.Reached;
-                    return;
+                    return false;
                 }
 
                 PathNode node = enemy.Path[enemy.NextNodeIndex];
@@ -81,7 +105,7 @@ namespace Bastion.Gameplay.Enemies
                     enemy.WaitRemaining = enemy.WaitDuration;
                     ConfigureWaitTickCount(enemy, tickDuration);
                     enemy.State = EnemyMovementState.Waiting;
-                    return;
+                    return false;
                 }
 
                 PathNode startNode = enemy.Path[enemy.CurrentMoveNodeIndex];
@@ -90,26 +114,41 @@ namespace Bastion.Gameplay.Enemies
                 double segmentLength = Math.Sqrt(dx * dx + dy * dy);
                 if (segmentLength == 0.0)
                 {
+                    bool stopped = enemy.NextNodeIndex == stopAtMoveNodeIndex;
                     CompleteMoveNode(enemy);
+                    if (stopped)
+                    {
+                        enemy.State = EnemyMovementState.Moving;
+                        return true;
+                    }
+
                     continue;
                 }
 
                 if (remainingDistance <= 0.0)
                 {
-                    return;
+                    return false;
                 }
 
                 AddSegmentProgress(enemy, remainingDistance);
                 remainingDistance = 0.0;
                 if (!HasReachedSegmentEnd(enemy, segmentLength))
                 {
-                    return;
+                    return false;
                 }
 
                 remainingDistance =
                     (enemy.SegmentProgress - segmentLength) + enemy.MovementCompensation;
+                bool completedStopNode = enemy.NextNodeIndex == stopAtMoveNodeIndex;
                 CompleteMoveNode(enemy);
+                if (completedStopNode)
+                {
+                    enemy.State = EnemyMovementState.Moving;
+                    return true;
+                }
             }
+
+            return false;
         }
 
         private static void AddWaitElapsed(EnemyRuntimeState enemy, double duration)
