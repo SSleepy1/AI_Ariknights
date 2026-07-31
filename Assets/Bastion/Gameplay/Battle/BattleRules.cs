@@ -1,0 +1,48 @@
+using System;
+using Bastion.Core.Grid;
+using Bastion.Gameplay.Grid;
+using Bastion.Gameplay.Pathing;
+
+namespace Bastion.Gameplay.Battle
+{
+    public sealed class BattleRules
+    {
+        private BattleRules(BattlePath path)
+        {
+            Path = path;
+            InitialLife = 3;
+            EnemyCount = 5;
+            SpawnIntervalTicks = 45;
+            DeploymentNodeIndex = 3;
+            DeploymentCell = new GridCoord(3, 2);
+            EnemyHitPoints = 180;
+            EnemySpeed = 1.5f;
+            AttackDamage = 30;
+            AttackIntervalTicks = 18;
+            BlockCount = 2;
+            AttackRange = new AttackRange(new[]
+            {
+                new GridCoord(0, 0),
+                new GridCoord(0, 1)
+            });
+        }
+
+        public BattlePath Path { get; }
+        public int InitialLife { get; }
+        public int EnemyCount { get; }
+        public int SpawnIntervalTicks { get; }
+        public int DeploymentNodeIndex { get; }
+        public GridCoord DeploymentCell { get; }
+        public int EnemyHitPoints { get; }
+        public float EnemySpeed { get; }
+        public int AttackDamage { get; }
+        public int AttackIntervalTicks { get; }
+        public int BlockCount { get; }
+        public AttackRange AttackRange { get; }
+
+        public static BattleRules CreatePrototype(BattlePath path)
+        {
+            return new BattleRules(path ?? throw new ArgumentNullException(nameof(path)));
+        }
+    }
+}
