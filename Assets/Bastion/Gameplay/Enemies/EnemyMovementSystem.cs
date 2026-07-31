@@ -9,7 +9,7 @@ namespace Bastion.Gameplay.Enemies
 
         public void Advance(EnemyRuntimeState enemy, double tickDuration)
         {
-            AdvanceCore(enemy, tickDuration, -1);
+            AdvanceCore(enemy, tickDuration, false, 0);
         }
 
         public bool AdvanceUntilMoveNode(
@@ -17,12 +17,13 @@ namespace Bastion.Gameplay.Enemies
             double tickDuration,
             int stopAtMoveNodeIndex)
         {
-            return AdvanceCore(enemy, tickDuration, stopAtMoveNodeIndex);
+            return AdvanceCore(enemy, tickDuration, true, stopAtMoveNodeIndex);
         }
 
         private static bool AdvanceCore(
             EnemyRuntimeState enemy,
             double tickDuration,
+            bool hasStopMoveNode,
             int stopAtMoveNodeIndex)
         {
             if (enemy == null)
@@ -35,7 +36,7 @@ namespace Bastion.Gameplay.Enemies
                 throw new ArgumentOutOfRangeException(nameof(tickDuration));
             }
 
-            if (stopAtMoveNodeIndex != -1 &&
+            if (hasStopMoveNode &&
                 (stopAtMoveNodeIndex <= 0 ||
                     stopAtMoveNodeIndex >= enemy.Path.NodeCount ||
                     enemy.Path[stopAtMoveNodeIndex].Kind != PathNodeKind.Move))
@@ -114,7 +115,8 @@ namespace Bastion.Gameplay.Enemies
                 double segmentLength = Math.Sqrt(dx * dx + dy * dy);
                 if (segmentLength == 0.0)
                 {
-                    bool stopped = enemy.NextNodeIndex == stopAtMoveNodeIndex;
+                    bool stopped = hasStopMoveNode &&
+                        enemy.NextNodeIndex == stopAtMoveNodeIndex;
                     CompleteMoveNode(enemy);
                     if (stopped)
                     {
@@ -139,7 +141,8 @@ namespace Bastion.Gameplay.Enemies
 
                 remainingDistance =
                     (enemy.SegmentProgress - segmentLength) + enemy.MovementCompensation;
-                bool completedStopNode = enemy.NextNodeIndex == stopAtMoveNodeIndex;
+                bool completedStopNode = hasStopMoveNode &&
+                    enemy.NextNodeIndex == stopAtMoveNodeIndex;
                 CompleteMoveNode(enemy);
                 if (completedStopNode)
                 {
