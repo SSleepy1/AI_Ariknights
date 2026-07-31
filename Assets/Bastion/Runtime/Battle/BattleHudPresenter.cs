@@ -46,9 +46,11 @@ namespace Bastion.Runtime.Battle
                 return;
 
             BattleState state = _session.State;
-            lifeLabel.text = "Life: " + state.Life;
-            progressLabel.text = "Wave: " + state.SpawnedEnemyCount + "/" + _session.Rules.EnemyCount;
-            outcomeLabel.text = "Battle: " + state.Outcome;
+            lifeLabel.text = "LIFE " + state.Life;
+            progressLabel.text = "ENEMIES " + state.SettledEnemyCount + " / " + _session.Rules.EnemyCount;
+            outcomeLabel.text = state.Outcome == BattleOutcome.Running
+                ? string.Empty
+                : state.Outcome == BattleOutcome.Victory ? "VICTORY" : "DEFEAT";
             cardButton.interactable = !state.Pathfinder.IsDeployed && state.Outcome == BattleOutcome.Running;
         }
     }

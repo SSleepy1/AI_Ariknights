@@ -9,6 +9,7 @@ using Bastion.Runtime.Battle;
 using Bastion.Runtime.Enemies;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.TestTools;
 using UnityEngine.UI;
 using Object = UnityEngine.Object;
@@ -40,6 +41,7 @@ namespace Bastion.Tests.PlayMode
             Text life = CreateText("Life");
             Text progress = CreateText("Progress");
             Text outcome = CreateText("Outcome");
+            EventSystem eventSystem = new GameObject("EventSystem").AddComponent<EventSystem>();
             Float2 deploymentCenter = BattleGrid.GetWorldCenter(session.Rules.DeploymentCell);
             deploymentTile.position = new Vector3(deploymentCenter.X, 0f, deploymentCenter.Y);
 
@@ -59,9 +61,9 @@ namespace Bastion.Tests.PlayMode
                 root.SetActive(true);
                 controller.Bind(session);
                 hud.Bind(session, controller);
-                Assert.That(life.text, Is.EqualTo("Life: 3"));
-                Assert.That(progress.text, Is.EqualTo("Wave: 0/5"));
-                Assert.That(outcome.text, Is.EqualTo("Battle: Running"));
+                Assert.That(life.text, Is.EqualTo("LIFE 3"));
+                Assert.That(progress.text, Is.EqualTo("ENEMIES 0 / 5"));
+                Assert.That(outcome.text, Is.Empty);
 
                 card.onClick.Invoke();
                 Assert.That(tile.gameObject.activeSelf, Is.True);
@@ -73,6 +75,18 @@ namespace Bastion.Tests.PlayMode
                 Assert.That(south.transform.position.y, Is.LessThan(tile.transform.position.y));
                 Assert.That(west.transform.position.x, Is.LessThan(tile.transform.position.x));
 
+                deploymentTile.position += Vector3.right;
+                yield return null;
+                Vector3 projectedTile = camera.WorldToScreenPoint(deploymentTile.position);
+                Assert.That(tile.transform.position, Is.EqualTo(projectedTile));
+                Assert.That(west.transform.position, Is.EqualTo(projectedTile + Vector3.left * 64f));
+
+                ExecuteEvents.Execute(west.gameObject, new PointerEventData(eventSystem),
+                    ExecuteEvents.pointerEnterHandler);
+                Assert.That(previews[0].activeSelf, Is.True);
+                ExecuteEvents.Execute(west.gameObject, new PointerEventData(eventSystem),
+                    ExecuteEvents.pointerExitHandler);
+                Assert.That(previews[0].activeSelf, Is.False);
                 west.onClick.Invoke();
                 Assert.That(session.State.Pathfinder.IsDeployed, Is.False);
                 GridCoord[] expectedRange = session.Rules.AttackRange.GetCells(
@@ -81,7 +95,7 @@ namespace Bastion.Tests.PlayMode
                 {
                     Float2 center = BattleGrid.GetWorldCenter(expectedRange[index]);
                     Assert.That(previews[index].transform.position,
-                        Is.EqualTo(camera.WorldToScreenPoint(new Vector3(center.X, 0f, center.Y))));
+                        Is.EqualTo(new Vector3(center.X, deploymentTile.position.y, center.Y)));
                 }
 
                 session.Tick();
@@ -90,10 +104,21 @@ namespace Bastion.Tests.PlayMode
                 Assert.That(session.State.Pathfinder.IsDeployed, Is.True);
                 Assert.That(session.State.Pathfinder.Facing, Is.EqualTo(GridDirection.West));
                 Assert.That(card.interactable, Is.False);
-                Assert.That(progress.text, Is.EqualTo("Wave: 1/5"));
+                Assert.That(progress.text, Is.EqualTo("ENEMIES 0 / 5"));
                 Assert.That(tile.gameObject.activeSelf, Is.False);
                 Assert.That(west.gameObject.activeSelf, Is.False);
                 Assert.That(previews[0].activeSelf, Is.False);
+
+                for (int index = 0; index < session.Rules.EnemyCount; index++)
+                {
+                    if (index > 0) session.SpawnEnemyForTests();
+                    session.ApplyDamageForTests(index, 999);
+                }
+                session.Tick();
+                yield return null;
+
+                Assert.That(progress.text, Is.EqualTo("ENEMIES 5 / 5"));
+                Assert.That(outcome.text, Is.EqualTo("VICTORY"));
             }
             finally
             {
@@ -112,7 +137,44 @@ namespace Bastion.Tests.PlayMode
                 Object.Destroy(life.gameObject);
                 Object.Destroy(progress.gameObject);
                 Object.Destroy(outcome.gameObject);
+                Object.Destroy(eventSystem.gameObject);
             }
+        }
+
+        [UnityTest]
+        public IEnumerator Hud_ShowsSettledProgressAndDefeat()
+        {
+            BattleSession session = CreateSession();
+            GameObject root = new GameObject("DefeatHud");
+            root.SetActive(false);
+            BattleHudPresenter hud = root.AddComponent<BattleHudPresenter>();
+            DeploymentInputController controller = root.AddComponent<DeploymentInputController>();
+            controller.enabled = false;
+            Text life = CreateText("Life");
+            Text progress = CreateText("Progress");
+            Text outcome = CreateText("Outcome");
+            SetField(hud, "cardButton", CreateButton("Card"));
+            SetField(hud, "lifeLabel", life);
+            SetField(hud, "progressLabel", progress);
+            SetField(hud, "outcomeLabel", outcome);
+
+            root.SetActive(true);
+            hud.Bind(session, controller);
+            for (int index = 0; index < session.Rules.InitialLife; index++)
+            {
+                session.SpawnEnemyForTests();
+                session.LeakForTests(index);
+            }
+            session.Tick();
+            yield return null;
+
+            Assert.That(life.text, Is.EqualTo("LIFE 0"));
+            Assert.That(progress.text, Is.EqualTo("ENEMIES 3 / 5"));
+            Assert.That(outcome.text, Is.EqualTo("DEFEAT"));
+            Object.Destroy(root);
+            Object.Destroy(life.gameObject);
+            Object.Destroy(progress.gameObject);
+            Object.Destroy(outcome.gameObject);
         }
 
         [UnityTest]
