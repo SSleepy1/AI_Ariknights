@@ -31,11 +31,19 @@ namespace Bastion.Runtime.Battle
             _deploymentInput = null;
         }
 
-        private void OnEnable() => cardButton.onClick.AddListener(BeginPlacement);
+        private void OnEnable()
+        {
+            if (IsConfigured)
+                cardButton.onClick.AddListener(BeginPlacement);
+        }
 
         private void Update() => Refresh();
 
-        private void OnDisable() => cardButton.onClick.RemoveListener(BeginPlacement);
+        private void OnDisable()
+        {
+            if (IsConfigured)
+                cardButton.onClick.RemoveListener(BeginPlacement);
+        }
 
         private void BeginPlacement()
         {

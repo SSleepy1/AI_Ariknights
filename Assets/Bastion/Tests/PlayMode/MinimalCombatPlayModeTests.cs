@@ -324,6 +324,28 @@ namespace Bastion.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator UnconfiguredCombatUiComponentsRemainSafeWhenEnabled()
+        {
+            GameObject inputObject = new GameObject("UnconfiguredInput");
+            GameObject hudObject = new GameObject("UnconfiguredHud");
+
+            try
+            {
+                DeploymentInputController input = inputObject.AddComponent<DeploymentInputController>();
+                BattleHudPresenter hud = hudObject.AddComponent<BattleHudPresenter>();
+                yield return null;
+
+                Assert.That(input.enabled, Is.True);
+                Assert.That(hud.enabled, Is.True);
+            }
+            finally
+            {
+                Object.Destroy(inputObject);
+                Object.Destroy(hudObject);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Installer_DoesNotCreateViewForSettledEnemy()
         {
             GameObject runnerObject = new GameObject("Runner");

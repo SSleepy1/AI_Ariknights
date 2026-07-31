@@ -53,6 +53,9 @@ namespace Bastion.Runtime.Battle
 
         private void OnEnable()
         {
+            if (!IsConfigured)
+                return;
+
             tileButton.onClick.AddListener(ShowDirections);
             for (int index = 0; index < directionButtons.Length; index++)
                 (directionButtons[index].GetComponent<DirectionHover>() ??
@@ -66,6 +69,9 @@ namespace Bastion.Runtime.Battle
 
         private void Update()
         {
+            if (!IsConfigured)
+                return;
+
             if (_session != null && _session.State.Pathfinder.IsDeployed)
                 HideAll();
             else if (tileButton.gameObject.activeSelf)
@@ -74,6 +80,9 @@ namespace Bastion.Runtime.Battle
 
         private void OnDisable()
         {
+            if (!IsConfigured)
+                return;
+
             tileButton.onClick.RemoveListener(ShowDirections);
             directionButtons[(int)GridDirection.North].onClick.RemoveListener(ChooseNorth);
             directionButtons[(int)GridDirection.East].onClick.RemoveListener(ChooseEast);
