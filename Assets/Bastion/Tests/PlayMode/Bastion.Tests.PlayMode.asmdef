@@ -4,7 +4,8 @@
     "references": [
         "Bastion.Core",
         "Bastion.Gameplay",
-        "Bastion.Runtime"
+        "Bastion.Runtime",
+        "Unity.UGUI"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

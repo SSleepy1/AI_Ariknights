@@ -10,12 +10,98 @@ using Bastion.Runtime.Enemies;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
+using UnityEngine.UI;
 using Object = UnityEngine.Object;
 
 namespace Bastion.Tests.PlayMode
 {
     public sealed class MinimalCombatPlayModeTests
     {
+        [UnityTest]
+        public IEnumerator CardTileAndWestButtons_DeployPathfinderOnNextTick()
+        {
+            BattleSession session = CreateSession();
+            GameObject root = new GameObject("DeploymentUi");
+            root.SetActive(false);
+            DeploymentInputController controller = root.AddComponent<DeploymentInputController>();
+            BattleHudPresenter hud = root.AddComponent<BattleHudPresenter>();
+            Camera camera = new GameObject("Camera").AddComponent<Camera>();
+            camera.transform.SetPositionAndRotation(new Vector3(0f, 10f, 0f), Quaternion.Euler(90f, 0f, 0f));
+            camera.orthographic = true;
+            Button card = CreateButton("Card");
+            Button tile = CreateButton("Tile");
+            Button north = CreateButton("North");
+            Button east = CreateButton("East");
+            Button south = CreateButton("South");
+            Button west = CreateButton("West");
+            GameObject highlight = new GameObject("Highlight");
+            GameObject[] previews = { new GameObject("Range0"), new GameObject("Range1") };
+            Transform deploymentTile = new GameObject("DeploymentTile").transform;
+            Float2 deploymentCenter = BattleGrid.GetWorldCenter(session.Rules.DeploymentCell);
+            deploymentTile.position = new Vector3(deploymentCenter.X, 0f, deploymentCenter.Y);
+
+            SetField(controller, "tileButton", tile);
+            SetField(controller, "directionButtons", new[] { north, east, south, west });
+            SetField(controller, "battleCamera", camera);
+            SetField(controller, "deploymentTile", deploymentTile);
+            SetField(controller, "highlight", highlight);
+            SetField(controller, "rangePreviews", previews);
+            SetField(hud, "cardButton", card);
+
+            try
+            {
+                root.SetActive(true);
+                controller.Bind(session);
+                hud.Bind(session, controller);
+
+                card.onClick.Invoke();
+                Assert.That(tile.gameObject.activeSelf, Is.True);
+                Assert.That(tile.transform.position, Is.EqualTo(camera.WorldToScreenPoint(deploymentTile.position)));
+
+                tile.onClick.Invoke();
+                Assert.That(north.gameObject.activeSelf, Is.True);
+                Assert.That(east.transform.position.x, Is.GreaterThan(tile.transform.position.x));
+                Assert.That(south.transform.position.y, Is.LessThan(tile.transform.position.y));
+                Assert.That(west.transform.position.x, Is.LessThan(tile.transform.position.x));
+
+                west.onClick.Invoke();
+                Assert.That(session.State.Pathfinder.IsDeployed, Is.False);
+                GridCoord[] expectedRange = session.Rules.AttackRange.GetCells(
+                    session.Rules.DeploymentCell, GridDirection.West);
+                for (int index = 0; index < previews.Length; index++)
+                {
+                    Float2 center = BattleGrid.GetWorldCenter(expectedRange[index]);
+                    Assert.That(previews[index].transform.position,
+                        Is.EqualTo(camera.WorldToScreenPoint(new Vector3(center.X, 0f, center.Y))));
+                }
+
+                session.Tick();
+                yield return null;
+
+                Assert.That(session.State.Pathfinder.IsDeployed, Is.True);
+                Assert.That(session.State.Pathfinder.Facing, Is.EqualTo(GridDirection.West));
+                Assert.That(card.interactable, Is.False);
+                Assert.That(tile.gameObject.activeSelf, Is.False);
+                Assert.That(west.gameObject.activeSelf, Is.False);
+                Assert.That(previews[0].activeSelf, Is.False);
+            }
+            finally
+            {
+                Object.Destroy(root);
+                Object.Destroy(camera.gameObject);
+                Object.Destroy(card.gameObject);
+                Object.Destroy(tile.gameObject);
+                Object.Destroy(north.gameObject);
+                Object.Destroy(east.gameObject);
+                Object.Destroy(south.gameObject);
+                Object.Destroy(west.gameObject);
+                Object.Destroy(highlight);
+                Object.Destroy(previews[0]);
+                Object.Destroy(previews[1]);
+                Object.Destroy(deploymentTile.gameObject);
+            }
+        }
+
         [Test]
         public void PathfinderView_RefreshesGridCenterAndCardinalRotation()
         {
@@ -138,10 +224,28 @@ namespace Bastion.Tests.PlayMode
             yield return null;
         }
 
-        private static void SetField<T>(BattlePrototypeInstaller installer, string name, T value)
+        private static Button CreateButton(string name)
         {
-            typeof(BattlePrototypeInstaller).GetField(name,
-                BindingFlags.Instance | BindingFlags.NonPublic).SetValue(installer, value);
+            return new GameObject(name, typeof(RectTransform), typeof(Button)).GetComponent<Button>();
+        }
+
+        private static BattleSession CreateSession()
+        {
+            return new BattleSession(BattleRules.CreatePrototype(new BattlePath("ui-test", new[]
+            {
+                PathNode.Move(new Float2(-6f, -0.75f)),
+                PathNode.Move(new Float2(-1.5f, -0.75f)),
+                PathNode.Stop(new Float2(-1.5f, -0.75f), 1f),
+                PathNode.Move(new Float2(-0.75f, -0.75f)),
+                PathNode.Move(new Float2(-0.75f, 0.75f)),
+                PathNode.Move(new Float2(6f, 0.75f))
+            })));
+        }
+
+        private static void SetField<T>(object target, string name, T value)
+        {
+            target.GetType().GetField(name,
+                BindingFlags.Instance | BindingFlags.NonPublic).SetValue(target, value);
         }
 
         private static T GetField<T>(BattlePrototypeInstaller installer, string name)
