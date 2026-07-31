@@ -13,6 +13,7 @@ namespace Bastion.Gameplay.Battle
         private readonly List<BattlePresentationResult> _tickResults =
             new List<BattlePresentationResult>();
         private PendingDeployment? _pendingDeployment;
+        private int _nextBlockOrder;
 
         public BattleSession(BattleRules rules)
         {
@@ -49,7 +50,11 @@ namespace Bastion.Gameplay.Battle
             _tickResults.Clear();
             ApplyDeployment();
             SpawnScheduledEnemy();
-            AdvanceAliveEnemies();
+            ClearInvalidRelationships();
+            EstablishBlocksForEnemiesAtDeploymentNode();
+            ResolvePathfinderAttack();
+            ResolveDeaths();
+            AdvanceAliveUnblockedEnemies();
             ResolveLeaks();
             ResolveOutcome();
             return _tickResults.Count == 0
@@ -81,16 +86,180 @@ namespace Bastion.Gameplay.Battle
             }
         }
 
-        private void AdvanceAliveEnemies()
+        private void ClearInvalidRelationships()
         {
             for (int index = 0; index < State.Enemies.Count; index++)
             {
                 BattleEnemy enemy = State.Enemies[index];
-                if (enemy.SettlementState == EnemySettlementState.Alive && !enemy.IsBlocked)
+                if (!enemy.IsAlive || enemy.RuntimeState.State == EnemyMovementState.Reached)
+                {
+                    enemy.IsBlocked = false;
+                }
+            }
+        }
+
+        private void EstablishBlocksForEnemiesAtDeploymentNode()
+        {
+            if (!State.Pathfinder.IsDeployed)
+            {
+                return;
+            }
+
+            for (int index = 0; index < State.Enemies.Count; index++)
+            {
+                BattleEnemy enemy = State.Enemies[index];
+                if (enemy.IsAlive && !enemy.IsBlocked &&
+                    enemy.RuntimeState.CurrentMoveNodeIndex == Rules.DeploymentNodeIndex &&
+                    CountBlocks() < Rules.BlockCount)
+                {
+                    Block(enemy);
+                }
+            }
+        }
+
+        private void ResolvePathfinderAttack()
+        {
+            if (!State.Pathfinder.IsDeployed || State.CurrentTick < State.Pathfinder.NextAttackTick)
+            {
+                return;
+            }
+
+            BattleEnemy target = SelectTarget();
+            if (target == null)
+            {
+                return;
+            }
+
+            ApplyDamage(target, Rules.AttackDamage);
+            State.Pathfinder.SetNextAttackTick(State.CurrentTick + Rules.AttackIntervalTicks);
+        }
+
+        private void ResolveDeaths()
+        {
+            for (int index = 0; index < State.Enemies.Count; index++)
+            {
+                BattleEnemy enemy = State.Enemies[index];
+                if (!enemy.IsAlive || enemy.HP > 0)
+                {
+                    continue;
+                }
+
+                enemy.Settlement = EnemySettlementState.Dead;
+                enemy.IsBlocked = false;
+                State.SettledEnemyCount++;
+                _tickResults.Add(BattlePresentationResult.EnemyDied(enemy.Sequence));
+            }
+        }
+
+        private void AdvanceAliveUnblockedEnemies()
+        {
+            for (int index = 0; index < State.Enemies.Count; index++)
+            {
+                BattleEnemy enemy = State.Enemies[index];
+                if (!enemy.IsAlive || enemy.IsBlocked)
+                {
+                    continue;
+                }
+
+                if (State.Pathfinder.IsDeployed &&
+                    enemy.RuntimeState.CurrentMoveNodeIndex < Rules.DeploymentNodeIndex &&
+                    CountBlocks() < Rules.BlockCount)
+                {
+                    if (_movementSystem.AdvanceUntilMoveNode(
+                        enemy.RuntimeState, TickDuration, Rules.DeploymentNodeIndex))
+                    {
+                        Block(enemy);
+                    }
+                }
+                else
                 {
                     _movementSystem.Advance(enemy.RuntimeState, TickDuration);
                 }
             }
+        }
+
+        private BattleEnemy SelectTarget()
+        {
+            BattleEnemy selected = null;
+            for (int index = 0; index < State.Enemies.Count; index++)
+            {
+                BattleEnemy enemy = State.Enemies[index];
+                if (!enemy.IsAlive || !enemy.IsBlocked)
+                {
+                    continue;
+                }
+
+                if (selected == null || enemy.BlockOrder < selected.BlockOrder)
+                {
+                    selected = enemy;
+                }
+            }
+
+            if (selected != null)
+            {
+                return selected;
+            }
+
+            GridCoord[] cells = Rules.AttackRange.GetCells(State.Pathfinder.Cell, State.Pathfinder.Facing);
+            for (int index = 0; index < State.Enemies.Count; index++)
+            {
+                BattleEnemy enemy = State.Enemies[index];
+                if (!enemy.IsAlive || !Contains(cells, BattleGrid.GetCell(enemy.Position)))
+                {
+                    continue;
+                }
+
+                if (selected == null ||
+                    enemy.RuntimeState.Path.GetRemainingDistance(enemy.RuntimeState.NextNodeIndex, enemy.Position) <
+                        selected.RuntimeState.Path.GetRemainingDistance(selected.RuntimeState.NextNodeIndex, selected.Position) ||
+                    (enemy.RuntimeState.Path.GetRemainingDistance(enemy.RuntimeState.NextNodeIndex, enemy.Position) ==
+                        selected.RuntimeState.Path.GetRemainingDistance(selected.RuntimeState.NextNodeIndex, selected.Position) &&
+                        enemy.Sequence < selected.Sequence))
+                {
+                    selected = enemy;
+                }
+            }
+
+            return selected;
+        }
+
+        private void ApplyDamage(BattleEnemy enemy, int damage)
+        {
+            enemy.HP = Math.Max(0, enemy.HP - damage);
+            _tickResults.Add(BattlePresentationResult.DamageResolved(enemy.Sequence, damage));
+        }
+
+        private void Block(BattleEnemy enemy)
+        {
+            enemy.IsBlocked = true;
+            enemy.BlockOrder = ++_nextBlockOrder;
+        }
+
+        private int CountBlocks()
+        {
+            int count = 0;
+            for (int index = 0; index < State.Enemies.Count; index++)
+            {
+                if (State.Enemies[index].IsAlive && State.Enemies[index].IsBlocked)
+                {
+                    count++;
+                }
+            }
+
+            return count;
+        }
+
+        private static bool Contains(GridCoord[] cells, GridCoord cell)
+        {
+            for (int index = 0; index < cells.Length; index++)
+            {
+                if (cells[index] == cell)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private void ResolveLeaks()
@@ -98,13 +267,14 @@ namespace Bastion.Gameplay.Battle
             for (int index = 0; index < State.Enemies.Count; index++)
             {
                 BattleEnemy enemy = State.Enemies[index];
-                if (enemy.SettlementState != EnemySettlementState.Alive ||
+                if (!enemy.IsAlive ||
                     enemy.RuntimeState.State != EnemyMovementState.Reached)
                 {
                     continue;
                 }
 
-                enemy.SettlementState = EnemySettlementState.Leaked;
+                enemy.Settlement = EnemySettlementState.Leaked;
+                enemy.IsBlocked = false;
                 State.Life--;
                 State.SettledEnemyCount++;
                 _tickResults.Add(BattlePresentationResult.EnemyLeaked(enemy.Sequence, 1));
@@ -128,6 +298,70 @@ namespace Bastion.Gameplay.Battle
             {
                 _tickResults.Add(BattlePresentationResult.BattleEnded(State.Outcome));
             }
+        }
+
+        internal BattleEnemy SpawnEnemyForTests()
+        {
+            BattleEnemy enemy = new BattleEnemy(State.SpawnedEnemyCount,
+                new EnemyRuntimeState(Rules.Path, Rules.EnemyMoveSpeed), Rules.EnemyHitPoints);
+            State.AddEnemy(enemy);
+            State.SpawnedEnemyCount++;
+            return enemy;
+        }
+
+        internal void ApplyDamageForTests(int sequence, int damage)
+        {
+            BattleEnemy enemy = FindEnemy(sequence);
+            ApplyDamage(enemy, damage);
+            ResolveDeaths();
+        }
+
+        internal void LeakForTests(int sequence)
+        {
+            ResolveLeaksForEnemy(FindEnemy(sequence));
+        }
+
+        internal void SetProgressForTests(int sequence, int moveNodeIndex, double segmentProgress)
+        {
+            BattleEnemy enemy = FindEnemy(sequence);
+            enemy.RuntimeState.CurrentMoveNodeIndex = moveNodeIndex;
+            enemy.RuntimeState.NextNodeIndex = moveNodeIndex + 1;
+            enemy.RuntimeState.SegmentProgress = segmentProgress;
+            enemy.RuntimeState.MovementCompensation = 0.0;
+            enemy.RuntimeState.State = EnemyMovementState.Moving;
+        }
+
+        internal void BlockForTests(int sequence)
+        {
+            Block(FindEnemy(sequence));
+        }
+
+        internal BattleEnemy SelectTargetForTests() => SelectTarget();
+
+        private BattleEnemy FindEnemy(int sequence)
+        {
+            for (int index = 0; index < State.Enemies.Count; index++)
+            {
+                if (State.Enemies[index].Sequence == sequence)
+                {
+                    return State.Enemies[index];
+                }
+            }
+
+            throw new ArgumentOutOfRangeException(nameof(sequence));
+        }
+
+        private void ResolveLeaksForEnemy(BattleEnemy enemy)
+        {
+            if (!enemy.IsAlive)
+            {
+                return;
+            }
+
+            enemy.Settlement = EnemySettlementState.Leaked;
+            enemy.IsBlocked = false;
+            State.Life--;
+            State.SettledEnemyCount++;
         }
 
         private readonly struct PendingDeployment

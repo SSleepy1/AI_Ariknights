@@ -24,15 +24,19 @@ namespace Bastion.Gameplay.Battle
         {
             Sequence = sequence;
             RuntimeState = runtimeState;
-            CurrentHp = currentHp;
-            SettlementState = EnemySettlementState.Alive;
+            HP = currentHp;
+            Settlement = EnemySettlementState.Alive;
         }
 
         public int Sequence { get; }
         public EnemyRuntimeState RuntimeState { get; }
-        public int CurrentHp { get; internal set; }
-        public EnemySettlementState SettlementState { get; internal set; }
+        public int HP { get; internal set; }
+        public EnemySettlementState Settlement { get; internal set; }
+        public bool IsAlive => Settlement == EnemySettlementState.Alive;
         public bool IsBlocked { get; internal set; }
+        public int BlockOrder { get; internal set; }
+        public Bastion.Core.Math.Float2 Position => RuntimeState.Position;
+        public EnemyMovementState Movement => RuntimeState.State;
     }
 
     public sealed class PathfinderRuntimeState
@@ -48,6 +52,11 @@ namespace Bastion.Gameplay.Battle
             Facing = facing;
             NextAttackTick = nextAttackTick;
             IsDeployed = true;
+        }
+
+        internal void SetNextAttackTick(long nextAttackTick)
+        {
+            NextAttackTick = nextAttackTick;
         }
     }
 

@@ -162,7 +162,7 @@ namespace Bastion.Tests.EditMode.Battle
             session.ApplyDamageForTests(enemy.Sequence, 999);
             session.LeakForTests(enemy.Sequence);
 
-            Assert.That(enemy.SettlementState, Is.EqualTo(EnemySettlementState.Dead));
+            Assert.That(enemy.Settlement, Is.EqualTo(EnemySettlementState.Dead));
             Assert.That(session.State.SettledEnemyCount, Is.EqualTo(1));
             Assert.That(session.State.Life, Is.EqualTo(3));
         }
@@ -177,9 +177,9 @@ namespace Bastion.Tests.EditMode.Battle
             BattleEnemy blocked = session.SpawnEnemyForTests();
             BattleEnemy closer = session.SpawnEnemyForTests();
             BattleEnemy farther = session.SpawnEnemyForTests();
-            session.SetPositionForTests(blocked.Sequence, new GridCoord(3, 2));
-            session.SetPositionForTests(closer.Sequence, new GridCoord(2, 2));
-            session.SetPositionForTests(farther.Sequence, new GridCoord(3, 2));
+            session.SetProgressForTests(blocked.Sequence, 2, 1.5);
+            session.SetProgressForTests(closer.Sequence, 2, 1.8);
+            session.SetProgressForTests(farther.Sequence, 2, 1.2);
             session.BlockForTests(blocked.Sequence);
 
             Assert.That(session.SelectTargetForTests().Sequence, Is.EqualTo(blocked.Sequence));
@@ -187,7 +187,7 @@ namespace Bastion.Tests.EditMode.Battle
             session.ApplyDamageForTests(blocked.Sequence, 999);
             Assert.That(session.SelectTargetForTests().Sequence, Is.EqualTo(closer.Sequence));
 
-            session.SetPositionForTests(farther.Sequence, new GridCoord(2, 2));
+            session.SetProgressForTests(farther.Sequence, 2, 1.8);
             Assert.That(session.SelectTargetForTests().Sequence, Is.EqualTo(closer.Sequence));
         }
 
