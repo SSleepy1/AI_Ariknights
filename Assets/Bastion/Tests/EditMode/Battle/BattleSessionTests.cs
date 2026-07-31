@@ -131,6 +131,66 @@ namespace Bastion.Tests.EditMode.Battle
             Assert.That(exception.ParamName, Is.EqualTo("path"));
         }
 
+        [Test]
+        public void Tick_TimelyWestDeployment_BlocksAndWinsByTickSixHundred()
+        {
+            BattleSession session = CreateSession();
+            Assert.That(session.TryQueueDeploy(new GridCoord(3, 2), GridDirection.West), Is.True);
+            bool observedBlockedEnemy = false;
+
+            for (int tick = 0; tick < 600 && session.State.Outcome == BattleOutcome.Running; tick++)
+            {
+                session.Tick();
+                for (int index = 0; index < session.State.Enemies.Count; index++)
+                {
+                    observedBlockedEnemy |= session.State.Enemies[index].IsBlocked;
+                }
+            }
+
+            Assert.That(observedBlockedEnemy, Is.True);
+            Assert.That(session.State.Outcome, Is.EqualTo(BattleOutcome.Victory));
+            Assert.That(session.State.SettledEnemyCount, Is.EqualTo(5));
+            Assert.That(session.State.Life, Is.GreaterThan(0));
+        }
+
+        [Test]
+        public void Settlement_DeadEnemyCannotLeakOrResolveTwice()
+        {
+            BattleSession session = CreateSession();
+            BattleEnemy enemy = session.SpawnEnemyForTests();
+
+            session.ApplyDamageForTests(enemy.Sequence, 999);
+            session.LeakForTests(enemy.Sequence);
+
+            Assert.That(enemy.SettlementState, Is.EqualTo(EnemySettlementState.Dead));
+            Assert.That(session.State.SettledEnemyCount, Is.EqualTo(1));
+            Assert.That(session.State.Life, Is.EqualTo(3));
+        }
+
+        [Test]
+        public void SelectTarget_PrefersBlockedThenRemainingDistanceThenSequence()
+        {
+            BattleSession session = CreateSession();
+            Assert.That(session.TryQueueDeploy(new GridCoord(3, 2), GridDirection.West), Is.True);
+            session.Tick();
+
+            BattleEnemy blocked = session.SpawnEnemyForTests();
+            BattleEnemy closer = session.SpawnEnemyForTests();
+            BattleEnemy farther = session.SpawnEnemyForTests();
+            session.SetPositionForTests(blocked.Sequence, new GridCoord(3, 2));
+            session.SetPositionForTests(closer.Sequence, new GridCoord(2, 2));
+            session.SetPositionForTests(farther.Sequence, new GridCoord(3, 2));
+            session.BlockForTests(blocked.Sequence);
+
+            Assert.That(session.SelectTargetForTests().Sequence, Is.EqualTo(blocked.Sequence));
+
+            session.ApplyDamageForTests(blocked.Sequence, 999);
+            Assert.That(session.SelectTargetForTests().Sequence, Is.EqualTo(closer.Sequence));
+
+            session.SetPositionForTests(farther.Sequence, new GridCoord(2, 2));
+            Assert.That(session.SelectTargetForTests().Sequence, Is.EqualTo(closer.Sequence));
+        }
+
         private static BattleSession CreateSession()
         {
             var path = new BattlePath("main", new[]
