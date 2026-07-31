@@ -5,6 +5,7 @@ using Bastion.Core.Grid;
 using Bastion.Core.Math;
 using Bastion.Gameplay.Battle;
 using Bastion.Gameplay.Pathing;
+using Bastion.Runtime.Battle;
 using Bastion.Runtime.Enemies;
 using NUnit.Framework;
 using UnityEngine;
@@ -55,6 +56,104 @@ namespace Bastion.Tests.PlayMode
 
             Assert.That(gameObject.GetComponent<BattlePrototypeInstaller>().enabled, Is.False);
             Object.Destroy(gameObject);
+        }
+
+        [UnityTest]
+        public IEnumerator Installer_DoesNotCreateViewForSettledEnemy()
+        {
+            GameObject runnerObject = new GameObject("Runner");
+            BattleRunner runner = runnerObject.AddComponent<BattleRunner>();
+            runner.Initialize();
+            GameObject enemyRoot = new GameObject("EnemyRoot");
+            GameObject agentRoot = new GameObject("AgentRoot");
+            GameObject drifterPrefab = new GameObject("DrifterPrefab");
+            GameObject pathfinderPrefab = new GameObject("PathfinderPrefab");
+            GameObject installerObject = new GameObject("Installer");
+            installerObject.SetActive(false);
+            BattlePrototypeInstaller installer = installerObject.AddComponent<BattlePrototypeInstaller>();
+            SetField(installer, "enemyRoot", enemyRoot.transform);
+            SetField(installer, "agentRoot", agentRoot.transform);
+            SetField(installer, "drifterPrefab", drifterPrefab);
+            SetField(installer, "pathfinderPrefab", pathfinderPrefab);
+
+            try
+            {
+                installerObject.SetActive(true);
+                Assert.That(installer.enabled, Is.True);
+                BattleSession session = GetField<BattleSession>(installer, "_session");
+                session.SpawnEnemyForTests();
+                session.ApplyDamageForTests(0, 999);
+                Invoke(installer, "SyncEnemyViews");
+
+                Assert.That(enemyRoot.transform.childCount, Is.EqualTo(0));
+            }
+            finally
+            {
+                Object.Destroy(installerObject);
+                Object.Destroy(runnerObject);
+                Object.Destroy(enemyRoot);
+                Object.Destroy(agentRoot);
+                Object.Destroy(drifterPrefab);
+                Object.Destroy(pathfinderPrefab);
+            }
+
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator Installer_DoesNotCreatePathfinderViewBeforeDeployment()
+        {
+            GameObject runnerObject = new GameObject("Runner");
+            BattleRunner runner = runnerObject.AddComponent<BattleRunner>();
+            runner.Initialize();
+            GameObject enemyRoot = new GameObject("EnemyRoot");
+            GameObject agentRoot = new GameObject("AgentRoot");
+            GameObject drifterPrefab = new GameObject("DrifterPrefab");
+            GameObject pathfinderPrefab = new GameObject("PathfinderPrefab");
+            GameObject installerObject = new GameObject("Installer");
+            installerObject.SetActive(false);
+            BattlePrototypeInstaller installer = installerObject.AddComponent<BattlePrototypeInstaller>();
+            SetField(installer, "enemyRoot", enemyRoot.transform);
+            SetField(installer, "agentRoot", agentRoot.transform);
+            SetField(installer, "drifterPrefab", drifterPrefab);
+            SetField(installer, "pathfinderPrefab", pathfinderPrefab);
+
+            try
+            {
+                installerObject.SetActive(true);
+                Assert.That(installer.enabled, Is.True);
+
+                Assert.That(agentRoot.transform.childCount, Is.EqualTo(0));
+            }
+            finally
+            {
+                Object.Destroy(installerObject);
+                Object.Destroy(runnerObject);
+                Object.Destroy(enemyRoot);
+                Object.Destroy(agentRoot);
+                Object.Destroy(drifterPrefab);
+                Object.Destroy(pathfinderPrefab);
+            }
+
+            yield return null;
+        }
+
+        private static void SetField<T>(BattlePrototypeInstaller installer, string name, T value)
+        {
+            typeof(BattlePrototypeInstaller).GetField(name,
+                BindingFlags.Instance | BindingFlags.NonPublic).SetValue(installer, value);
+        }
+
+        private static T GetField<T>(BattlePrototypeInstaller installer, string name)
+        {
+            return (T)typeof(BattlePrototypeInstaller).GetField(name,
+                BindingFlags.Instance | BindingFlags.NonPublic).GetValue(installer);
+        }
+
+        private static void Invoke(BattlePrototypeInstaller installer, string name)
+        {
+            typeof(BattlePrototypeInstaller).GetMethod(name,
+                BindingFlags.Instance | BindingFlags.NonPublic).Invoke(installer, null);
         }
     }
 }

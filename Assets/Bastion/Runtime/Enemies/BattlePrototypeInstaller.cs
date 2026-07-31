@@ -62,9 +62,6 @@ namespace Bastion.Runtime.Enemies
             {
                 _runner = runners[0];
                 _session = new BattleSession(BattleRules.CreatePrototype(CreateDemoPath()));
-                GameObject pathfinder = Instantiate(pathfinderPrefab, agentRoot);
-                _pathfinderView = pathfinder.GetComponent<PathfinderView>() ?? pathfinder.AddComponent<PathfinderView>();
-                _pathfinderView.Bind(_session.State.Pathfinder, worldY);
                 _runner.Tick += OnBattleTick;
             }
             catch
@@ -81,7 +78,7 @@ namespace Bastion.Runtime.Enemies
                 return;
             IReadOnlyList<BattlePresentationResult> results = _session.Tick();
             SyncEnemyViews();
-            _pathfinderView?.Refresh();
+            SyncPathfinderView();
             for (int index = 0; index < results.Count; index++)
             {
                 BattlePresentationResult result = results[index];
@@ -107,6 +104,8 @@ namespace Bastion.Runtime.Enemies
             for (int index = 0; index < _session.State.Enemies.Count; index++)
             {
                 BattleEnemy enemy = _session.State.Enemies[index];
+                if (!enemy.IsAlive)
+                    continue;
                 if (_enemyViews.ContainsKey(enemy.Sequence))
                     continue;
                 GameObject instance = Instantiate(drifterPrefab, enemyRoot);
@@ -114,6 +113,23 @@ namespace Bastion.Runtime.Enemies
                 EnemyView view = instance.GetComponent<EnemyView>() ?? instance.AddComponent<EnemyView>();
                 view.Bind(enemy, worldY);
                 _enemyViews.Add(enemy.Sequence, view);
+            }
+        }
+
+        private void SyncPathfinderView()
+        {
+            if (!_session.State.Pathfinder.IsDeployed)
+                return;
+
+            if (_pathfinderView == null)
+            {
+                GameObject pathfinder = Instantiate(pathfinderPrefab, agentRoot);
+                _pathfinderView = pathfinder.GetComponent<PathfinderView>() ?? pathfinder.AddComponent<PathfinderView>();
+                _pathfinderView.Bind(_session.State.Pathfinder, worldY);
+            }
+            else
+            {
+                _pathfinderView.Refresh();
             }
         }
 
