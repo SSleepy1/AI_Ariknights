@@ -4,7 +4,9 @@
     "references": [
         "Bastion.Core",
         "Bastion.Gameplay",
-        "Bastion.Editor"
+        "Bastion.Editor",
+        "Bastion.Runtime",
+        "Unity.UGUI"
     ],
     "includePlatforms": [
         "Editor"

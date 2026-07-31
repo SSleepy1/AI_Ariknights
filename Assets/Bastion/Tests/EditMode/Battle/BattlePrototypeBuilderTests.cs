@@ -7,6 +7,11 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+using Bastion.Runtime.Battle;
+using Bastion.Runtime.Enemies;
+using Object = UnityEngine.Object;
 
 namespace Bastion.Tests.EditMode.Battle
 {
@@ -45,6 +50,59 @@ namespace Bastion.Tests.EditMode.Battle
         public void ValidateInstallerProperties_MatchesCurrentInstallerContract()
         {
             Assert.DoesNotThrow(() => InvokeBuilderMethod("ValidateInstallerProperties"));
+        }
+
+        [Test]
+        public void BattlePrototypeScene_HasCompleteAuthoredCombatContract()
+        {
+            Scene scene = EditorSceneManager.OpenScene(
+                "Assets/Bastion/Scenes/BattlePrototype.unity", OpenSceneMode.Single);
+            try
+            {
+                Assert.That(scene.GetRootGameObjects().Select(root => root.name), Is.EquivalentTo(new[]
+                {
+                    "[Environment]", "[Agents]", "[Enemies]", "[Lighting]", "[Camera]", "[Battle]",
+                    "[Deployment]", "[UI]"
+                }));
+
+                GameObject battle = scene.GetRootGameObjects().Single(root => root.name == "[Battle]");
+                Assert.That(battle.GetComponent<BattlePrototypeInstaller>(), Is.Not.Null);
+                Assert.That(Object.FindObjectsOfType<BattleRunner>(), Is.Empty);
+                Assert.That(battle.GetComponent<DeploymentInputController>(), Is.Not.Null);
+                Assert.That(battle.GetComponent<BattleHudPresenter>(), Is.Not.Null);
+
+                Transform deployment = scene.GetRootGameObjects().Single(root => root.name == "[Deployment]").transform;
+                Assert.That(deployment.Find("Tile_3_2"), Is.Not.Null);
+                Assert.That(scene.GetRootGameObjects().Single(root => root.name == "[Enemies]")
+                    .transform.childCount, Is.EqualTo(0));
+                Assert.That(deployment.Find("Tile_3_2/Highlight"), Is.Not.Null);
+                Assert.That(deployment.Find("Tile_3_2/RangePreview0"), Is.Not.Null);
+                Assert.That(deployment.Find("Tile_3_2/RangePreview1"), Is.Not.Null);
+
+                Assert.That(Object.FindObjectsOfType<EventSystem>(), Has.Length.EqualTo(1));
+                Canvas canvas = Object.FindObjectOfType<Canvas>();
+                Assert.That(canvas, Is.Not.Null);
+                Assert.That(canvas.renderMode, Is.EqualTo(RenderMode.ScreenSpaceOverlay));
+                Assert.That(canvas.transform.Find("HUD/Life"), Is.Not.Null);
+                Assert.That(canvas.transform.Find("HUD/Progress"), Is.Not.Null);
+                Assert.That(canvas.transform.Find("HUD/Card"), Is.Not.Null);
+                Assert.That(canvas.transform.Find("HUD/Outcome"), Is.Not.Null);
+                Assert.That(canvas.transform.Find("DeploymentTileButton"), Is.Not.Null);
+                Assert.That(canvas.transform.Find("North"), Is.Not.Null);
+                Assert.That(canvas.transform.Find("East"), Is.Not.Null);
+                Assert.That(canvas.transform.Find("South"), Is.Not.Null);
+                Assert.That(canvas.transform.Find("West"), Is.Not.Null);
+
+                SerializedObject installer = new SerializedObject(battle.GetComponent<BattlePrototypeInstaller>());
+                foreach (string property in new[]
+                         { "drifterPrefab", "pathfinderPrefab", "enemyRoot", "agentRoot", "hud",
+                           "deploymentInput", "battleCamera", "deploymentTile" })
+                    Assert.That(installer.FindProperty(property).objectReferenceValue, Is.Not.Null, property);
+            }
+            finally
+            {
+                EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            }
         }
 
         [Test]

@@ -1,7 +1,7 @@
 {
   "name": "Bastion.Editor",
   "rootNamespace": "Bastion.Editor",
-  "references": ["Bastion.Core", "Bastion.Gameplay", "Bastion.Runtime"],
+  "references": ["Bastion.Core", "Bastion.Gameplay", "Bastion.Runtime", "Unity.UGUI"],
   "includePlatforms": ["Editor"],
   "excludePlatforms": [],
   "allowUnsafeCode": false,
