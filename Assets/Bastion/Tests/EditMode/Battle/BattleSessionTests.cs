@@ -213,6 +213,21 @@ namespace Bastion.Tests.EditMode.Battle
             Assert.That(passed.Position, Is.Not.EqualTo(positionBeforeReleasedSlot));
         }
 
+        [Test]
+        public void Tick_BlocksEnemyStoppedAtDeploymentNode()
+        {
+            BattleSession session = CreateSession();
+            Assert.That(session.TryQueueDeploy(new GridCoord(3, 2), GridDirection.West), Is.True);
+            session.Tick();
+            BattleEnemy enemy = session.SpawnEnemyForTests();
+            session.SetProgressForTests(enemy.Sequence, 3, 0.0);
+
+            session.Tick();
+
+            Assert.That(enemy.IsBlocked, Is.True);
+            Assert.That(enemy.Position, Is.EqualTo(BattleGrid.GetWorldCenter(session.Rules.DeploymentCell)));
+        }
+
         private static BattleSession CreateSession()
         {
             var path = new BattlePath("main", new[]

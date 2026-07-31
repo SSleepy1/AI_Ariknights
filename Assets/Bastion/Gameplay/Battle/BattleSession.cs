@@ -51,6 +51,7 @@ namespace Bastion.Gameplay.Battle
             ApplyDeployment();
             SpawnScheduledEnemy();
             ClearInvalidRelationships();
+            EstablishBlocksForEnemiesAtDeploymentNode();
             ResolvePathfinderAttack();
             ResolveDeaths();
             AdvanceAliveUnblockedEnemies();
@@ -93,6 +94,27 @@ namespace Bastion.Gameplay.Battle
                 if (!enemy.IsAlive || enemy.RuntimeState.State == EnemyMovementState.Reached)
                 {
                     enemy.IsBlocked = false;
+                }
+            }
+        }
+
+        private void EstablishBlocksForEnemiesAtDeploymentNode()
+        {
+            if (!State.Pathfinder.IsDeployed)
+            {
+                return;
+            }
+
+            for (int index = 0; index < State.Enemies.Count; index++)
+            {
+                BattleEnemy enemy = State.Enemies[index];
+                if (enemy.IsAlive && !enemy.IsBlocked &&
+                    enemy.RuntimeState.CurrentMoveNodeIndex == Rules.DeploymentNodeIndex &&
+                    enemy.RuntimeState.NextNodeIndex == Rules.DeploymentNodeIndex + 1 &&
+                    enemy.Position.Equals(BattleGrid.GetWorldCenter(Rules.DeploymentCell)) &&
+                    CountBlocks() < Rules.BlockCount)
+                {
+                    Block(enemy);
                 }
             }
         }
