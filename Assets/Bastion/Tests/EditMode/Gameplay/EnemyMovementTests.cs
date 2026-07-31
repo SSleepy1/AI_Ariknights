@@ -88,6 +88,48 @@ namespace Bastion.Tests.EditMode.Gameplay
         }
 
         [Test]
+        public void AdvanceUntilMoveNode_StopsWhenRequestedMoveNodeCompletes()
+        {
+            var path = new BattlePath("blocking-node", new[]
+            {
+                PathNode.Move(new Float2(0f, 0f)),
+                PathNode.Move(new Float2(0.25f, 0f)),
+                PathNode.Move(new Float2(1f, 0f))
+            });
+            var enemy = new EnemyRuntimeState(path, 3f);
+            var system = new EnemyMovementSystem();
+
+            bool stopped = system.AdvanceUntilMoveNode(enemy, 1.0 / 6.0, 1);
+
+            Assert.That(stopped, Is.True);
+            Assert.That(enemy.Position, Is.EqualTo(new Float2(0.25f, 0f)));
+            Assert.That(enemy.NextNodeIndex, Is.EqualTo(2));
+            Assert.That(enemy.State, Is.EqualTo(EnemyMovementState.Moving));
+        }
+
+        [Test]
+        public void AdvanceUntilMoveNode_DoesNotReturnToRequestedNodeAfterPassingIt()
+        {
+            var path = new BattlePath("passed-blocking-node", new[]
+            {
+                PathNode.Move(new Float2(0f, 0f)),
+                PathNode.Move(new Float2(0.25f, 0f)),
+                PathNode.Move(new Float2(1f, 0f))
+            });
+            var enemy = new EnemyRuntimeState(path, 1f);
+            var system = new EnemyMovementSystem();
+            Assert.That(system.AdvanceUntilMoveNode(enemy, 0.25, 1), Is.True);
+            Float2 positionAfterPassingNode = enemy.Position;
+
+            bool stopped = system.AdvanceUntilMoveNode(enemy, 0.25, 1);
+
+            Assert.That(stopped, Is.False);
+            Assert.That(enemy.Position.X, Is.GreaterThan(positionAfterPassingNode.X));
+            Assert.That(enemy.NextNodeIndex, Is.EqualTo(2));
+            Assert.That(enemy.State, Is.EqualTo(EnemyMovementState.Moving));
+        }
+
+        [Test]
         public void Advance_WaitsAtStopThenContinuesOnFollowingTick()
         {
             var path = new BattlePath("stop", new[]
