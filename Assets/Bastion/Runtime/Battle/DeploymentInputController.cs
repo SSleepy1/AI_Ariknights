@@ -42,8 +42,12 @@ namespace Bastion.Runtime.Battle
 
         public void BeginPlacement()
         {
-            if (_session == null || _session.State.Pathfinder.IsDeployed)
+            if (_session == null || _session.State.Outcome != BattleOutcome.Running ||
+                _session.State.Pathfinder.IsDeployed)
+            {
+                HideAll();
                 return;
+            }
 
             HideAll();
             ProjectPlacement();
@@ -72,7 +76,8 @@ namespace Bastion.Runtime.Battle
             if (!IsConfigured)
                 return;
 
-            if (_session != null && _session.State.Pathfinder.IsDeployed)
+            if (_session == null || _session.State.Outcome != BattleOutcome.Running ||
+                _session.State.Pathfinder.IsDeployed)
                 HideAll();
             else if (tileButton.gameObject.activeSelf)
                 ProjectPlacement();
@@ -117,16 +122,16 @@ namespace Bastion.Runtime.Battle
 
         private void ChooseDirection(GridDirection direction)
         {
-            if (_session == null)
+            if (_session == null ||
+                !_session.TryQueueDeploy(_session.Rules.DeploymentCell, direction))
                 return;
 
             ShowRange(direction);
-            _session.TryQueueDeploy(_session.Rules.DeploymentCell, direction);
         }
 
         internal void ShowRange(GridDirection direction)
         {
-            if (_session == null)
+            if (_session == null || _session.State.Outcome != BattleOutcome.Running)
                 return;
 
             GridCoord[] cells = _session.Rules.AttackRange.GetCells(_session.Rules.DeploymentCell, direction);

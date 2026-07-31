@@ -180,6 +180,56 @@ namespace Bastion.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator DeploymentUi_HidesAndStaysHiddenAfterBattleEnds()
+        {
+            BattleSession session = CreateSession();
+            GameObject root = new GameObject("TerminalDeploymentUi");
+            root.SetActive(false);
+            DeploymentInputController controller = root.AddComponent<DeploymentInputController>();
+            Button tile = CreateButton("Tile");
+            Button[] directions =
+                { CreateButton("North"), CreateButton("East"), CreateButton("South"), CreateButton("West") };
+            GameObject highlight = new GameObject("Highlight");
+            GameObject[] previews = { new GameObject("Range0"), new GameObject("Range1") };
+            SetField(controller, "tileButton", tile);
+            SetField(controller, "directionButtons", directions);
+            SetField(controller, "battleCamera", new GameObject("Camera").AddComponent<Camera>());
+            SetField(controller, "deploymentTile", new GameObject("DeploymentTile").transform);
+            SetField(controller, "highlight", highlight);
+            SetField(controller, "rangePreviews", previews);
+
+            root.SetActive(true);
+            controller.Bind(session);
+            controller.BeginPlacement();
+            tile.onClick.Invoke();
+            ExecuteEvents.Execute(directions[(int)GridDirection.West].gameObject,
+                new PointerEventData(new GameObject("EventSystem").AddComponent<EventSystem>()),
+                ExecuteEvents.pointerEnterHandler);
+            for (int index = 0; index < session.Rules.InitialLife; index++)
+            {
+                session.SpawnEnemyForTests();
+                session.LeakForTests(index);
+            }
+            session.Tick();
+            yield return null;
+
+            Assert.That(tile.gameObject.activeSelf, Is.False);
+            Assert.That(highlight.activeSelf, Is.False);
+            foreach (Button direction in directions) Assert.That(direction.gameObject.activeSelf, Is.False);
+            foreach (GameObject preview in previews) Assert.That(preview.activeSelf, Is.False);
+
+            controller.BeginPlacement();
+            directions[(int)GridDirection.West].onClick.Invoke();
+            Assert.That(tile.gameObject.activeSelf, Is.False);
+            foreach (GameObject preview in previews) Assert.That(preview.activeSelf, Is.False);
+            Object.Destroy(root);
+            Object.Destroy(tile.gameObject);
+            foreach (Button direction in directions) Object.Destroy(direction.gameObject);
+            Object.Destroy(highlight);
+            foreach (GameObject preview in previews) Object.Destroy(preview);
+        }
+
+        [UnityTest]
         public IEnumerator Disable_RemovesUiListenersAndStopsInstallerTicks()
         {
             GameObject runnerObject = new GameObject("Runner");
