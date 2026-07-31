@@ -51,12 +51,14 @@ namespace Bastion.Gameplay.Battle
     public sealed class BattleState
     {
         private readonly List<BattleEnemy> _enemies = new List<BattleEnemy>();
+        private readonly IReadOnlyList<BattleEnemy> _readOnlyEnemies;
 
         internal BattleState(BattleRules rules)
         {
             Life = rules.InitialLife;
             Outcome = BattleOutcome.Running;
             Pathfinder = new PathfinderRuntimeState();
+            _readOnlyEnemies = _enemies.AsReadOnly();
         }
 
         public long CurrentTick { get; internal set; }
@@ -64,7 +66,7 @@ namespace Bastion.Gameplay.Battle
         public int SpawnedEnemyCount { get; internal set; }
         public int SettledEnemyCount { get; internal set; }
         public BattleOutcome Outcome { get; internal set; }
-        public IReadOnlyList<BattleEnemy> Enemies => _enemies;
+        public IReadOnlyList<BattleEnemy> Enemies => _readOnlyEnemies;
         public PathfinderRuntimeState Pathfinder { get; }
     }
 

@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using Bastion.Core.Grid;
 using Bastion.Core.Math;
 using Bastion.Gameplay.Battle;
@@ -34,6 +36,32 @@ namespace Bastion.Tests.EditMode.Battle
             Assert.That(session.State.Pathfinder.Cell, Is.EqualTo(new GridCoord(3, 2)));
             Assert.That(session.State.Pathfinder.Facing, Is.EqualTo(GridDirection.West));
             Assert.That(session.State.CurrentTick, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void Enemies_DoesNotExposeMutableCollection()
+        {
+            BattleSession session = CreateSession();
+            var enemies = session.State.Enemies as IList<BattleEnemy>;
+
+            Assert.That(enemies, Is.Not.Null);
+            Assert.Throws<NotSupportedException>(() => enemies.Add(null));
+        }
+
+        [Test]
+        public void CreatePrototype_RejectsMisalignedDeploymentNode()
+        {
+            var path = new BattlePath("misaligned", new[]
+            {
+                PathNode.Move(new Float2(-5.25f, 2.25f)),
+                PathNode.Move(new Float2(-3.75f, 2.25f)),
+                PathNode.Move(new Float2(-2.25f, 0.75f)),
+                PathNode.Move(new Float2(0f, -0.75f)),
+                PathNode.Move(new Float2(0.75f, -2.25f))
+            });
+
+            ArgumentException exception = Assert.Throws<ArgumentException>(() => BattleRules.CreatePrototype(path));
+            Assert.That(exception.ParamName, Is.EqualTo("path"));
         }
 
         private static BattleSession CreateSession()

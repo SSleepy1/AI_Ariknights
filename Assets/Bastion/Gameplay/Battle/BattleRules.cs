@@ -42,7 +42,20 @@ namespace Bastion.Gameplay.Battle
 
         public static BattleRules CreatePrototype(BattlePath path)
         {
-            return new BattleRules(path ?? throw new ArgumentNullException(nameof(path)));
+            if (path == null)
+            {
+                throw new ArgumentNullException(nameof(path));
+            }
+
+            var rules = new BattleRules(path);
+            PathNode deploymentNode = path[rules.DeploymentNodeIndex];
+            if (deploymentNode.Kind != PathNodeKind.Move ||
+                !deploymentNode.Position.Equals(BattleGrid.GetWorldCenter(rules.DeploymentCell)))
+            {
+                throw new ArgumentException("Deployment node does not match the prototype deployment tile.", nameof(path));
+            }
+
+            return rules;
         }
     }
 }
