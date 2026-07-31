@@ -42,7 +42,6 @@ namespace Bastion.Runtime.Battle
             HideAll();
             ProjectPlacement();
             tileButton.gameObject.SetActive(true);
-            highlight.transform.position = tileButton.transform.position;
             highlight.SetActive(true);
         }
 
@@ -89,7 +88,7 @@ namespace Bastion.Runtime.Battle
         {
             Vector3 center = battleCamera.WorldToScreenPoint(deploymentTile.position);
             tileButton.transform.position = center;
-            highlight.transform.position = center;
+            highlight.transform.position = deploymentTile.position;
             directionButtons[(int)GridDirection.North].transform.position = center + Vector3.up * ArrowOffset;
             directionButtons[(int)GridDirection.East].transform.position = center + Vector3.right * ArrowOffset;
             directionButtons[(int)GridDirection.South].transform.position = center + Vector3.down * ArrowOffset;

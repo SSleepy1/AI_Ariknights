@@ -68,6 +68,7 @@ namespace Bastion.Tests.PlayMode
                 card.onClick.Invoke();
                 Assert.That(tile.gameObject.activeSelf, Is.True);
                 Assert.That(tile.transform.position, Is.EqualTo(camera.WorldToScreenPoint(deploymentTile.position)));
+                Assert.That(highlight.transform.position, Is.EqualTo(deploymentTile.position));
 
                 tile.onClick.Invoke();
                 Assert.That(north.gameObject.activeSelf, Is.True);
@@ -80,6 +81,7 @@ namespace Bastion.Tests.PlayMode
                 Vector3 projectedTile = camera.WorldToScreenPoint(deploymentTile.position);
                 Assert.That(tile.transform.position, Is.EqualTo(projectedTile));
                 Assert.That(west.transform.position, Is.EqualTo(projectedTile + Vector3.left * 64f));
+                Assert.That(highlight.transform.position, Is.EqualTo(deploymentTile.position));
 
                 ExecuteEvents.Execute(west.gameObject, new PointerEventData(eventSystem),
                     ExecuteEvents.pointerEnterHandler);
