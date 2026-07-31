@@ -86,7 +86,7 @@ namespace Bastion.Gameplay.Battle
             if (State.Outcome != BattleOutcome.Running ||
                 State.Pathfinder.IsDeployed ||
                 _pendingDeployment.HasValue ||
-                !BattleGrid.IsValidCell(cell) ||
+                cell != Rules.DeploymentCell ||
                 !Enum.IsDefined(typeof(GridDirection), direction))
             {
                 return false;

@@ -24,6 +24,7 @@ namespace Bastion.Tests.EditMode.Battle
             BattleSession session = CreateSession();
 
             Assert.That(session.TryQueueDeploy(new GridCoord(8, 2), GridDirection.West), Is.False);
+            Assert.That(session.TryQueueDeploy(new GridCoord(2, 2), GridDirection.West), Is.False);
             Assert.That(session.TryQueueDeploy(new GridCoord(3, 2), GridDirection.West), Is.True);
             Assert.That(session.TryQueueDeploy(new GridCoord(3, 2), GridDirection.North), Is.False);
 

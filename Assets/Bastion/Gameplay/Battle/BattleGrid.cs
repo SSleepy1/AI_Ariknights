@@ -6,16 +6,18 @@ namespace Bastion.Gameplay.Battle
     public static class BattleGrid
     {
         public const float CellSize = 1.5f;
+        public static readonly Float2 Minimum = new Float2(-6f, -4.5f);
 
         public static Float2 GetWorldCenter(GridCoord cell)
         {
-            return new Float2(-5.25f + CellSize * cell.X, -3.75f + CellSize * cell.Z);
+            return new Float2(Minimum.X + CellSize / 2f + CellSize * cell.X,
+                Minimum.Y + CellSize / 2f + CellSize * cell.Z);
         }
 
         public static GridCoord GetCell(Float2 worldPosition)
         {
-            int x = Clamp((int)System.Math.Floor((worldPosition.X + 6f) / CellSize), 0, 7);
-            int z = Clamp((int)System.Math.Floor((worldPosition.Y + 4.5f) / CellSize), 0, 5);
+            int x = Clamp((int)System.Math.Floor((worldPosition.X - Minimum.X) / CellSize), 0, 7);
+            int z = Clamp((int)System.Math.Floor((worldPosition.Y - Minimum.Y) / CellSize), 0, 5);
             return new GridCoord(x, z);
         }
 
