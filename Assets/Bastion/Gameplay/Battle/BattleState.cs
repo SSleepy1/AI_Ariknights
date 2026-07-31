@@ -1,0 +1,80 @@
+using System.Collections.Generic;
+using Bastion.Core.Grid;
+using Bastion.Gameplay.Enemies;
+
+namespace Bastion.Gameplay.Battle
+{
+    public enum BattleOutcome
+    {
+        Running,
+        Victory,
+        Defeat
+    }
+
+    public enum EnemySettlementState
+    {
+        Alive,
+        Dead,
+        Leaked
+    }
+
+    public sealed class BattleEnemy
+    {
+        internal BattleEnemy(int sequence, EnemyRuntimeState runtimeState, int currentHp)
+        {
+            Sequence = sequence;
+            RuntimeState = runtimeState;
+            CurrentHp = currentHp;
+            SettlementState = EnemySettlementState.Alive;
+        }
+
+        public int Sequence { get; }
+        public EnemyRuntimeState RuntimeState { get; }
+        public int CurrentHp { get; internal set; }
+        public EnemySettlementState SettlementState { get; internal set; }
+        public bool IsBlocked { get; internal set; }
+    }
+
+    public sealed class PathfinderRuntimeState
+    {
+        public bool IsDeployed { get; private set; }
+        public GridCoord Cell { get; private set; }
+        public GridDirection Facing { get; private set; }
+        public long NextAttackTick { get; private set; }
+
+        internal void Deploy(GridCoord cell, GridDirection facing, long nextAttackTick)
+        {
+            Cell = cell;
+            Facing = facing;
+            NextAttackTick = nextAttackTick;
+            IsDeployed = true;
+        }
+    }
+
+    public sealed class BattleState
+    {
+        private readonly List<BattleEnemy> _enemies = new List<BattleEnemy>();
+        private readonly IReadOnlyList<BattleEnemy> _readOnlyEnemies;
+
+        internal BattleState(BattleRules rules)
+        {
+            Life = rules.InitialLife;
+            Outcome = BattleOutcome.Running;
+            Pathfinder = new PathfinderRuntimeState();
+            _readOnlyEnemies = _enemies.AsReadOnly();
+        }
+
+        public long CurrentTick { get; internal set; }
+        public int Life { get; internal set; }
+        public int SpawnedEnemyCount { get; internal set; }
+        public int SettledEnemyCount { get; internal set; }
+        public BattleOutcome Outcome { get; internal set; }
+        public IReadOnlyList<BattleEnemy> Enemies => _readOnlyEnemies;
+        public PathfinderRuntimeState Pathfinder { get; }
+
+        internal void AddEnemy(BattleEnemy enemy)
+        {
+            _enemies.Add(enemy);
+        }
+    }
+}

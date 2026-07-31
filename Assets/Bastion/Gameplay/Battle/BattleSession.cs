@@ -1,77 +1,17 @@
 using System;
 using System.Collections.Generic;
 using Bastion.Core.Grid;
+using Bastion.Gameplay.Enemies;
 
 namespace Bastion.Gameplay.Battle
 {
-    public enum BattleOutcome
-    {
-        Running,
-        Victory,
-        Defeat
-    }
-
-    public enum EnemySettlementState
-    {
-        Alive,
-        Dead,
-        Leaked
-    }
-
-    public sealed class BattleEnemy
-    {
-        internal BattleEnemy(int sequence, int hitPoints)
-        {
-            Sequence = sequence;
-            HitPoints = hitPoints;
-            SettlementState = EnemySettlementState.Alive;
-        }
-
-        public int Sequence { get; }
-        public int HitPoints { get; internal set; }
-        public EnemySettlementState SettlementState { get; internal set; }
-    }
-
-    public sealed class PathfinderRuntimeState
-    {
-        public bool IsDeployed { get; private set; }
-        public GridCoord Cell { get; private set; }
-        public GridDirection Facing { get; private set; }
-        public long NextAttackTick { get; private set; }
-
-        internal void Deploy(GridCoord cell, GridDirection facing, long nextAttackTick)
-        {
-            Cell = cell;
-            Facing = facing;
-            NextAttackTick = nextAttackTick;
-            IsDeployed = true;
-        }
-    }
-
-    public sealed class BattleState
-    {
-        private readonly List<BattleEnemy> _enemies = new List<BattleEnemy>();
-        private readonly IReadOnlyList<BattleEnemy> _readOnlyEnemies;
-
-        internal BattleState(BattleRules rules)
-        {
-            Life = rules.InitialLife;
-            Outcome = BattleOutcome.Running;
-            Pathfinder = new PathfinderRuntimeState();
-            _readOnlyEnemies = _enemies.AsReadOnly();
-        }
-
-        public long CurrentTick { get; internal set; }
-        public int Life { get; internal set; }
-        public int SpawnedEnemyCount { get; internal set; }
-        public int SettledEnemyCount { get; internal set; }
-        public BattleOutcome Outcome { get; internal set; }
-        public IReadOnlyList<BattleEnemy> Enemies => _readOnlyEnemies;
-        public PathfinderRuntimeState Pathfinder { get; }
-    }
-
     public sealed class BattleSession
     {
+        private const double TickDuration = 1.0 / 30.0;
+
+        private readonly EnemyMovementSystem _movementSystem = new EnemyMovementSystem();
+        private readonly List<BattlePresentationResult> _tickResults =
+            new List<BattlePresentationResult>();
         private PendingDeployment? _pendingDeployment;
 
         public BattleSession(BattleRules rules)
@@ -106,8 +46,13 @@ namespace Bastion.Gameplay.Battle
             }
 
             State.CurrentTick++;
+            _tickResults.Clear();
             ApplyDeployment();
-            return Array.Empty<BattlePresentationResult>();
+            SpawnScheduledEnemy();
+            AdvanceAliveEnemies();
+            ResolveLeaks();
+            ResolveOutcome();
+            return _tickResults;
         }
 
         private void ApplyDeployment()
@@ -120,6 +65,67 @@ namespace Bastion.Gameplay.Battle
             PendingDeployment deployment = _pendingDeployment.Value;
             State.Pathfinder.Deploy(deployment.Cell, deployment.Direction, State.CurrentTick);
             _pendingDeployment = null;
+        }
+
+        private void SpawnScheduledEnemy()
+        {
+            while (State.SpawnedEnemyCount < Rules.EnemyCount &&
+                State.CurrentTick >= 1L + State.SpawnedEnemyCount * Rules.SpawnIntervalTicks)
+            {
+                int sequence = State.SpawnedEnemyCount;
+                var runtimeState = new EnemyRuntimeState(Rules.Path, Rules.EnemyMoveSpeed);
+                State.AddEnemy(new BattleEnemy(sequence, runtimeState, Rules.EnemyHitPoints));
+                State.SpawnedEnemyCount++;
+            }
+        }
+
+        private void AdvanceAliveEnemies()
+        {
+            for (int index = 0; index < State.Enemies.Count; index++)
+            {
+                BattleEnemy enemy = State.Enemies[index];
+                if (enemy.SettlementState == EnemySettlementState.Alive && !enemy.IsBlocked)
+                {
+                    _movementSystem.Advance(enemy.RuntimeState, TickDuration);
+                }
+            }
+        }
+
+        private void ResolveLeaks()
+        {
+            for (int index = 0; index < State.Enemies.Count; index++)
+            {
+                BattleEnemy enemy = State.Enemies[index];
+                if (enemy.SettlementState != EnemySettlementState.Alive ||
+                    enemy.RuntimeState.State != EnemyMovementState.Reached)
+                {
+                    continue;
+                }
+
+                enemy.SettlementState = EnemySettlementState.Leaked;
+                State.Life--;
+                State.SettledEnemyCount++;
+                _tickResults.Add(BattlePresentationResult.EnemyLeaked(enemy.Sequence, 1));
+            }
+        }
+
+        private void ResolveOutcome()
+        {
+            if (State.Life <= 0)
+            {
+                State.Life = 0;
+                State.Outcome = BattleOutcome.Defeat;
+            }
+            else if (State.SpawnedEnemyCount == Rules.EnemyCount &&
+                State.SettledEnemyCount == Rules.EnemyCount)
+            {
+                State.Outcome = BattleOutcome.Victory;
+            }
+
+            if (State.Outcome != BattleOutcome.Running)
+            {
+                _tickResults.Add(BattlePresentationResult.BattleEnded(State.Outcome));
+            }
         }
 
         private readonly struct PendingDeployment

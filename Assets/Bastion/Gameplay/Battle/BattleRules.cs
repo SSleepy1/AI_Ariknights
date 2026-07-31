@@ -16,7 +16,7 @@ namespace Bastion.Gameplay.Battle
             DeploymentNodeIndex = 3;
             DeploymentCell = new GridCoord(3, 2);
             EnemyHitPoints = 180;
-            EnemySpeed = 1.5f;
+            EnemyMoveSpeed = 1.5f;
             AttackDamage = 30;
             AttackIntervalTicks = 18;
             BlockCount = 2;
@@ -34,7 +34,7 @@ namespace Bastion.Gameplay.Battle
         public int DeploymentNodeIndex { get; }
         public GridCoord DeploymentCell { get; }
         public int EnemyHitPoints { get; }
-        public float EnemySpeed { get; }
+        public float EnemyMoveSpeed { get; }
         public int AttackDamage { get; }
         public int AttackIntervalTicks { get; }
         public int BlockCount { get; }
