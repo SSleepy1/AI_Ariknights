@@ -49,6 +49,42 @@ namespace Bastion.Tests.EditMode.Battle
         }
 
         [Test]
+        public void Tick_WithoutDeployment_LeaksThreeEnemiesAndEndsInDefeatOnce()
+        {
+            BattleSession session = CreateSession();
+            var battleEndedResults = new List<BattlePresentationResult>();
+
+            for (int tick = 0; tick <= 600; tick++)
+            {
+                IReadOnlyList<BattlePresentationResult> results = session.Tick();
+                for (int index = 0; index < results.Count; index++)
+                {
+                    if (results[index].Kind == BattlePresentationResultKind.BattleEnded)
+                    {
+                        battleEndedResults.Add(results[index]);
+                    }
+                }
+            }
+
+            Assert.That(session.State.Outcome, Is.EqualTo(BattleOutcome.Defeat));
+            Assert.That(session.State.Life, Is.EqualTo(0));
+            Assert.That(session.State.SettledEnemyCount, Is.EqualTo(3));
+            Assert.That(battleEndedResults, Has.Count.EqualTo(1));
+            Assert.That(battleEndedResults[0].Outcome, Is.EqualTo(BattleOutcome.Defeat));
+
+            long terminalTick = session.State.CurrentTick;
+            int terminalSpawnedCount = session.State.SpawnedEnemyCount;
+            IReadOnlyList<BattlePresentationResult> terminalResults = session.Tick();
+
+            Assert.That(terminalResults, Is.Empty);
+            Assert.That(session.State.CurrentTick, Is.EqualTo(terminalTick));
+            Assert.That(session.State.SpawnedEnemyCount, Is.EqualTo(terminalSpawnedCount));
+            Assert.That(session.State.SettledEnemyCount, Is.EqualTo(3));
+            Assert.That(session.State.Life, Is.EqualTo(0));
+            Assert.That(session.State.Outcome, Is.EqualTo(BattleOutcome.Defeat));
+        }
+
+        [Test]
         public void CreatePrototype_RejectsMisalignedDeploymentNode()
         {
             var path = new BattlePath("misaligned", new[]
