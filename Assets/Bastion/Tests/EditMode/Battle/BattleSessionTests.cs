@@ -85,6 +85,37 @@ namespace Bastion.Tests.EditMode.Battle
         }
 
         [Test]
+        public void Tick_ResultSnapshotIsReadOnlyAndSurvivesTheNextTick()
+        {
+            BattleSession session = CreateSession();
+            IReadOnlyList<BattlePresentationResult> first = null;
+
+            for (int tick = 0; tick <= 600; tick++)
+            {
+                IReadOnlyList<BattlePresentationResult> results = session.Tick();
+                if (results.Count > 0 &&
+                    results[0].Kind == BattlePresentationResultKind.EnemyLeaked)
+                {
+                    first = results;
+                    break;
+                }
+            }
+
+            Assert.That(first, Is.Not.Null);
+            int firstCount = first.Count;
+            BattlePresentationResultKind firstKind = first[0].Kind;
+            var mutableResults = first as IList<BattlePresentationResult>;
+
+            Assert.That(mutableResults, Is.Not.Null);
+            Assert.Throws<NotSupportedException>(() => mutableResults.Add(default));
+
+            session.Tick();
+
+            Assert.That(first, Has.Count.EqualTo(firstCount));
+            Assert.That(first[0].Kind, Is.EqualTo(firstKind));
+        }
+
+        [Test]
         public void CreatePrototype_RejectsMisalignedDeploymentNode()
         {
             var path = new BattlePath("misaligned", new[]

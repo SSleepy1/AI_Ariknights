@@ -52,7 +52,9 @@ namespace Bastion.Gameplay.Battle
             AdvanceAliveEnemies();
             ResolveLeaks();
             ResolveOutcome();
-            return _tickResults;
+            return _tickResults.Count == 0
+                ? Array.Empty<BattlePresentationResult>()
+                : Array.AsReadOnly(_tickResults.ToArray());
         }
 
         private void ApplyDeployment()
