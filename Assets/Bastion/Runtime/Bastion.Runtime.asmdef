@@ -3,7 +3,8 @@
     "rootNamespace": "Bastion.Runtime",
     "references": [
         "Bastion.Core",
-        "Bastion.Gameplay"
+        "Bastion.Gameplay",
+        "Unity.UGUI"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

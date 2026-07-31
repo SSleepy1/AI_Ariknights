@@ -37,6 +37,9 @@ namespace Bastion.Tests.PlayMode
             GameObject highlight = new GameObject("Highlight");
             GameObject[] previews = { new GameObject("Range0"), new GameObject("Range1") };
             Transform deploymentTile = new GameObject("DeploymentTile").transform;
+            Text life = CreateText("Life");
+            Text progress = CreateText("Progress");
+            Text outcome = CreateText("Outcome");
             Float2 deploymentCenter = BattleGrid.GetWorldCenter(session.Rules.DeploymentCell);
             deploymentTile.position = new Vector3(deploymentCenter.X, 0f, deploymentCenter.Y);
 
@@ -47,12 +50,18 @@ namespace Bastion.Tests.PlayMode
             SetField(controller, "highlight", highlight);
             SetField(controller, "rangePreviews", previews);
             SetField(hud, "cardButton", card);
+            SetField(hud, "lifeLabel", life);
+            SetField(hud, "progressLabel", progress);
+            SetField(hud, "outcomeLabel", outcome);
 
             try
             {
                 root.SetActive(true);
                 controller.Bind(session);
                 hud.Bind(session, controller);
+                Assert.That(life.text, Is.EqualTo("Life: 3"));
+                Assert.That(progress.text, Is.EqualTo("Wave: 0/5"));
+                Assert.That(outcome.text, Is.EqualTo("Battle: Running"));
 
                 card.onClick.Invoke();
                 Assert.That(tile.gameObject.activeSelf, Is.True);
@@ -81,6 +90,7 @@ namespace Bastion.Tests.PlayMode
                 Assert.That(session.State.Pathfinder.IsDeployed, Is.True);
                 Assert.That(session.State.Pathfinder.Facing, Is.EqualTo(GridDirection.West));
                 Assert.That(card.interactable, Is.False);
+                Assert.That(progress.text, Is.EqualTo("Wave: 1/5"));
                 Assert.That(tile.gameObject.activeSelf, Is.False);
                 Assert.That(west.gameObject.activeSelf, Is.False);
                 Assert.That(previews[0].activeSelf, Is.False);
@@ -99,6 +109,80 @@ namespace Bastion.Tests.PlayMode
                 Object.Destroy(previews[0]);
                 Object.Destroy(previews[1]);
                 Object.Destroy(deploymentTile.gameObject);
+                Object.Destroy(life.gameObject);
+                Object.Destroy(progress.gameObject);
+                Object.Destroy(outcome.gameObject);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator Disable_RemovesUiListenersAndStopsInstallerTicks()
+        {
+            GameObject runnerObject = new GameObject("Runner");
+            BattleRunner runner = runnerObject.AddComponent<BattleRunner>();
+            runner.Initialize();
+            GameObject installerObject = new GameObject("Installer");
+            installerObject.SetActive(false);
+            BattlePrototypeInstaller installer = installerObject.AddComponent<BattlePrototypeInstaller>();
+            GameObject uiRoot = new GameObject("Ui");
+            uiRoot.SetActive(false);
+            DeploymentInputController controller = uiRoot.AddComponent<DeploymentInputController>();
+            BattleHudPresenter hud = uiRoot.AddComponent<BattleHudPresenter>();
+            Camera camera = new GameObject("Camera").AddComponent<Camera>();
+            Transform deploymentTile = new GameObject("DeploymentTile").transform;
+            Button card = CreateButton("Card");
+            Button tile = CreateButton("Tile");
+            Button[] directions =
+                { CreateButton("North"), CreateButton("East"), CreateButton("South"), CreateButton("West") };
+            GameObject highlight = new GameObject("Highlight");
+            GameObject[] previews = { new GameObject("Range0"), new GameObject("Range1") };
+            SetField(controller, "tileButton", tile);
+            SetField(controller, "directionButtons", directions);
+            SetField(controller, "battleCamera", camera);
+            SetField(controller, "deploymentTile", deploymentTile);
+            SetField(controller, "highlight", highlight);
+            SetField(controller, "rangePreviews", previews);
+            SetField(hud, "cardButton", card);
+            SetField(hud, "lifeLabel", CreateText("Life"));
+            SetField(hud, "progressLabel", CreateText("Progress"));
+            SetField(hud, "outcomeLabel", CreateText("Outcome"));
+            SetField(installer, "enemyRoot", new GameObject("EnemyRoot").transform);
+            SetField(installer, "agentRoot", new GameObject("AgentRoot").transform);
+            SetField(installer, "drifterPrefab", new GameObject("DrifterPrefab"));
+            SetField(installer, "pathfinderPrefab", new GameObject("PathfinderPrefab"));
+            ConfigureInstaller(installer, hud, controller, camera, deploymentTile);
+
+            try
+            {
+                uiRoot.SetActive(true);
+                installerObject.SetActive(true);
+                yield return null;
+                BattleSession session = GetField<BattleSession>(installer, "_session");
+
+                uiRoot.SetActive(false);
+                card.onClick.Invoke();
+                tile.onClick.Invoke();
+                directions[(int)GridDirection.West].onClick.Invoke();
+                session.Tick();
+                Assert.That(session.State.Pathfinder.IsDeployed, Is.False);
+
+                installer.enabled = false;
+                long stoppedTick = session.State.CurrentTick;
+                yield return new WaitForSecondsRealtime(0.1f);
+                Assert.That(session.State.CurrentTick, Is.EqualTo(stoppedTick));
+            }
+            finally
+            {
+                Object.Destroy(installerObject);
+                Object.Destroy(runnerObject);
+                Object.Destroy(uiRoot);
+                Object.Destroy(camera.gameObject);
+                Object.Destroy(deploymentTile.gameObject);
+                Object.Destroy(card.gameObject);
+                Object.Destroy(tile.gameObject);
+                foreach (Button direction in directions) Object.Destroy(direction.gameObject);
+                Object.Destroy(highlight);
+                foreach (GameObject preview in previews) Object.Destroy(preview);
             }
         }
 
@@ -134,7 +218,7 @@ namespace Bastion.Tests.PlayMode
         public IEnumerator Installer_DisablesItselfWhenCombatReferencesAreMissing()
         {
             LogAssert.Expect(LogType.Error,
-                "BattlePrototypeInstaller requires enemy root, agent root, Drifter prefab, and Pathfinder prefab.");
+                "BattlePrototypeInstaller requires combat prefabs, roots, HUD, deployment input, camera, and deployment tile.");
             var gameObject = new GameObject("InstallerTest");
             gameObject.AddComponent<BattlePrototypeInstaller>();
 
@@ -161,6 +245,7 @@ namespace Bastion.Tests.PlayMode
             SetField(installer, "agentRoot", agentRoot.transform);
             SetField(installer, "drifterPrefab", drifterPrefab);
             SetField(installer, "pathfinderPrefab", pathfinderPrefab);
+            ConfigureInstallerUi(installer);
 
             try
             {
@@ -203,6 +288,7 @@ namespace Bastion.Tests.PlayMode
             SetField(installer, "agentRoot", agentRoot.transform);
             SetField(installer, "drifterPrefab", drifterPrefab);
             SetField(installer, "pathfinderPrefab", pathfinderPrefab);
+            ConfigureInstallerUi(installer);
 
             try
             {
@@ -227,6 +313,36 @@ namespace Bastion.Tests.PlayMode
         private static Button CreateButton(string name)
         {
             return new GameObject(name, typeof(RectTransform), typeof(Button)).GetComponent<Button>();
+        }
+
+        private static Text CreateText(string name)
+        {
+            return new GameObject(name, typeof(RectTransform), typeof(CanvasRenderer), typeof(Text))
+                .GetComponent<Text>();
+        }
+
+        private static void ConfigureInstallerUi(BattlePrototypeInstaller installer)
+        {
+            GameObject ui = new GameObject("InstallerUi");
+            ui.SetActive(false);
+            DeploymentInputController controller = ui.AddComponent<DeploymentInputController>();
+            BattleHudPresenter hud = ui.AddComponent<BattleHudPresenter>();
+            SetField(hud, "cardButton", CreateButton("InstallerCard"));
+            SetField(hud, "lifeLabel", CreateText("InstallerLife"));
+            SetField(hud, "progressLabel", CreateText("InstallerProgress"));
+            SetField(hud, "outcomeLabel", CreateText("InstallerOutcome"));
+            ConfigureInstaller(installer, hud, controller,
+                new GameObject("InstallerCamera").AddComponent<Camera>(),
+                new GameObject("InstallerDeploymentTile").transform);
+        }
+
+        private static void ConfigureInstaller(BattlePrototypeInstaller installer, BattleHudPresenter hud,
+            DeploymentInputController controller, Camera camera, Transform deploymentTile)
+        {
+            SetField(installer, "hud", hud);
+            SetField(installer, "deploymentInput", controller);
+            SetField(installer, "battleCamera", camera);
+            SetField(installer, "deploymentTile", deploymentTile);
         }
 
         private static BattleSession CreateSession()

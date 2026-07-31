@@ -19,6 +19,10 @@ namespace Bastion.Runtime.Enemies
         [SerializeField] private GameObject pathfinderPrefab;
         [SerializeField] private Transform enemyRoot;
         [SerializeField] private Transform agentRoot;
+        [SerializeField] private BattleHudPresenter hud;
+        [SerializeField] private DeploymentInputController deploymentInput;
+        [SerializeField] private Camera battleCamera;
+        [SerializeField] private Transform deploymentTile;
         [SerializeField] private float worldY = 0.2f;
 
         private readonly Dictionary<int, EnemyView> _enemyViews = new Dictionary<int, EnemyView>();
@@ -37,9 +41,10 @@ namespace Bastion.Runtime.Enemies
                 return;
             }
             _instance = this;
-            if (enemyRoot == null || agentRoot == null || drifterPrefab == null || pathfinderPrefab == null)
+            if (enemyRoot == null || agentRoot == null || drifterPrefab == null || pathfinderPrefab == null ||
+                hud == null || deploymentInput == null || battleCamera == null || deploymentTile == null)
             {
-                Debug.LogError("BattlePrototypeInstaller requires enemy root, agent root, Drifter prefab, and Pathfinder prefab.", this);
+                Debug.LogError("BattlePrototypeInstaller requires combat prefabs, roots, HUD, deployment input, camera, and deployment tile.", this);
                 enabled = false;
                 return;
             }
@@ -62,6 +67,8 @@ namespace Bastion.Runtime.Enemies
             {
                 _runner = runners[0];
                 _session = new BattleSession(BattleRules.CreatePrototype(CreateDemoPath()));
+                deploymentInput.Bind(_session, battleCamera, deploymentTile);
+                hud.Bind(_session, deploymentInput);
                 _runner.Tick += OnBattleTick;
             }
             catch
@@ -142,6 +149,8 @@ namespace Bastion.Runtime.Enemies
 
         private void CleanupRuntime()
         {
+            if (hud != null) hud.Unbind();
+            if (deploymentInput != null) deploymentInput.Unbind();
             if (_runner != null)
                 _runner.Tick -= OnBattleTick;
             foreach (EnemyView view in _enemyViews.Values)

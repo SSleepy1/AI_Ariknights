@@ -9,6 +9,7 @@ using Bastion.Runtime.Enemies;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
+using UnityEngine.UI;
 using Object = UnityEngine.Object;
 
 namespace Bastion.Tests.PlayMode
@@ -91,6 +92,18 @@ namespace Bastion.Tests.PlayMode
             SetField(installer, "agentRoot", new GameObject("AgentRoot").transform);
             SetField(installer, "drifterPrefab", new GameObject("DrifterPrefab"));
             SetField(installer, "pathfinderPrefab", new GameObject("PathfinderPrefab"));
+            var uiObject = new GameObject("Ui");
+            uiObject.SetActive(false);
+            var hud = uiObject.AddComponent<BattleHudPresenter>();
+            var input = uiObject.AddComponent<DeploymentInputController>();
+            SetField(hud, "cardButton", CreateButton("Card"));
+            SetField(hud, "lifeLabel", CreateText("Life"));
+            SetField(hud, "progressLabel", CreateText("Progress"));
+            SetField(hud, "outcomeLabel", CreateText("Outcome"));
+            SetField(installer, "hud", hud);
+            SetField(installer, "deploymentInput", input);
+            SetField(installer, "battleCamera", new GameObject("Camera").AddComponent<Camera>());
+            SetField(installer, "deploymentTile", new GameObject("DeploymentTile").transform);
             installerObject.SetActive(true);
             yield return null;
             installer.enabled = false;
@@ -100,10 +113,21 @@ namespace Bastion.Tests.PlayMode
             Object.Destroy(runnerObject);
         }
 
-        private static void SetField<T>(BattlePrototypeInstaller installer, string name, T value)
+        private static Button CreateButton(string name)
         {
-            typeof(BattlePrototypeInstaller).GetField(name,
-                BindingFlags.Instance | BindingFlags.NonPublic).SetValue(installer, value);
+            return new GameObject(name, typeof(RectTransform), typeof(Button)).GetComponent<Button>();
+        }
+
+        private static Text CreateText(string name)
+        {
+            return new GameObject(name, typeof(RectTransform), typeof(CanvasRenderer), typeof(Text))
+                .GetComponent<Text>();
+        }
+
+        private static void SetField<T>(object target, string name, T value)
+        {
+            target.GetType().GetField(name,
+                BindingFlags.Instance | BindingFlags.NonPublic).SetValue(target, value);
         }
     }
 }
