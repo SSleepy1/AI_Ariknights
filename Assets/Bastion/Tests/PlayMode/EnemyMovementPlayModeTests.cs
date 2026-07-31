@@ -100,10 +100,19 @@ namespace Bastion.Tests.PlayMode
             SetField(hud, "lifeLabel", CreateText("Life"));
             SetField(hud, "progressLabel", CreateText("Progress"));
             SetField(hud, "outcomeLabel", CreateText("Outcome"));
+            Camera camera = new GameObject("Camera").AddComponent<Camera>();
+            Transform tile = new GameObject("DeploymentTile").transform;
+            SetField(input, "tileButton", CreateButton("Tile"));
+            SetField(input, "directionButtons", new[]
+                { CreateButton("North"), CreateButton("East"), CreateButton("South"), CreateButton("West") });
+            SetField(input, "battleCamera", camera);
+            SetField(input, "deploymentTile", tile);
+            SetField(input, "highlight", new GameObject("Highlight"));
+            SetField(input, "rangePreviews", new[] { new GameObject("Range0"), new GameObject("Range1") });
             SetField(installer, "hud", hud);
             SetField(installer, "deploymentInput", input);
-            SetField(installer, "battleCamera", new GameObject("Camera").AddComponent<Camera>());
-            SetField(installer, "deploymentTile", new GameObject("DeploymentTile").transform);
+            SetField(installer, "battleCamera", camera);
+            SetField(installer, "deploymentTile", tile);
             installerObject.SetActive(true);
             yield return null;
             installer.enabled = false;

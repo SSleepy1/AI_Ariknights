@@ -20,6 +20,12 @@ namespace Bastion.Runtime.Battle
 
         private BattleSession _session;
 
+        public bool IsConfigured => tileButton != null && battleCamera != null && deploymentTile != null &&
+            highlight != null && directionButtons != null && directionButtons.Length == 4 &&
+            Array.TrueForAll(directionButtons, button => button != null) &&
+            rangePreviews != null && rangePreviews.Length == 2 &&
+            Array.TrueForAll(rangePreviews, preview => preview != null);
+
         public void Bind(BattleSession session, Camera camera = null, Transform tile = null)
         {
             _session = session ?? throw new ArgumentNullException(nameof(session));

@@ -54,6 +54,12 @@ namespace Bastion.Runtime.Enemies
                 enabled = false;
                 return;
             }
+            if (!deploymentInput.IsConfigured || !hud.IsConfigured)
+            {
+                Debug.LogError("BattlePrototypeInstaller requires configured deployment input and HUD references.", this);
+                enabled = false;
+                return;
+            }
 
             BattleRunner[] runners = FindObjectsOfType<BattleRunner>();
             if (runners.Length != 1 || !runners[0].isActiveAndEnabled || !runners[0].IsInitialized || runners[0].IsFaulted)

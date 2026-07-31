@@ -293,6 +293,37 @@ namespace Bastion.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator Installer_DisablesItselfWhenCombatUiReferencesAreMissing()
+        {
+            LogAssert.Expect(LogType.Error,
+                "BattlePrototypeInstaller requires configured deployment input and HUD references.");
+            GameObject runnerObject = new GameObject("Runner");
+            runnerObject.AddComponent<BattleRunner>().Initialize();
+            GameObject uiObject = new GameObject("Ui");
+            uiObject.SetActive(false);
+            DeploymentInputController controller = uiObject.AddComponent<DeploymentInputController>();
+            BattleHudPresenter hud = uiObject.AddComponent<BattleHudPresenter>();
+            GameObject installerObject = new GameObject("Installer");
+            installerObject.SetActive(false);
+            BattlePrototypeInstaller installer = installerObject.AddComponent<BattlePrototypeInstaller>();
+            SetField(installer, "enemyRoot", new GameObject("EnemyRoot").transform);
+            SetField(installer, "agentRoot", new GameObject("AgentRoot").transform);
+            SetField(installer, "drifterPrefab", new GameObject("DrifterPrefab"));
+            SetField(installer, "pathfinderPrefab", new GameObject("PathfinderPrefab"));
+            ConfigureInstaller(installer, hud, controller,
+                new GameObject("Camera").AddComponent<Camera>(),
+                new GameObject("DeploymentTile").transform);
+
+            installerObject.SetActive(true);
+            yield return null;
+
+            Assert.That(installer.enabled, Is.False);
+            Object.Destroy(installerObject);
+            Object.Destroy(runnerObject);
+            Object.Destroy(uiObject);
+        }
+
+        [UnityTest]
         public IEnumerator Installer_DoesNotCreateViewForSettledEnemy()
         {
             GameObject runnerObject = new GameObject("Runner");
@@ -395,9 +426,20 @@ namespace Bastion.Tests.PlayMode
             SetField(hud, "lifeLabel", CreateText("InstallerLife"));
             SetField(hud, "progressLabel", CreateText("InstallerProgress"));
             SetField(hud, "outcomeLabel", CreateText("InstallerOutcome"));
-            ConfigureInstaller(installer, hud, controller,
-                new GameObject("InstallerCamera").AddComponent<Camera>(),
-                new GameObject("InstallerDeploymentTile").transform);
+            Camera camera = new GameObject("InstallerCamera").AddComponent<Camera>();
+            Transform tile = new GameObject("InstallerDeploymentTile").transform;
+            SetField(controller, "tileButton", CreateButton("InstallerTile"));
+            SetField(controller, "directionButtons", new[]
+            {
+                CreateButton("InstallerNorth"), CreateButton("InstallerEast"),
+                CreateButton("InstallerSouth"), CreateButton("InstallerWest")
+            });
+            SetField(controller, "battleCamera", camera);
+            SetField(controller, "deploymentTile", tile);
+            SetField(controller, "highlight", new GameObject("InstallerHighlight"));
+            SetField(controller, "rangePreviews", new[]
+                { new GameObject("InstallerRange0"), new GameObject("InstallerRange1") });
+            ConfigureInstaller(installer, hud, controller, camera, tile);
         }
 
         private static void ConfigureInstaller(BattlePrototypeInstaller installer, BattleHudPresenter hud,

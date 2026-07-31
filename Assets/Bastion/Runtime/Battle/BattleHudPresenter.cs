@@ -15,6 +15,9 @@ namespace Bastion.Runtime.Battle
         private BattleSession _session;
         private DeploymentInputController _deploymentInput;
 
+        public bool IsConfigured => lifeLabel != null && progressLabel != null && outcomeLabel != null &&
+            cardButton != null;
+
         public void Bind(BattleSession session, DeploymentInputController deploymentInput)
         {
             _session = session ?? throw new ArgumentNullException(nameof(session));
