@@ -177,9 +177,9 @@ namespace Bastion.Tests.EditMode.Battle
             BattleEnemy blocked = session.SpawnEnemyForTests();
             BattleEnemy closer = session.SpawnEnemyForTests();
             BattleEnemy farther = session.SpawnEnemyForTests();
-            session.SetProgressForTests(blocked.Sequence, 2, 1.5);
-            session.SetProgressForTests(closer.Sequence, 2, 1.8);
-            session.SetProgressForTests(farther.Sequence, 2, 1.2);
+            session.SetProgressForTests(blocked.Sequence, 3, 0.0);
+            session.SetProgressForTests(closer.Sequence, 3, 0.6);
+            session.SetProgressForTests(farther.Sequence, 3, 0.3);
             session.BlockForTests(blocked.Sequence);
 
             Assert.That(session.SelectTargetForTests().Sequence, Is.EqualTo(blocked.Sequence));
@@ -187,19 +187,42 @@ namespace Bastion.Tests.EditMode.Battle
             session.ApplyDamageForTests(blocked.Sequence, 999);
             Assert.That(session.SelectTargetForTests().Sequence, Is.EqualTo(closer.Sequence));
 
-            session.SetProgressForTests(farther.Sequence, 2, 1.8);
+            session.SetProgressForTests(farther.Sequence, 3, 0.6);
             Assert.That(session.SelectTargetForTests().Sequence, Is.EqualTo(closer.Sequence));
+        }
+
+        [Test]
+        public void Tick_DoesNotBlockEnemyThatPassedDeploymentWhileCapacityWasFull()
+        {
+            BattleSession session = CreateSession();
+            Assert.That(session.TryQueueDeploy(new GridCoord(3, 2), GridDirection.West), Is.True);
+            session.Tick();
+
+            BattleEnemy first = session.SpawnEnemyForTests();
+            BattleEnemy second = session.SpawnEnemyForTests();
+            BattleEnemy passed = session.SpawnEnemyForTests();
+            session.BlockForTests(first.Sequence);
+            session.BlockForTests(second.Sequence);
+            session.SetProgressForTests(passed.Sequence, 3, 1.0);
+            Float2 positionBeforeReleasedSlot = passed.Position;
+
+            session.ApplyDamageForTests(first.Sequence, 999);
+            session.Tick();
+
+            Assert.That(passed.IsBlocked, Is.False);
+            Assert.That(passed.Position, Is.Not.EqualTo(positionBeforeReleasedSlot));
         }
 
         private static BattleSession CreateSession()
         {
             var path = new BattlePath("main", new[]
             {
-                PathNode.Move(new Float2(-5.25f, 2.25f)),
-                PathNode.Move(new Float2(-3.75f, 2.25f)),
-                PathNode.Move(new Float2(-2.25f, 0.75f)),
+                PathNode.Move(new Float2(-6f, -0.75f)),
+                PathNode.Move(new Float2(-1.5f, -0.75f)),
+                PathNode.Stop(new Float2(-1.5f, -0.75f), 1f),
                 PathNode.Move(new Float2(-0.75f, -0.75f)),
-                PathNode.Move(new Float2(0.75f, -2.25f))
+                PathNode.Move(new Float2(-0.75f, 0.75f)),
+                PathNode.Move(new Float2(6f, 0.75f))
             });
 
             return new BattleSession(BattleRules.CreatePrototype(path));
