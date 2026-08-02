@@ -1,10 +1,13 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
+using System.IO;
 using System.Reflection;
 using Bastion.Core.Grid;
 using Bastion.Core.Math;
 using Bastion.Core.Time;
 using Bastion.Gameplay.Battle;
+using Bastion.Gameplay.Enemies;
 using Bastion.Gameplay.Pathing;
 using Bastion.Runtime.Battle;
 using Bastion.Runtime.Bootstrap;
@@ -344,6 +347,230 @@ namespace Bastion.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator PathfinderView_PlayAttackMovesVisualRootAndRestoresAuthoredPose()
+        {
+            var state = new PathfinderRuntimeState();
+            state.Deploy(new GridCoord(3, 2), GridDirection.West, 0);
+            var root = new GameObject("PathfinderViewTest");
+            var visualRoot = new GameObject("VisualRoot").transform;
+            visualRoot.SetParent(root.transform, false);
+            var authoredLocalPosition = new Vector3(0.07f, 0.11f, -0.05f);
+            visualRoot.localPosition = authoredLocalPosition;
+            var view = root.AddComponent<PathfinderView>();
+
+            try
+            {
+                view.Bind(state, 0.4f);
+                Float2 center = BattleGrid.GetWorldCenter(state.Cell);
+                var expectedRootPosition = new Vector3(center.X, 0.4f, center.Y);
+                Vector3 authoredWorldPosition = visualRoot.position;
+                float peakDistance = 0f;
+                float elapsed = 0f;
+
+                view.PlayAttack();
+                while (elapsed < 0.16f)
+                {
+                    yield return null;
+                    elapsed += Time.unscaledDeltaTime;
+                    Assert.That(root.transform.position, Is.EqualTo(expectedRootPosition));
+                    peakDistance = Mathf.Max(peakDistance,
+                        Vector3.Distance(visualRoot.position, authoredWorldPosition));
+                }
+
+                yield return null;
+
+                Assert.That(root.transform.position, Is.EqualTo(expectedRootPosition));
+                Assert.That(peakDistance, Is.EqualTo(0.18f).Within(0.01f));
+                Assert.That(Vector3.Distance(visualRoot.localPosition, authoredLocalPosition),
+                    Is.LessThanOrEqualTo(0.01f));
+            }
+            finally
+            {
+                Object.Destroy(root);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator EnemyView_PresentDamageRecoilsFlashesAndRestoresEmptyIndexedBlock()
+        {
+            EnemyRuntimeState state = CreateEnemyRuntimeState();
+            GameObject root = new GameObject("EnemyViewDamageTest");
+            Transform visualRoot = new GameObject("VisualRoot").transform;
+            visualRoot.SetParent(root.transform, false);
+            Vector3 authoredLocalPosition = new Vector3(0.03f, 0.08f, -0.04f);
+            visualRoot.localPosition = authoredLocalPosition;
+            GameObject mesh = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            mesh.transform.SetParent(visualRoot, false);
+            Renderer renderer = mesh.GetComponent<Renderer>();
+            Shader shader = Shader.Find("Universal Render Pipeline/Lit");
+            Assert.That(shader, Is.Not.Null);
+            var material = new Material(shader) { color = new Color(0.2f, 0.35f, 0.5f, 1f) };
+            renderer.sharedMaterial = material;
+            var view = root.AddComponent<EnemyView>();
+
+            try
+            {
+                view.Bind(state, 0.2f);
+                Vector3 logicalPosition = root.transform.position;
+                Vector3 authoredWorldPosition = visualRoot.position;
+                float peakRecoil = 0f;
+                float closestWhiteDistance = float.PositiveInfinity;
+                float elapsed = 0f;
+                int baseColorId = Shader.PropertyToID("_BaseColor");
+                var displayedBlock = new MaterialPropertyBlock();
+
+                InvokePresentDamage(view, Vector3.right);
+                while (elapsed < 0.14f)
+                {
+                    yield return null;
+                    elapsed += Time.unscaledDeltaTime;
+                    Assert.That(root.transform.position, Is.EqualTo(logicalPosition));
+                    peakRecoil = Mathf.Max(peakRecoil,
+                        Vector3.Distance(visualRoot.position, authoredWorldPosition));
+                    renderer.GetPropertyBlock(displayedBlock, 0);
+                    Color displayedColor = displayedBlock.GetColor(baseColorId);
+                    closestWhiteDistance = Mathf.Min(closestWhiteDistance,
+                        MaximumColorChannelDistance(displayedColor, Color.white));
+                }
+
+                yield return null;
+
+                Assert.That(peakRecoil, Is.EqualTo(0.12f).Within(0.01f));
+                Assert.That(closestWhiteDistance, Is.LessThanOrEqualTo(0.01f));
+                Assert.That(Vector3.Distance(visualRoot.localPosition, authoredLocalPosition),
+                    Is.LessThanOrEqualTo(0.01f));
+                var restoredBlock = new MaterialPropertyBlock();
+                renderer.GetPropertyBlock(restoredBlock, 0);
+                Assert.That(restoredBlock.isEmpty, Is.True);
+            }
+            finally
+            {
+                Object.Destroy(root);
+                Object.Destroy(material);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator EnemyView_RepeatedDamageRestartsAndRestoresSavedIndexedBlock()
+        {
+            EnemyRuntimeState state = CreateEnemyRuntimeState();
+            GameObject root = new GameObject("EnemyViewRepeatedDamageTest");
+            Transform visualRoot = new GameObject("VisualRoot").transform;
+            visualRoot.SetParent(root.transform, false);
+            Vector3 authoredLocalPosition = new Vector3(-0.02f, 0.06f, 0.05f);
+            visualRoot.localPosition = authoredLocalPosition;
+            GameObject mesh = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            mesh.transform.SetParent(visualRoot, false);
+            Renderer renderer = mesh.GetComponent<Renderer>();
+            Shader shader = Shader.Find("Universal Render Pipeline/Lit");
+            Assert.That(shader, Is.Not.Null);
+            var material = new Material(shader);
+            renderer.sharedMaterial = material;
+            int baseColorId = Shader.PropertyToID("_BaseColor");
+            int smoothnessId = Shader.PropertyToID("_Smoothness");
+            var originalBlock = new MaterialPropertyBlock();
+            var originalColor = new Color(0.18f, 0.42f, 0.67f, 0.9f);
+            originalBlock.SetColor(baseColorId, originalColor);
+            originalBlock.SetFloat(smoothnessId, 0.37f);
+            renderer.SetPropertyBlock(originalBlock, 0);
+            var view = root.AddComponent<EnemyView>();
+
+            try
+            {
+                view.Bind(state, 0.2f);
+                InvokePresentDamage(view, Vector3.right);
+                yield return new WaitForSecondsRealtime(0.07f);
+                Assert.That(visualRoot.localPosition, Is.Not.EqualTo(authoredLocalPosition));
+
+                InvokePresentDamage(view, Vector3.right);
+                float deadline = Time.realtimeSinceStartup + 0.5f;
+                while (view.IsDamagePlaying && Time.realtimeSinceStartup < deadline)
+                    yield return null;
+
+                Assert.That(view.IsDamagePlaying, Is.False);
+                Assert.That(Vector3.Distance(visualRoot.localPosition, authoredLocalPosition),
+                    Is.LessThanOrEqualTo(0.01f));
+                var restoredBlock = new MaterialPropertyBlock();
+                renderer.GetPropertyBlock(restoredBlock, 0);
+                Assert.That(restoredBlock.isEmpty, Is.False);
+                Assert.That(MaximumColorChannelDistance(
+                    restoredBlock.GetColor(baseColorId), originalColor), Is.LessThanOrEqualTo(0.01f));
+                Assert.That(restoredBlock.GetFloat(smoothnessId), Is.EqualTo(0.37f).Within(0.001f));
+
+                InvokePresentDamage(view, Vector3.right);
+                float replayElapsed = 0f;
+                float replayClosestWhiteDistance = float.PositiveInfinity;
+                while (replayElapsed < 0.14f)
+                {
+                    yield return null;
+                    replayElapsed += Time.unscaledDeltaTime;
+                    var replayBlock = new MaterialPropertyBlock();
+                    renderer.GetPropertyBlock(replayBlock, 0);
+                    replayClosestWhiteDistance = Mathf.Min(replayClosestWhiteDistance,
+                        MaximumColorChannelDistance(replayBlock.GetColor(baseColorId), Color.white));
+                }
+                Assert.That(replayClosestWhiteDistance, Is.LessThanOrEqualTo(0.01f));
+            }
+            finally
+            {
+                Object.Destroy(root);
+                Object.Destroy(material);
+            }
+        }
+
+        [Test]
+        public void Installer_RoutesDamageFeedbackWithoutFurtherDomainMutation()
+        {
+            BattleSession session = CreateSession();
+            Assert.That(session.TryQueueDeploy(session.Rules.DeploymentCell, GridDirection.West), Is.True);
+            session.Tick();
+            BattleEnemy target = session.State.Enemies[0];
+            session.SetProgressForTests(target.Sequence, session.Rules.DeploymentNodeIndex, 0.0);
+            session.BlockForTests(target.Sequence);
+
+            GameObject installerObject = new GameObject("DamagePresentationInstaller");
+            installerObject.SetActive(false);
+            BattlePrototypeInstaller installer = installerObject.AddComponent<BattlePrototypeInstaller>();
+            GameObject pathfinderObject = new GameObject("PathfinderView");
+            new GameObject("VisualRoot").transform.SetParent(pathfinderObject.transform, false);
+            PathfinderView pathfinderView = pathfinderObject.AddComponent<PathfinderView>();
+            pathfinderView.Bind(session.State.Pathfinder, 0.2f);
+            GameObject enemyObject = new GameObject("EnemyView");
+            new GameObject("VisualRoot").transform.SetParent(enemyObject.transform, false);
+            EnemyView enemyView = enemyObject.AddComponent<EnemyView>();
+            enemyView.Bind(target, 0.2f);
+
+            try
+            {
+                SetField(installer, "_session", session);
+                SetField(installer, "_pathfinderView", pathfinderView);
+                GetField<Dictionary<int, EnemyView>>(installer, "_enemyViews")
+                    .Add(target.Sequence, enemyView);
+
+                IReadOnlyList<BattlePresentationResult> results = session.Tick();
+                bool damageResolved = false;
+                for (int index = 0; index < results.Count; index++)
+                    damageResolved |= results[index].Kind == BattlePresentationResultKind.DamageResolved;
+                Assert.That(damageResolved, Is.True);
+                int hpAfterTick = target.HP;
+                Float2 positionAfterTick = target.Position;
+
+                InvokePresentationResults(installer, results);
+
+                Assert.That(target.HP, Is.EqualTo(hpAfterTick));
+                Assert.That(target.Position, Is.EqualTo(positionAfterTick));
+                Assert.That(pathfinderView.IsAttackPlaying, Is.True);
+                Assert.That(enemyView.IsDamagePlaying, Is.True);
+            }
+            finally
+            {
+                Object.DestroyImmediate(installerObject);
+                Object.DestroyImmediate(pathfinderObject);
+                Object.DestroyImmediate(enemyObject);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Installer_DisablesItselfWhenCombatReferencesAreMissing()
         {
             LogAssert.Expect(LogType.Error,
@@ -501,10 +728,37 @@ namespace Bastion.Tests.PlayMode
             Object.FindObjectOfType<BattleRunner>().SetScale(BattleTimeScale.Fast);
             Assert.That(installer.TryDeployForTests(GridDirection.West), Is.True);
 
-            yield return WaitForOutcome(installer, BattleOutcome.Victory, 12f);
+            const string screenshotPath = "Assets/Screenshots/phase-2c-combat-feedback.png";
+            bool observedAttack = false;
+            bool observedDamage = false;
+            bool screenshotRequested = false;
+            float deadline = Time.realtimeSinceStartup + 12f;
+            while (installer.Outcome == BattleOutcome.Running && Time.realtimeSinceStartup < deadline)
+            {
+                PathfinderView pathfinder = Object.FindObjectOfType<PathfinderView>();
+                observedAttack |= pathfinder != null && pathfinder.IsAttackPlaying;
+                EnemyView[] enemyViews = Object.FindObjectsOfType<EnemyView>();
+                for (int index = 0; index < enemyViews.Length; index++)
+                    observedDamage |= enemyViews[index].IsDamagePlaying;
+                if (observedAttack && observedDamage && !screenshotRequested)
+                {
+                    yield return new WaitForSecondsRealtime(0.07f);
+                    ScreenCapture.CaptureScreenshot(screenshotPath);
+                    screenshotRequested = true;
+                }
+                yield return null;
+            }
 
+            Assert.That(installer.Outcome, Is.EqualTo(BattleOutcome.Victory));
             Assert.That(installer.ObservedBlockedEnemy, Is.True);
             Assert.That(installer.Life, Is.GreaterThan(0));
+            Assert.That(observedAttack, Is.True);
+            Assert.That(observedDamage, Is.True);
+            Assert.That(screenshotRequested, Is.True);
+            float screenshotDeadline = Time.realtimeSinceStartup + 2f;
+            while (!File.Exists(screenshotPath) && Time.realtimeSinceStartup < screenshotDeadline)
+                yield return null;
+            Assert.That(File.Exists(screenshotPath), Is.True);
             yield return CleanupAuthoredBattle(installer);
         }
 
@@ -618,6 +872,44 @@ namespace Bastion.Tests.PlayMode
                 PathNode.Move(new Float2(-0.75f, 0.75f)),
                 PathNode.Move(new Float2(6f, 0.75f))
             })));
+        }
+
+        private static EnemyRuntimeState CreateEnemyRuntimeState()
+        {
+            return new EnemyRuntimeState(new BattlePath("damage-view", new[]
+            {
+                PathNode.Move(new Float2(1f, 2f)),
+                PathNode.Move(new Float2(3f, 4f))
+            }), 1f);
+        }
+
+        private static void InvokePresentDamage(EnemyView view, Vector3 recoilDirection)
+        {
+            MethodInfo method = typeof(EnemyView).GetMethod(
+                "PresentDamage", BindingFlags.Instance | BindingFlags.Public,
+                null, new[] { typeof(Vector3) }, null);
+            Assert.That(method, Is.Not.Null, "EnemyView must expose PresentDamage(Vector3).");
+            method.Invoke(view, new object[] { recoilDirection });
+        }
+
+        private static void InvokePresentationResults(
+            BattlePrototypeInstaller installer,
+            IReadOnlyList<BattlePresentationResult> results)
+        {
+            MethodInfo method = typeof(BattlePrototypeInstaller).GetMethod(
+                "PresentResults", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(method, Is.Not.Null,
+                "BattlePrototypeInstaller must isolate presentation routing in PresentResults.");
+            method.Invoke(installer, new object[] { results });
+        }
+
+        private static float MaximumColorChannelDistance(Color left, Color right)
+        {
+            return Mathf.Max(
+                Mathf.Abs(left.r - right.r),
+                Mathf.Abs(left.g - right.g),
+                Mathf.Abs(left.b - right.b),
+                Mathf.Abs(left.a - right.a));
         }
 
         private static void SetField<T>(object target, string name, T value)

@@ -101,24 +101,64 @@ namespace Bastion.Runtime.Enemies
                 _observedBlockedEnemy |= _session.State.Enemies[index].IsBlocked;
             SyncEnemyViews();
             SyncPathfinderView();
+            PresentResults(results);
+        }
+
+        private void PresentResults(IReadOnlyList<BattlePresentationResult> results)
+        {
             for (int index = 0; index < results.Count; index++)
             {
                 BattlePresentationResult result = results[index];
-                EnemyView view;
-                if (!_enemyViews.TryGetValue(result.EnemySequence, out view))
-                    continue;
                 if (result.Kind == BattlePresentationResultKind.DamageResolved)
                 {
-                    view.PresentDamage(result.Damage);
+                    if (_pathfinderView != null)
+                        _pathfinderView.PlayAttack();
+
+                    EnemyView view;
+                    BattleEnemy enemy = FindEnemy(result.EnemySequence);
+                    if (enemy == null || !enemy.IsAlive ||
+                        !_enemyViews.TryGetValue(result.EnemySequence, out view))
+                        continue;
+
+                    var pathfinderCenter = BattleGrid.GetWorldCenter(_session.State.Pathfinder.Cell);
+                    Vector3 recoilDirection = new Vector3(
+                        enemy.Position.X - pathfinderCenter.X,
+                        0f,
+                        enemy.Position.Y - pathfinderCenter.Y);
+                    if (recoilDirection.sqrMagnitude < 0.0001f)
+                    {
+                        recoilDirection = Quaternion.Euler(
+                            0f, (int)_session.State.Pathfinder.Facing * 90f, 0f) * Vector3.forward;
+                    }
+                    else
+                    {
+                        recoilDirection.Normalize();
+                    }
+
+                    view.PresentDamage(recoilDirection);
                     view.RefreshHealth();
                 }
                 else if (result.Kind == BattlePresentationResultKind.EnemyDied ||
                          result.Kind == BattlePresentationResultKind.EnemyLeaked)
                 {
+                    EnemyView view;
+                    if (!_enemyViews.TryGetValue(result.EnemySequence, out view))
+                        continue;
                     Destroy(view.gameObject);
                     _enemyViews.Remove(result.EnemySequence);
                 }
             }
+        }
+
+        private BattleEnemy FindEnemy(int sequence)
+        {
+            for (int index = 0; index < _session.State.Enemies.Count; index++)
+            {
+                BattleEnemy enemy = _session.State.Enemies[index];
+                if (enemy.Sequence == sequence)
+                    return enemy;
+            }
+            return null;
         }
 
         private void SyncEnemyViews()

@@ -13,6 +13,21 @@ Use this skill for Project Bastion feature planning, implementation, debugging, 
 
 Project Bastion is an 8-10 week Unity client internship portfolio project. Optimize first for a playable, understandable, demonstrable tower-defense vertical slice. Engineering quality supports delivery; theoretical completeness must not replace it.
 
+## Active Phase 2C Handoff
+
+Phase 2C combat feedback is approved. When continuing this increment, do not reopen brainstorming unless the approved specification contains a real blocker or contradiction.
+
+- Treat `docs/superpowers/specs/2026-08-02-phase-2c-combat-feedback-design.md` as authoritative.
+- Write and self-review `docs/superpowers/plans/2026-08-02-phase-2c-combat-feedback.md`, then execute it through TDD, fresh verification, internship review, and a focused local commit. Do not push.
+- Create local branch `feature/phase-2c-combat-feedback` from the current Phase 2B HEAD. Phase 2B remaining unmerged because its PR could not be pushed is expected and does not block local Phase 2C work.
+- Preserve all pre-existing dirty files. Stage only explicit Phase 2C task files; never stage `.superpowers/`.
+- Freeze the feature after the authored-scene strike, flash, recoil, restoration, and healthy runtime smoke are demonstrable. Do not expand beyond the specification's minimum test budget.
+
+Two implementation constraints are release gates:
+
+1. `EnemyView.LateUpdate()` owns the enemy logical root position. Animate only the child `VisualRoot`; never animate or use the root `Transform` as a fallback.
+2. Preserve `MaterialPropertyBlock` per Renderer material index, including whether the original indexed block was empty. Restore the saved indexed block, or call indexed `SetPropertyBlock(null, materialIndex)` only for an originally empty slot. Never clear the Renderer-wide block or access `renderer.material` / `renderer.materials`.
+
 ## Delivery Order
 
 Use this priority order when scope competes:
