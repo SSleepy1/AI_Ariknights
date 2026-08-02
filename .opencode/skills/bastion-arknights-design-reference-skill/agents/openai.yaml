@@ -1,0 +1,4 @@
+interface:
+  display_name: "Bastion Design Reference"
+  short_description: "Apply Arknights-inspired principles without copying content"
+  default_prompt: "Use $bastion-arknights-design-reference-skill to review this Project Bastion design decision."

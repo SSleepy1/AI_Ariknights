@@ -13,6 +13,21 @@ Use this skill for Project Bastion feature planning, implementation, debugging, 
 
 Project Bastion is an 8-10 week Unity client internship portfolio project. Optimize first for a playable, understandable, demonstrable tower-defense vertical slice. Engineering quality supports delivery; theoretical completeness must not replace it.
 
+When a task uses Arknights as a gameplay, HUD, level, unit, enemy, wave, or presentation reference, **REQUIRED COMPANION SKILL:** Use `bastion-arknights-design-reference-skill`. This skill controls scope and delivery priority; the companion controls design translation and anti-copy boundaries.
+
+## Student-Level Communication
+
+Assume the project owner is a third-year university student preparing for a Unity client internship and may not know professional terminology yet.
+
+- Lead with the visible behavior, practical reason, or player impact in plain Chinese.
+- Define a technical term in one sentence the first time it appears, then keep the term in parentheses so the owner can learn interview vocabulary.
+- Tie explanations to a concrete Bastion object, file, or gameplay example before discussing general theory.
+- Ask for design approval using observable results, not implementation jargon.
+- Explain architecture as responsibilities and data flow before naming patterns.
+- Do not remove necessary engineering detail or mistake unfamiliar vocabulary for weak technical judgment.
+
+Example: "敌人外层对象记录它在地图上的真实位置；子对象 `VisualRoot` 只是玩家看到的模型。受击时只让模型短暂后退，外层不动，避免画面动画改坏战斗位置。这里的外层叫逻辑根节点（logical root），内层叫视觉根节点（visual root）。"
+
 ## Active Phase 2C Handoff
 
 Phase 2C combat feedback is approved. When continuing this increment, do not reopen brainstorming unless the approved specification contains a real blocker or contradiction.
