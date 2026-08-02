@@ -3,21 +3,36 @@ using System.Collections;
 using System.Reflection;
 using Bastion.Core.Grid;
 using Bastion.Core.Math;
+using Bastion.Core.Time;
 using Bastion.Gameplay.Battle;
 using Bastion.Gameplay.Pathing;
 using Bastion.Runtime.Battle;
+using Bastion.Runtime.Bootstrap;
 using Bastion.Runtime.Enemies;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.TestTools;
 using UnityEngine.UI;
+using UnityEngine.SceneManagement;
 using Object = UnityEngine.Object;
 
 namespace Bastion.Tests.PlayMode
 {
     public sealed class MinimalCombatPlayModeTests
     {
+        [UnitySetUp]
+        public IEnumerator RemoveAuthoredSceneState()
+        {
+            foreach (BattlePrototypeInstaller installer in Object.FindObjectsOfType<BattlePrototypeInstaller>())
+                Object.Destroy(installer.gameObject);
+            foreach (GameBootstrap bootstrap in Object.FindObjectsOfType<GameBootstrap>())
+                Object.Destroy(bootstrap.gameObject);
+            foreach (EventSystem eventSystem in Object.FindObjectsOfType<EventSystem>())
+                Object.Destroy(eventSystem.gameObject);
+            yield return null;
+        }
+
         [UnityTest]
         public IEnumerator CardTileAndWestButtons_DeployPathfinderOnNextTick()
         {
@@ -474,6 +489,75 @@ namespace Bastion.Tests.PlayMode
                 Object.Destroy(pathfinderPrefab);
             }
 
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator AuthoredBattlePrototype_WestDeploymentReachesVictoryAndBlocksEnemy()
+        {
+            yield return LoadAuthoredBattle();
+            BattlePrototypeInstaller installer = Object.FindObjectOfType<BattlePrototypeInstaller>();
+            Assert.That(installer, Is.Not.Null);
+            Object.FindObjectOfType<BattleRunner>().SetScale(BattleTimeScale.Fast);
+            Assert.That(installer.TryDeployForTests(GridDirection.West), Is.True);
+
+            yield return WaitForOutcome(installer, BattleOutcome.Victory, 12f);
+
+            Assert.That(installer.ObservedBlockedEnemy, Is.True);
+            Assert.That(installer.Life, Is.GreaterThan(0));
+            yield return CleanupAuthoredBattle(installer);
+        }
+
+        [UnityTest]
+        public IEnumerator AuthoredBattlePrototype_WithoutDeploymentReachesDefeatAtZeroLife()
+        {
+            yield return LoadAuthoredBattle();
+            BattlePrototypeInstaller installer = Object.FindObjectOfType<BattlePrototypeInstaller>();
+            Assert.That(installer, Is.Not.Null);
+            Object.FindObjectOfType<BattleRunner>().SetScale(BattleTimeScale.Fast);
+
+            yield return WaitForOutcome(installer, BattleOutcome.Defeat, 12f);
+
+            Assert.That(installer.Life, Is.EqualTo(0));
+            Assert.That(installer.ObservedBlockedEnemy, Is.False);
+            yield return CleanupAuthoredBattle(installer);
+        }
+
+        private static IEnumerator LoadAuthoredBattle()
+        {
+            foreach (BattlePrototypeInstaller installer in Object.FindObjectsOfType<BattlePrototypeInstaller>())
+                Object.Destroy(installer.gameObject);
+            foreach (GameBootstrap bootstrap in Object.FindObjectsOfType<GameBootstrap>())
+                Object.Destroy(bootstrap.gameObject);
+            yield return null;
+
+            SceneManager.LoadScene("Bootstrap", LoadSceneMode.Single);
+            float deadline = Time.realtimeSinceStartup + 5f;
+            while ((SceneManager.GetActiveScene().name != "BattlePrototype" ||
+                    Object.FindObjectOfType<BattlePrototypeInstaller>() == null) &&
+                   Time.realtimeSinceStartup < deadline)
+                yield return null;
+            Assert.That(SceneManager.GetActiveScene().name, Is.EqualTo("BattlePrototype"));
+            Assert.That(Object.FindObjectOfType<BattlePrototypeInstaller>(), Is.Not.Null);
+            yield return null;
+        }
+
+        private static IEnumerator WaitForOutcome(
+            BattlePrototypeInstaller installer,
+            BattleOutcome expected,
+            float timeoutSeconds)
+        {
+            float deadline = Time.realtimeSinceStartup + timeoutSeconds;
+            while (installer.Outcome == BattleOutcome.Running && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            Assert.That(installer.Outcome, Is.EqualTo(expected));
+        }
+
+        private static IEnumerator CleanupAuthoredBattle(BattlePrototypeInstaller installer)
+        {
+            if (installer != null) Object.Destroy(installer.gameObject);
+            GameBootstrap bootstrap = Object.FindObjectOfType<GameBootstrap>();
+            if (bootstrap != null) Object.Destroy(bootstrap.gameObject);
             yield return null;
         }
 

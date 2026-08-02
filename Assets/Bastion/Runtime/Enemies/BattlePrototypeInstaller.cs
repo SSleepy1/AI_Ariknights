@@ -29,6 +29,13 @@ namespace Bastion.Runtime.Enemies
         private BattleSession _session;
         private BattleRunner _runner;
         private PathfinderView _pathfinderView;
+        private bool _observedBlockedEnemy;
+
+        internal BattleOutcome Outcome => _session?.State.Outcome ?? BattleOutcome.Running;
+        internal int Life => _session?.State.Life ?? 0;
+        internal bool ObservedBlockedEnemy => _observedBlockedEnemy;
+        internal bool TryDeployForTests(GridDirection direction) =>
+            _session != null && _session.TryQueueDeploy(_session.Rules.DeploymentCell, direction);
 
         private void OnEnable()
         {
@@ -90,6 +97,8 @@ namespace Bastion.Runtime.Enemies
             if (this == null || !isActiveAndEnabled || _session == null)
                 return;
             IReadOnlyList<BattlePresentationResult> results = _session.Tick();
+            for (int index = 0; index < _session.State.Enemies.Count; index++)
+                _observedBlockedEnemy |= _session.State.Enemies[index].IsBlocked;
             SyncEnemyViews();
             SyncPathfinderView();
             for (int index = 0; index < results.Count; index++)
@@ -165,6 +174,7 @@ namespace Bastion.Runtime.Enemies
             if (_pathfinderView != null) Destroy(_pathfinderView.gameObject);
             _pathfinderView = null;
             _session = null;
+            _observedBlockedEnemy = false;
             _runner = null;
             if (_instance == this)
                 _instance = null;

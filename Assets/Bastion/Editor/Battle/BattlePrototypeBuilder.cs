@@ -2,11 +2,14 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Bastion.Runtime.Bootstrap;
+using Bastion.Runtime.Battle;
 using Bastion.Runtime.Enemies;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
+using UnityEngine.UI;
 
 namespace Bastion.Editor.Battle
 {
@@ -24,7 +27,9 @@ namespace Bastion.Editor.Battle
         {
             "[Agents]",
             "[Enemies]",
-            "[Battle]"
+            "[Battle]",
+            "[Deployment]",
+            "[UI]"
         };
 
         [MenuItem("Bastion/Battle/Rebuild Movement Prototype")]
@@ -198,6 +203,10 @@ namespace Bastion.Editor.Battle
                              "pathfinderPrefab",
                              "enemyRoot",
                              "agentRoot",
+                             "hud",
+                             "deploymentInput",
+                             "battleCamera",
+                             "deploymentTile",
                              "worldY"
                          })
                 {
@@ -220,7 +229,51 @@ namespace Bastion.Editor.Battle
 
             var agentRoot = new GameObject("[Agents]");
             var enemyRoot = new GameObject("[Enemies]");
+            var deploymentRoot = new GameObject("[Deployment]");
+            Transform deploymentTile = CreateDeployment(deploymentRoot.transform);
+            GameObject highlight = deploymentTile.Find("Highlight").gameObject;
+            GameObject[] rangePreviews =
+            {
+                deploymentTile.Find("RangePreview0").gameObject,
+                deploymentTile.Find("RangePreview1").gameObject
+            };
+            Camera battleCamera = Camera.main;
+            if (battleCamera == null)
+                throw new InvalidOperationException("ArtReview requires one MainCamera.");
+
+            var uiRoot = new GameObject("[UI]", typeof(RectTransform), typeof(Canvas),
+                typeof(CanvasScaler), typeof(GraphicRaycaster));
+            Canvas canvas = uiRoot.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            Button card = CreateButton("Card", CreateUiObject("HUD", uiRoot.transform).transform,
+                new Vector2(150f, 56f), new Vector2(400f, -50f), "PATHFINDER");
+            Transform hudRoot = card.transform.parent;
+            Text life = CreateText("Life", hudRoot, "LIFE 3", new Vector2(100f, -32f));
+            Text progress = CreateText("Progress", hudRoot, "ENEMIES 0 / 5", new Vector2(100f, -64f));
+            Text outcome = CreateText("Outcome", hudRoot, string.Empty, Vector2.zero);
+            outcome.alignment = TextAnchor.MiddleCenter;
+            outcome.rectTransform.anchorMin = new Vector2(0.5f, 0.5f);
+            outcome.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+            outcome.rectTransform.sizeDelta = new Vector2(360f, 80f);
+
+            Button tileButton = CreateButton("DeploymentTileButton", uiRoot.transform,
+                new Vector2(80f, 80f), Vector2.zero, string.Empty);
+            tileButton.GetComponent<Image>().color = new Color(1f, 1f, 1f, 0.01f);
+            string[] directionNames = { "North", "East", "South", "West" };
+            Button[] directionButtons = directionNames.Select(name =>
+                CreateButton(name, uiRoot.transform, new Vector2(52f, 52f), Vector2.zero,
+                    name.Substring(0, 1))).ToArray();
+            tileButton.GetComponent<RectTransform>().pivot = new Vector2(0.5f, 0.5f);
+            foreach (Button button in directionButtons)
+                button.GetComponent<RectTransform>().pivot = new Vector2(0.5f, 0.5f);
+            tileButton.gameObject.SetActive(false);
+            foreach (Button button in directionButtons) button.gameObject.SetActive(false);
+
+            var eventSystem = new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
+            eventSystem.transform.SetParent(uiRoot.transform, false);
             var battleRoot = new GameObject("[Battle]");
+            DeploymentInputController deploymentInput = battleRoot.AddComponent<DeploymentInputController>();
+            BattleHudPresenter hud = battleRoot.AddComponent<BattleHudPresenter>();
             battleRoot.transform.SetSiblingIndex(1);
             agentRoot.transform.SetSiblingIndex(2);
             enemyRoot.transform.SetSiblingIndex(3);
@@ -230,8 +283,28 @@ namespace Bastion.Editor.Battle
             SetObjectReference(installerObject, "pathfinderPrefab", pathfinderPrefab);
             SetObjectReference(installerObject, "enemyRoot", enemyRoot.transform);
             SetObjectReference(installerObject, "agentRoot", agentRoot.transform);
+            SetObjectReference(installerObject, "hud", hud);
+            SetObjectReference(installerObject, "deploymentInput", deploymentInput);
+            SetObjectReference(installerObject, "battleCamera", battleCamera);
+            SetObjectReference(installerObject, "deploymentTile", deploymentTile);
             SetFloat(installerObject, "worldY", 0.2f);
             installerObject.ApplyModifiedPropertiesWithoutUndo();
+
+            var inputObject = new SerializedObject(deploymentInput);
+            SetObjectReference(inputObject, "tileButton", tileButton);
+            SetObjectReferenceArray(inputObject, "directionButtons", directionButtons);
+            SetObjectReference(inputObject, "battleCamera", battleCamera);
+            SetObjectReference(inputObject, "deploymentTile", deploymentTile);
+            SetObjectReference(inputObject, "highlight", highlight);
+            SetObjectReferenceArray(inputObject, "rangePreviews", rangePreviews);
+            inputObject.ApplyModifiedPropertiesWithoutUndo();
+
+            var hudObject = new SerializedObject(hud);
+            SetObjectReference(hudObject, "lifeLabel", life);
+            SetObjectReference(hudObject, "progressLabel", progress);
+            SetObjectReference(hudObject, "outcomeLabel", outcome);
+            SetObjectReference(hudObject, "cardButton", card);
+            hudObject.ApplyModifiedPropertiesWithoutUndo();
 
             RequireSceneObject(scene, "[Environment]/Entry").transform.position =
                 new Vector3(-6f, 0f, -0.75f);
@@ -239,6 +312,93 @@ namespace Bastion.Editor.Battle
                 new Vector3(6f, 0f, 0.75f);
             EditorSceneManager.MarkSceneDirty(scene);
             SaveScene(scene, BattlePrototypePath);
+        }
+
+        private static Transform CreateDeployment(Transform parent)
+        {
+            var tile = new GameObject("Tile_3_2").transform;
+            tile.SetParent(parent, false);
+            tile.position = new Vector3(-0.75f, 0.2f, -0.75f);
+            CreatePreviewCube("Marker", tile, new Color(1f, 0.55f, 0.1f, 0.9f), 0.45f, true);
+            CreatePreviewCube("Highlight", tile, new Color(0.2f, 0.9f, 1f, 0.35f), 1.35f);
+            CreatePreviewCube("RangePreview0", tile, new Color(0.1f, 0.75f, 1f, 0.25f), 1.15f);
+            CreatePreviewCube("RangePreview1", tile, new Color(0.1f, 0.75f, 1f, 0.25f), 1.15f);
+            return tile;
+        }
+
+        private static void CreatePreviewCube(
+            string name, Transform parent, Color color, float scale, bool active = false)
+        {
+            GameObject preview = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            preview.name = name;
+            preview.transform.SetParent(parent, false);
+            preview.transform.localScale = new Vector3(scale, 0.04f, scale);
+            Material material = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+            material.name = name + "Material";
+            material.SetFloat("_Surface", 1f);
+            material.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            material.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            material.SetFloat("_ZWrite", 0f);
+            material.SetColor("_BaseColor", color);
+            material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            material.SetOverrideTag("RenderType", "Transparent");
+            material.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+            preview.GetComponent<Renderer>().sharedMaterial = material;
+            preview.SetActive(active);
+        }
+
+        private static GameObject CreateUiObject(string name, Transform parent)
+        {
+            var gameObject = new GameObject(name, typeof(RectTransform));
+            gameObject.transform.SetParent(parent, false);
+            return gameObject;
+        }
+
+        private static Text CreateText(string name, Transform parent, string value, Vector2 position)
+        {
+            GameObject gameObject = new GameObject(name, typeof(RectTransform), typeof(CanvasRenderer), typeof(Text));
+            gameObject.transform.SetParent(parent, false);
+            Text text = gameObject.GetComponent<Text>();
+            text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            text.fontSize = 20;
+            text.color = Color.white;
+            text.text = value;
+            text.rectTransform.anchorMin = new Vector2(0f, 1f);
+            text.rectTransform.anchorMax = new Vector2(0f, 1f);
+            text.rectTransform.pivot = new Vector2(0f, 1f);
+            text.rectTransform.anchoredPosition = position;
+            text.rectTransform.sizeDelta = new Vector2(260f, 30f);
+            return text;
+        }
+
+        private static Button CreateButton(
+            string name,
+            Transform parent,
+            Vector2 size,
+            Vector2 position,
+            string label)
+        {
+            GameObject gameObject = new GameObject(name, typeof(RectTransform), typeof(CanvasRenderer),
+                typeof(Image), typeof(Button));
+            gameObject.transform.SetParent(parent, false);
+            RectTransform rect = gameObject.GetComponent<RectTransform>();
+            rect.anchorMin = new Vector2(0f, 1f);
+            rect.anchorMax = new Vector2(0f, 1f);
+            rect.pivot = new Vector2(0f, 1f);
+            rect.sizeDelta = size;
+            rect.anchoredPosition = position;
+            gameObject.GetComponent<Image>().color = new Color(0.08f, 0.18f, 0.24f, 0.92f);
+            if (!string.IsNullOrEmpty(label))
+            {
+                Text text = CreateText("Label", rect, label, Vector2.zero);
+                text.alignment = TextAnchor.MiddleCenter;
+                text.rectTransform.anchorMin = Vector2.zero;
+                text.rectTransform.anchorMax = Vector2.one;
+                text.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+                text.rectTransform.offsetMin = Vector2.zero;
+                text.rectTransform.offsetMax = Vector2.zero;
+            }
+            return gameObject.GetComponent<Button>();
         }
 
         private static void ConfigureBootstrap()
@@ -313,6 +473,17 @@ namespace Bastion.Editor.Battle
             float value)
         {
             RequireProperty(serializedObject, propertyName).floatValue = value;
+        }
+
+        private static void SetObjectReferenceArray<T>(
+            SerializedObject serializedObject,
+            string propertyName,
+            T[] values) where T : UnityEngine.Object
+        {
+            SerializedProperty property = RequireProperty(serializedObject, propertyName);
+            property.arraySize = values.Length;
+            for (int index = 0; index < values.Length; index++)
+                property.GetArrayElementAtIndex(index).objectReferenceValue = values[index];
         }
 
         private static SerializedProperty RequireProperty(

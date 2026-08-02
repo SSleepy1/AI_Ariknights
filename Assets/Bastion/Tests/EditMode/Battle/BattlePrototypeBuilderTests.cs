@@ -55,6 +55,7 @@ namespace Bastion.Tests.EditMode.Battle
         [Test]
         public void BattlePrototypeScene_HasCompleteAuthoredCombatContract()
         {
+            SceneSetup[] originalSetup = EditorSceneManager.GetSceneManagerSetup();
             Scene scene = EditorSceneManager.OpenScene(
                 "Assets/Bastion/Scenes/BattlePrototype.unity", OpenSceneMode.Single);
             try
@@ -66,18 +67,28 @@ namespace Bastion.Tests.EditMode.Battle
                 }));
 
                 GameObject battle = scene.GetRootGameObjects().Single(root => root.name == "[Battle]");
-                Assert.That(battle.GetComponent<BattlePrototypeInstaller>(), Is.Not.Null);
+                Assert.That(battle.GetComponents<BattlePrototypeInstaller>(), Has.Length.EqualTo(1));
                 Assert.That(Object.FindObjectsOfType<BattleRunner>(), Is.Empty);
-                Assert.That(battle.GetComponent<DeploymentInputController>(), Is.Not.Null);
-                Assert.That(battle.GetComponent<BattleHudPresenter>(), Is.Not.Null);
+                Assert.That(battle.GetComponents<DeploymentInputController>(), Has.Length.EqualTo(1));
+                Assert.That(battle.GetComponents<BattleHudPresenter>(), Has.Length.EqualTo(1));
 
                 Transform deployment = scene.GetRootGameObjects().Single(root => root.name == "[Deployment]").transform;
                 Assert.That(deployment.Find("Tile_3_2"), Is.Not.Null);
+                Assert.That(deployment.Find("Tile_3_2").position, Is.EqualTo(new Vector3(-0.75f, 0.2f, -0.75f)));
+                Assert.That(scene.GetRootGameObjects().Single(root => root.name == "[Agents]")
+                    .transform.childCount, Is.EqualTo(0));
                 Assert.That(scene.GetRootGameObjects().Single(root => root.name == "[Enemies]")
                     .transform.childCount, Is.EqualTo(0));
                 Assert.That(deployment.Find("Tile_3_2/Highlight"), Is.Not.Null);
                 Assert.That(deployment.Find("Tile_3_2/RangePreview0"), Is.Not.Null);
                 Assert.That(deployment.Find("Tile_3_2/RangePreview1"), Is.Not.Null);
+                foreach (string name in new[] { "Highlight", "RangePreview0", "RangePreview1" })
+                {
+                    Material material = deployment.Find("Tile_3_2/" + name).GetComponent<Renderer>().sharedMaterial;
+                    Assert.That(material, Is.Not.Null, name);
+                    Assert.That(material.renderQueue, Is.EqualTo((int)UnityEngine.Rendering.RenderQueue.Transparent), name);
+                    Assert.That(material.GetColor("_BaseColor").a, Is.LessThan(1f), name);
+                }
 
                 Assert.That(Object.FindObjectsOfType<EventSystem>(), Has.Length.EqualTo(1));
                 Canvas canvas = Object.FindObjectOfType<Canvas>();
@@ -92,16 +103,59 @@ namespace Bastion.Tests.EditMode.Battle
                 Assert.That(canvas.transform.Find("East"), Is.Not.Null);
                 Assert.That(canvas.transform.Find("South"), Is.Not.Null);
                 Assert.That(canvas.transform.Find("West"), Is.Not.Null);
+                var violations = new List<string>();
+                Transform marker = deployment.Find("Tile_3_2/Marker");
+                if (marker == null || !marker.gameObject.activeSelf) violations.Add("active Marker");
+                RectTransform cardRect = canvas.transform.Find("HUD/Card").GetComponent<RectTransform>();
+                if (cardRect.anchoredPosition.y != -50f)
+                    violations.Add("visible Card position");
+                foreach (string labelName in new[] { "Life", "Progress" })
+                {
+                    RectTransform labelRect = canvas.transform.Find("HUD/" + labelName).GetComponent<RectTransform>();
+                    Rect cardBounds = new Rect(cardRect.anchoredPosition + cardRect.rect.position, cardRect.rect.size);
+                    Rect labelBounds = new Rect(labelRect.anchoredPosition + labelRect.rect.position, labelRect.rect.size);
+                    if (cardBounds.Overlaps(labelBounds)) violations.Add("Card overlaps " + labelName);
+                }
+                foreach (string name in new[] { "DeploymentTileButton", "North", "East", "South", "West" })
+                    if (canvas.transform.Find(name).GetComponent<RectTransform>().pivot != new Vector2(0.5f, 0.5f))
+                        violations.Add(name + " center pivot");
+                Assert.That(violations, Is.Empty);
+                Assert.That(canvas.transform.Find("DeploymentTileButton").GetComponent<Image>().color.a,
+                    Is.LessThan(0.02f));
 
                 SerializedObject installer = new SerializedObject(battle.GetComponent<BattlePrototypeInstaller>());
                 foreach (string property in new[]
                          { "drifterPrefab", "pathfinderPrefab", "enemyRoot", "agentRoot", "hud",
                            "deploymentInput", "battleCamera", "deploymentTile" })
                     Assert.That(installer.FindProperty(property).objectReferenceValue, Is.Not.Null, property);
+                Assert.That(AssetDatabase.GetAssetPath(installer.FindProperty("pathfinderPrefab")
+                    .objectReferenceValue), Is.EqualTo(
+                    "Assets/Bastion/Art/Prefabs/Prototype/PFB_Agent_Pathfinder.prefab"));
+
+                SerializedObject input = new SerializedObject(battle.GetComponent<DeploymentInputController>());
+                foreach (string property in new[]
+                         { "tileButton", "battleCamera", "deploymentTile", "highlight" })
+                    Assert.That(input.FindProperty(property).objectReferenceValue, Is.Not.Null, property);
+                Assert.That(input.FindProperty("directionButtons").arraySize, Is.EqualTo(4));
+                Assert.That(input.FindProperty("rangePreviews").arraySize, Is.EqualTo(2));
+                for (int index = 0; index < 4; index++)
+                    Assert.That(input.FindProperty("directionButtons").GetArrayElementAtIndex(index)
+                        .objectReferenceValue, Is.Not.Null);
+                for (int index = 0; index < 2; index++)
+                    Assert.That(input.FindProperty("rangePreviews").GetArrayElementAtIndex(index)
+                        .objectReferenceValue, Is.Not.Null);
+
+                SerializedObject hud = new SerializedObject(battle.GetComponent<BattleHudPresenter>());
+                foreach (string property in new[]
+                         { "lifeLabel", "progressLabel", "outcomeLabel", "cardButton" })
+                    Assert.That(hud.FindProperty(property).objectReferenceValue, Is.Not.Null, property);
             }
             finally
             {
-                EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+                if (originalSetup.Length > 0)
+                    EditorSceneManager.RestoreSceneManagerSetup(originalSetup);
+                else
+                    EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             }
         }
 
@@ -161,7 +215,11 @@ namespace Bastion.Tests.EditMode.Battle
                              "[Enemies]",
                              "[Enemies]",
                              "[Battle]",
-                             "[Battle]"
+                             "[Battle]",
+                             "[Deployment]",
+                             "[Deployment]",
+                             "[UI]",
+                             "[UI]"
                          })
                 {
                     SceneManager.MoveGameObjectToScene(new GameObject(name), scene);
