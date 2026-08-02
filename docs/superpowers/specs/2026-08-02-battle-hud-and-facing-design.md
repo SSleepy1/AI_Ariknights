@@ -2,7 +2,7 @@
 
 Date: 2026-08-02
 
-Status: Approved in conversation; awaiting written-spec review
+Status: Approved for implementation
 
 ## 1. Player-Visible Outcome
 
