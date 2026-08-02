@@ -4,7 +4,7 @@ Project Bastion 是一款原创 3D 网格塔防垂直切片，战略结构参考
 
 ## 当前状态
 
-阶段 2A 已完成：工程基础、第一天低模视觉原型和 single-enemy movement loop 已通过验证。当前可从 Bootstrap 自动进入 BattlePrototype，观察一个 Drifter 由 30 Hz 领域 Tick 驱动完成移动、等待和到达闭环；下一增量是 leak resolution 或 basic combat，二者尚未实现。
+阶段 2B 已完成：当前可从 Bootstrap 自动进入一个最小可玩战斗闭环。玩家可以选择 Pathfinder 卡牌、唯一部署格和四向朝向；Pathfinder 按 30 Hz 领域 Tick 阻挡并攻击五名 Drifter，及时向西部署可获胜，不部署则在第三次漏怪时失败。当前仍没有 CP、撤退、敌人攻击、技能、多 Agent 或生产级内容管线。
 
 ## 项目目标
 
@@ -32,6 +32,7 @@ Project Bastion 是一款原创 3D 网格塔防垂直切片，战略结构参考
 - [阶段 1 基础进度记录](docs/progress/2026-07-24-phase-1-foundation.md)
 - [阶段 1.5 视觉原型记录](docs/progress/2026-07-24-phase-1-5-visual-prototype.md)
 - [阶段 2A 单敌人移动记录](docs/progress/2026-07-28-phase-2a-enemy-movement.md)
+- [阶段 2B 最小可玩战斗记录](docs/progress/2026-07-30-phase-2b-minimal-combat.md)
 
 ## 进度管理
 
