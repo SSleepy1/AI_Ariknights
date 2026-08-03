@@ -25,9 +25,9 @@ Do not treat a module as fully delivered until all three outcomes exist:
 
 1. The feature works and has risk-proportionate verification evidence.
 2. Its factual review artifact, interview card, resume wording, and portfolio evidence are persisted.
-3. Before starting the next demonstrable module, proactively open one 10-15 minute review with the owner covering the goal, design reason, data flow, key code, one real or representative bug, verification, and the owner's actual contribution boundary.
+3. Before starting the next demonstrable module, proactively conduct the progressive beginner review defined below, covering first principles, implementation, real bugs, verification, trade-offs, interview wording, and the owner's actual contribution boundary.
 
-Writing `docs/progress/...` does not substitute for expanding the review with the owner. Do not wait for the owner to request it, and do not skip it because the next feature is urgent. Presenting the review satisfies the delivery gate; the owner answering every question correctly does not. Correct mistakes directly and record unclear topics for later review without blocking development.
+Writing `docs/progress/...` does not substitute for expanding the review with the owner. Do not wait for the owner to request it, and do not skip it because the next feature is urgent. The gate is satisfied only after all review rounds have been delivered separately and the owner has had an opportunity to respond after each round. Correct answers are not required: explain mistakes or "I don't know" responses, record unclear topics, and continue without blocking development.
 
 | Rationalization | Required response |
 |---|---|
@@ -35,6 +35,23 @@ Writing `docs/progress/...` does not substitute for expanding the review with th
 | "The next feature is urgent." | Present the current module review before starting that feature. |
 | "The owner did not ask for a review." | Trigger it proactively as part of module completion. |
 | "The owner answered incorrectly." | Correct the answer, record a review topic, and continue without turning the quiz into a blocker. |
+| "One class, one code block, and one quiz are enough." | They are only part of the implementation round; complete principles, real bugs, verification, trade-offs, and career material. |
+| "One comprehensive message covers every requirement." | Split the module into separate rounds and allow a response after each; an information dump is not an interactive review. |
+| "The owner is a beginner, so internals will confuse them." | Explain the mechanism with concrete objects and plain language; simplify vocabulary, not causality. |
+| "Older modules predate this gate." | Audit the review-status list and complete missing modules in dependency order. |
+
+## Beginner-First Progressive Review
+
+Assume no prior understanding of the module's underlying mechanism. Explaining class names, architecture labels, or final conclusions is insufficient. Teach the causal chain from input data through state changes and processing steps to the player-visible output.
+
+Run each module review in four separate conversational rounds. Do not send all rounds in one message:
+
+1. **Behavior and principles:** Show the visible result, then explain what data defines it and how the behavior happens step by step. For movement, this includes path nodes, segments, per-Tick distance budget, crossing a corner, facing the next segment, Stop semantics, and logical versus visual position.
+2. **Bastion implementation:** Map the principle to project objects and data flow, then read no more than 20 total lines of key code. Define each new term in plain Chinese before using it.
+3. **Bugs, evidence, and trade-offs:** Explain at least two real bugs from the module as symptom -> cause -> fix -> regression test. Cover verification, intentional limits, and one meaningful design trade-off.
+4. **Teach-back and career evidence:** Ask the owner to restate one core mechanism in their own words. Then persist the interview version, honest resume material, contribution boundary, portfolio evidence, and review topics.
+
+Advance one tightly related concept at a time and give the owner one opportunity to ask or respond before the next round. A 10-15 minute target does not justify skipping content or sending a wall of text. Use at most two scored bug or choice questions per module; clarification and the final teach-back are not scored quizzes. When the owner says "I don't know," explain with a concrete Bastion example before continuing.
 
 ## Student-Level Communication
 
@@ -149,16 +166,17 @@ Recording the risk closes the current review item unless the risk gate says it b
 
 ## Internship Review Gate
 
-After every playable or demonstrable module, complete both parts of the P0 gate: persist a concise internship-oriented review, then immediately expand it with the owner as a 10-15 minute learning unit before moving to the next module. Follow `docs/templates/internship-increment-review.md` and add the persisted review to the existing `docs/progress/YYYY-MM-DD-<increment>.md` record, or create that record when the increment has none. Include:
+After every playable or demonstrable module, complete both parts of the P0 gate: persist a concise internship-oriented review, then conduct all four beginner-first rounds before moving to the next module. Follow `docs/templates/internship-increment-review.md` and add the persisted review to the existing `docs/progress/YYYY-MM-DD-<increment>.md` record, or create that record when the increment has none. Include:
 
 1. What the player can now see or do.
-2. The architecture boundary and one meaningful trade-off.
-3. A key code reading of no more than 20 lines.
-4. One bug-judgment question with answer and reason.
-5. A factual 30-60 second interview explanation.
-6. Verification evidence and what was intentionally not tested.
-7. Portfolio value: video, screenshot, build, metric, or README evidence to retain.
-8. Deferred risks and the next smallest playable increment.
+2. The underlying causal mechanism from input data to visible output.
+3. The architecture boundary and one meaningful trade-off.
+4. A key code reading of no more than 20 total lines.
+5. At least two real bugs with symptom, cause, fix, and regression evidence.
+6. A factual 30-60 second interview explanation.
+7. Verification evidence and what was intentionally not tested.
+8. Portfolio value: video, screenshot, build, metric, or README evidence to retain.
+9. Deferred risks, review topics, and the next smallest playable increment.
 
 Do not wait for the user to request this review. A written progress record alone is incomplete. Do not invent metrics or claim deferred systems exist.
 
@@ -170,6 +188,8 @@ Do not wait for the user to request this review. A written progress record alone
 - Tests grow faster than player-visible behavior.
 - A task has passed its timebox but scope is not reduced.
 - The next demonstrable module starts after only a progress document or interview card was written, without expanding the 10-15 minute review with the owner.
+- A review is marked complete after one concept and one quiz, or after sending all required material as one wall of text.
+- The review names systems and classes without explaining how the feature actually works from data to visible result.
 - Completion is reported without a fresh runtime smoke test and internship review.
 
 When a red flag appears, stop expanding the edge case, record it if needed, and return to the current playable acceptance path.

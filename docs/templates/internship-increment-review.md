@@ -2,9 +2,26 @@
 
 Use this template after every playable or demonstrable Project Bastion module. Keep the persisted artifact concise and factual, then expand it with the project owner as the required 10-15 minute review before starting the next demonstrable module.
 
+## Progressive Review Status
+
+- Status: `Not started`, `In progress`, or `Complete`.
+- Round 1 - behavior and principles:
+- Round 2 - Bastion implementation and key code:
+- Round 3 - real bugs, evidence, and trade-offs:
+- Round 4 - teach-back and career evidence:
+- Topics to revisit:
+
 ## Player-Visible Result
 
 What can a player or reviewer now see, do, and complete?
+
+## Principle Walkthrough
+
+- Input data: What defines this behavior?
+- State changes: What changes while it runs?
+- Step-by-step mechanism: How does the feature produce the visible result?
+- Beginner concepts to define: Which assumed basics such as path nodes, segments, coordinates, Transform, frame, Tick, state, or event need plain-language explanation?
+- Common misconception: What tempting but incorrect mental model should be corrected?
 
 ## Engineering Story
 
@@ -16,11 +33,11 @@ What can a player or reviewer now see, do, and complete?
 
 Reference one code block of no more than 20 lines and explain the invariant or data flow it demonstrates.
 
-## Bug Judgment
+## Real Bugs And Judgment
 
-- Question:
-- Answer:
-- Reason:
+- Real bug 1 - symptom, cause, fix, and regression evidence:
+- Real bug 2 - symptom, cause, fix, and regression evidence:
+- Optional scored question, answer, and reason:
 
 ## 30-60 Second Interview Version
 

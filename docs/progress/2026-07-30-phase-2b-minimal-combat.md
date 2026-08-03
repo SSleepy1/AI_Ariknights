@@ -45,6 +45,24 @@ View 删除或 HUD 更新都消费结算结果，不反向决定敌人是否死�
 
 Phase 2B 把原来的单敌人移动原型扩展成一个最小可玩塔防闭环。战斗规则、波次、阻挡、索敌、伤害和胜负都在纯 C# `BattleSession` 中，以 30 Hz Tick 推进；Unity 层只负责卡牌与朝向输入、Prefab View 和 HUD。Pathfinder 最多阻挡两名敌人，优先攻击被阻挡目标，五名敌人最终互斥地死亡或漏怪。选择组合而不是基类，是因为当前只有一个会话实现，避免为未出现的模式增加抽象。最终全量 EditMode 317 项、PlayMode 31 项通过，运行时 capture 12.005 秒且 0 errors。
 
+## Owner Contribution Boundary
+
+- **AI-assisted implementation or tooling:** C# 功能实现、Editor Builder、自动化测试编写与执行、验证证据整理和复盘初稿。
+- **Owner decisions and verification:** 批准 Phase 2B 范围与玩家可见结果，在 Unity 中验收战斗原型，并参与 `BattleSession` 关键代码阅读与 Bug 推理。
+- **Honest interview boundary:** 可以说明自己参与了需求判断、效果验收和关键规则验证，并能够解释当前数据流与结算顺序；不能声称在没有 AI 辅助的情况下独立编写了全部实现。
+
+## Resume Material
+
+- 参与 Unity 塔防原型基础战斗模块的需求设计与验证，使用纯 C# `BattleSession` 按 30 Hz 固定顺序处理部署、阻挡、攻击、死亡、漏怪与胜负，并以 317 项 EditMode、31 项 PlayMode 测试验证最小可玩闭环。
+
+## Learning Review Record
+
+- **Status:** 2026-08-03 开始复盘，尚未完成。
+- **Sequence:** 暂停在当前知识点；先补齐作为前置原理的 Phase 2A 敌人移动复盘，再从第 1 轮恢复本模块。
+- **Understood:** 能正确根据 `ResolveDeaths -> AdvanceAliveUnblockedEnemies -> ResolveLeaks` 的顺序判断，同一敌人被击杀后不会在同一 Tick 再次漏怪。
+- **Review topic:** 尚不能独立解释为什么死亡判断不应放在 `EnemyView` 或模型碰撞中。
+- **Repeatable conclusion:** `BattleSession` 是修改战斗真值的裁判；`EnemyView` 可能被隐藏、销毁或播放动画，只负责显示结果，不能决定死亡。这样可以避免画面状态改坏规则，并让核心战斗脱离 Unity 场景进行测试。
+
 ## Verification Evidence
 
 - **Commit range:** `f9a8615..9e3611c`，包含阶段 2B 设计提交 `2f4c9ee` 至场景装配提交 `9e3611c`。
