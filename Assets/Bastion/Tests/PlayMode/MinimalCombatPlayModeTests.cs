@@ -398,7 +398,9 @@ namespace Bastion.Tests.PlayMode
             Transform visualRoot = new GameObject("VisualRoot").transform;
             visualRoot.SetParent(root.transform, false);
             Vector3 authoredLocalPosition = new Vector3(0.03f, 0.08f, -0.04f);
+            Quaternion authoredLocalRotation = Quaternion.Euler(0f, 90f, 0f);
             visualRoot.localPosition = authoredLocalPosition;
+            visualRoot.localRotation = authoredLocalRotation;
             GameObject mesh = GameObject.CreatePrimitive(PrimitiveType.Cube);
             mesh.transform.SetParent(visualRoot, false);
             Renderer renderer = mesh.GetComponent<Renderer>();
@@ -439,6 +441,8 @@ namespace Bastion.Tests.PlayMode
                 Assert.That(closestWhiteDistance, Is.LessThanOrEqualTo(0.01f));
                 Assert.That(Vector3.Distance(visualRoot.localPosition, authoredLocalPosition),
                     Is.LessThanOrEqualTo(0.01f));
+                Assert.That(Quaternion.Angle(visualRoot.localRotation, authoredLocalRotation),
+                    Is.LessThan(0.01f));
                 var restoredBlock = new MaterialPropertyBlock();
                 renderer.GetPropertyBlock(restoredBlock, 0);
                 Assert.That(restoredBlock.isEmpty, Is.True);

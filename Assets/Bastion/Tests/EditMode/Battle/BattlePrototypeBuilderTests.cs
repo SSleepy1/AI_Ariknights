@@ -177,6 +177,14 @@ namespace Bastion.Tests.EditMode.Battle
                 Assert.That(battle.GetComponents<DeploymentInputController>(), Has.Length.EqualTo(1));
                 Assert.That(battle.GetComponents<BattleHudPresenter>(), Has.Length.EqualTo(1));
 
+                Quaternion rightFacing = Quaternion.Euler(0f, 90f, 0f);
+                Transform environment = scene.GetRootGameObjects()
+                    .Single(root => root.name == "[Environment]").transform;
+                Assert.That(Quaternion.Angle(environment.Find("Entry").rotation, rightFacing),
+                    Is.LessThan(0.01f), "Entry world rotation");
+                Assert.That(Quaternion.Angle(environment.Find("Goal").rotation, rightFacing),
+                    Is.LessThan(0.01f), "Goal world rotation");
+
                 Transform deployment = scene.GetRootGameObjects().Single(root => root.name == "[Deployment]").transform;
                 Assert.That(deployment.Find("Tile_3_2"), Is.Not.Null);
                 Assert.That(deployment.Find("Tile_3_2").position, Is.EqualTo(new Vector3(-0.75f, 0.2f, -0.75f)));
@@ -289,6 +297,15 @@ namespace Bastion.Tests.EditMode.Battle
                          { "drifterPrefab", "pathfinderPrefab", "enemyRoot", "agentRoot", "hud",
                            "deploymentInput", "battleCamera", "deploymentTile" })
                     Assert.That(installer.FindProperty(property).objectReferenceValue, Is.Not.Null, property);
+                GameObject drifterPrefab = installer.FindProperty("drifterPrefab")
+                    .objectReferenceValue as GameObject;
+                Assert.That(Quaternion.Angle(drifterPrefab.transform.localRotation, Quaternion.identity),
+                    Is.LessThan(0.01f), "Drifter prefab root local rotation");
+                Transform drifterVisualRoot = drifterPrefab.transform.Cast<Transform>()
+                    .SingleOrDefault(child => child.name == "VisualRoot");
+                Assert.That(drifterVisualRoot, Is.Not.Null, "Drifter prefab direct child VisualRoot");
+                Assert.That(Quaternion.Angle(drifterVisualRoot.localRotation, rightFacing),
+                    Is.LessThan(0.01f), "Drifter VisualRoot local rotation");
                 Assert.That(AssetDatabase.GetAssetPath(installer.FindProperty("pathfinderPrefab")
                     .objectReferenceValue), Is.EqualTo(
                     "Assets/Bastion/Art/Prefabs/Prototype/PFB_Agent_Pathfinder.prefab"));

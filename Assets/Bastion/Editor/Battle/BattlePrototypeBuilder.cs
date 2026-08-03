@@ -351,10 +351,12 @@ namespace Bastion.Editor.Battle
             SetObjectReference(hudObject, "cardButton", card);
             hudObject.ApplyModifiedPropertiesWithoutUndo();
 
-            RequireSceneObject(scene, "[Environment]/Entry").transform.position =
-                new Vector3(-6f, 0f, -0.75f);
-            RequireSceneObject(scene, "[Environment]/Goal").transform.position =
-                new Vector3(6f, 0f, 0.75f);
+            Transform entry = RequireSceneObject(scene, "[Environment]/Entry").transform;
+            entry.position = new Vector3(-6f, 0f, -0.75f);
+            entry.rotation = Quaternion.Euler(0f, 90f, 0f);
+            Transform goal = RequireSceneObject(scene, "[Environment]/Goal").transform;
+            goal.position = new Vector3(6f, 0f, 0.75f);
+            goal.rotation = Quaternion.Euler(0f, 90f, 0f);
         }
 
         private static Transform CreateDeployment(Transform parent)
