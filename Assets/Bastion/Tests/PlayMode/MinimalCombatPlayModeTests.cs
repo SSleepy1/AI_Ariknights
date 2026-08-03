@@ -724,6 +724,29 @@ namespace Bastion.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator AuthoredBattlePrototype_DirectScenePlayInitializesLocalRunner()
+        {
+            foreach (BattlePrototypeInstaller installer in Object.FindObjectsOfType<BattlePrototypeInstaller>())
+                Object.Destroy(installer.gameObject);
+            foreach (GameBootstrap bootstrap in Object.FindObjectsOfType<GameBootstrap>())
+                Object.Destroy(bootstrap.gameObject);
+            yield return null;
+
+            SceneManager.LoadScene("BattlePrototype", LoadSceneMode.Single);
+            yield return null;
+
+            BattlePrototypeInstaller authoredInstaller = Object.FindObjectOfType<BattlePrototypeInstaller>();
+            BattleRunner[] runners = Object.FindObjectsOfType<BattleRunner>();
+            Assert.That(authoredInstaller, Is.Not.Null);
+            Assert.That(authoredInstaller.enabled, Is.True);
+            Assert.That(runners, Has.Length.EqualTo(1));
+            Assert.That(runners[0].IsInitialized, Is.True);
+            Assert.That(runners[0].IsFaulted, Is.False);
+
+            yield return CleanupAuthoredBattle(authoredInstaller);
+        }
+
+        [UnityTest]
         public IEnumerator AuthoredBattlePrototype_WestDeploymentReachesVictoryAndBlocksEnemy()
         {
             yield return LoadAuthoredBattle();

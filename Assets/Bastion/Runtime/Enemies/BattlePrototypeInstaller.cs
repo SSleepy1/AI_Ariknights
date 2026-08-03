@@ -69,7 +69,17 @@ namespace Bastion.Runtime.Enemies
             }
 
             BattleRunner[] runners = FindObjectsOfType<BattleRunner>();
-            if (runners.Length != 1 || !runners[0].isActiveAndEnabled || !runners[0].IsInitialized || runners[0].IsFaulted)
+            if (runners.Length == 0)
+            {
+                _runner = gameObject.AddComponent<BattleRunner>();
+                _runner.Initialize(30);
+            }
+            else if (runners.Length == 1 && runners[0].isActiveAndEnabled &&
+                     runners[0].IsInitialized && !runners[0].IsFaulted)
+            {
+                _runner = runners[0];
+            }
+            else
             {
                 Debug.LogError("BattlePrototypeInstaller requires one active initialized non-faulted BattleRunner.", this);
                 enabled = false;
@@ -78,7 +88,6 @@ namespace Bastion.Runtime.Enemies
 
             try
             {
-                _runner = runners[0];
                 _session = new BattleSession(BattleRules.CreatePrototype(CreateDemoPath()));
                 deploymentInput.Bind(_session, battleCamera, deploymentTile);
                 hud.Bind(_session, deploymentInput);
