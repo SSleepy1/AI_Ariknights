@@ -58,7 +58,7 @@ Phase 2B 把原来的单敌人移动原型扩展成一个最小可玩塔防闭�
 ## Learning Review Record
 
 - **Status:** 2026-08-03 开始复盘，尚未完成。
-- **Sequence:** 暂停在当前知识点；先补齐作为前置原理的 Phase 2A 敌人移动复盘，再从第 1 轮恢复本模块。
+- **Sequence:** Phase 2A 前置原理复盘已于 2026-08-03 完成；下一步从第 1 轮恢复本模块，系统讲部署、阻挡、索敌、伤害和胜负。
 - **Understood:** 能正确根据 `ResolveDeaths -> AdvanceAliveUnblockedEnemies -> ResolveLeaks` 的顺序判断，同一敌人被击杀后不会在同一 Tick 再次漏怪。
 - **Review topic:** 尚不能独立解释为什么死亡判断不应放在 `EnemyView` 或模型碰撞中。
 - **Repeatable conclusion:** `BattleSession` 是修改战斗真值的裁判；`EnemyView` 可能被隐藏、销毁或播放动画，只负责显示结果，不能决定死亡。这样可以避免画面状态改坏规则，并让核心战斗脱离 Unity 场景进行测试。
