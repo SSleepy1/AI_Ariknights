@@ -94,10 +94,58 @@ namespace Bastion.Tests.EditMode.Battle
                 Canvas canvas = Object.FindObjectOfType<Canvas>();
                 Assert.That(canvas, Is.Not.Null);
                 Assert.That(canvas.renderMode, Is.EqualTo(RenderMode.ScreenSpaceOverlay));
-                Assert.That(canvas.transform.Find("HUD/Life"), Is.Not.Null);
-                Assert.That(canvas.transform.Find("HUD/Progress"), Is.Not.Null);
-                Assert.That(canvas.transform.Find("HUD/Card"), Is.Not.Null);
-                Assert.That(canvas.transform.Find("HUD/Outcome"), Is.Not.Null);
+                CanvasScaler canvasScaler = canvas.GetComponent<CanvasScaler>();
+                Assert.That(canvasScaler.uiScaleMode,
+                    Is.EqualTo(CanvasScaler.ScaleMode.ScaleWithScreenSize));
+                Assert.That(canvasScaler.referenceResolution, Is.EqualTo(new Vector2(1920f, 1080f)));
+                Assert.That(canvasScaler.matchWidthOrHeight, Is.EqualTo(0.5f));
+
+                RectTransform canvasRect = canvas.GetComponent<RectTransform>();
+                RectTransform hudRect = canvas.transform.Find("HUD").GetComponent<RectTransform>();
+                Assert.That(hudRect.anchorMin, Is.EqualTo(Vector2.zero));
+                Assert.That(hudRect.anchorMax, Is.EqualTo(Vector2.one));
+                Assert.That(hudRect.offsetMin, Is.EqualTo(Vector2.zero));
+                Assert.That(hudRect.offsetMax, Is.EqualTo(Vector2.zero));
+
+                RectTransform statusBarRect = canvas.transform.Find("HUD/StatusBar")
+                    .GetComponent<RectTransform>();
+                Assert.That(statusBarRect.anchorMin, Is.EqualTo(Vector2.one));
+                Assert.That(statusBarRect.anchorMax, Is.EqualTo(Vector2.one));
+                Assert.That(statusBarRect.pivot, Is.EqualTo(Vector2.one));
+                Assert.That(statusBarRect.anchoredPosition, Is.EqualTo(new Vector2(-24f, -24f)));
+                Assert.That(statusBarRect.sizeDelta, Is.EqualTo(new Vector2(308f, 64f)));
+
+                Text life = canvas.transform.Find("HUD/StatusBar/Life/Value").GetComponent<Text>();
+                Assert.That(life.text, Is.EqualTo("3"));
+                Assert.That(life.fontSize, Is.EqualTo(28));
+                Text progress = canvas.transform.Find("HUD/StatusBar/Enemies/Value").GetComponent<Text>();
+                Assert.That(progress.text, Is.EqualTo("0 / 5"));
+                Assert.That(progress.fontSize, Is.EqualTo(28));
+
+                RectTransform cardRect = canvas.transform.Find("HUD/Card").GetComponent<RectTransform>();
+                Assert.That(cardRect.anchorMin, Is.EqualTo(new Vector2(0.5f, 0.5f)));
+                Assert.That(cardRect.anchorMax, Is.EqualTo(new Vector2(0.5f, 0.5f)));
+                Assert.That(cardRect.pivot, Is.EqualTo(new Vector2(0f, 1f)));
+                Assert.That(cardRect.anchoredPosition, Is.EqualTo(new Vector2(350f, 0f)));
+
+                Text outcome = canvas.transform.Find("HUD/Outcome").GetComponent<Text>();
+                Assert.That(outcome.text, Is.Empty);
+                Assert.That(outcome.alignment, Is.EqualTo(TextAnchor.MiddleCenter));
+                Assert.That(outcome.rectTransform.anchorMin, Is.EqualTo(new Vector2(0.5f, 0.5f)));
+                Assert.That(outcome.rectTransform.anchorMax, Is.EqualTo(new Vector2(0.5f, 0.5f)));
+                Assert.That(outcome.rectTransform.pivot, Is.EqualTo(new Vector2(0.5f, 0.5f)));
+                Assert.That(outcome.rectTransform.sizeDelta, Is.EqualTo(new Vector2(360f, 80f)));
+
+                Rect statusBarBounds = GetCanvasLocalRect(statusBarRect, canvasRect);
+                Rect cardBounds = GetCanvasLocalRect(cardRect, canvasRect);
+                Rect outcomeBounds = GetCanvasLocalRect(outcome.rectTransform, canvasRect);
+                Assert.That(statusBarBounds.Overlaps(cardBounds), Is.False,
+                    "StatusBar must not overlap Card.");
+                Assert.That(statusBarBounds.Overlaps(outcomeBounds), Is.False,
+                    "StatusBar must not overlap Outcome.");
+                Assert.That(cardBounds.Overlaps(outcomeBounds), Is.False,
+                    "Card must not overlap Outcome.");
+
                 Assert.That(canvas.transform.Find("DeploymentTileButton"), Is.Not.Null);
                 Assert.That(canvas.transform.Find("North"), Is.Not.Null);
                 Assert.That(canvas.transform.Find("East"), Is.Not.Null);
@@ -106,16 +154,6 @@ namespace Bastion.Tests.EditMode.Battle
                 var violations = new List<string>();
                 Transform marker = deployment.Find("Tile_3_2/Marker");
                 if (marker == null || !marker.gameObject.activeSelf) violations.Add("active Marker");
-                RectTransform cardRect = canvas.transform.Find("HUD/Card").GetComponent<RectTransform>();
-                if (cardRect.anchoredPosition.y != -50f)
-                    violations.Add("visible Card position");
-                foreach (string labelName in new[] { "Life", "Progress" })
-                {
-                    RectTransform labelRect = canvas.transform.Find("HUD/" + labelName).GetComponent<RectTransform>();
-                    Rect cardBounds = new Rect(cardRect.anchoredPosition + cardRect.rect.position, cardRect.rect.size);
-                    Rect labelBounds = new Rect(labelRect.anchoredPosition + labelRect.rect.position, labelRect.rect.size);
-                    if (cardBounds.Overlaps(labelBounds)) violations.Add("Card overlaps " + labelName);
-                }
                 foreach (string name in new[] { "DeploymentTileButton", "North", "East", "South", "West" })
                     if (canvas.transform.Find(name).GetComponent<RectTransform>().pivot != new Vector2(0.5f, 0.5f))
                         violations.Add(name + " center pivot");
@@ -149,6 +187,8 @@ namespace Bastion.Tests.EditMode.Battle
                 foreach (string property in new[]
                          { "lifeLabel", "progressLabel", "outcomeLabel", "cardButton" })
                     Assert.That(hud.FindProperty(property).objectReferenceValue, Is.Not.Null, property);
+                Assert.That(hud.FindProperty("lifeLabel").objectReferenceValue, Is.SameAs(life));
+                Assert.That(hud.FindProperty("progressLabel").objectReferenceValue, Is.SameAs(progress));
             }
             finally
             {
@@ -157,6 +197,15 @@ namespace Bastion.Tests.EditMode.Battle
                 else
                     EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             }
+        }
+
+        private static Rect GetCanvasLocalRect(RectTransform rectTransform, RectTransform canvasRect)
+        {
+            var corners = new Vector3[4];
+            rectTransform.GetWorldCorners(corners);
+            Vector3 min = canvasRect.InverseTransformPoint(corners[0]);
+            Vector3 max = canvasRect.InverseTransformPoint(corners[2]);
+            return Rect.MinMaxRect(min.x, min.y, max.x, max.y);
         }
 
         [Test]

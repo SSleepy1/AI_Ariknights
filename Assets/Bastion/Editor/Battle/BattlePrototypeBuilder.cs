@@ -245,15 +245,38 @@ namespace Bastion.Editor.Battle
                 typeof(CanvasScaler), typeof(GraphicRaycaster));
             Canvas canvas = uiRoot.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            Button card = CreateButton("Card", CreateUiObject("HUD", uiRoot.transform).transform,
-                new Vector2(150f, 56f), new Vector2(400f, -50f), "PATHFINDER");
-            Transform hudRoot = card.transform.parent;
-            Text life = CreateText("Life", hudRoot, "LIFE 3", new Vector2(100f, -32f));
-            Text progress = CreateText("Progress", hudRoot, "ENEMIES 0 / 5", new Vector2(100f, -64f));
+            CanvasScaler canvasScaler = uiRoot.GetComponent<CanvasScaler>();
+            canvasScaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            canvasScaler.referenceResolution = new Vector2(1920f, 1080f);
+            canvasScaler.matchWidthOrHeight = 0.5f;
+
+            RectTransform hudRoot = CreateUiObject("HUD", uiRoot.transform).GetComponent<RectTransform>();
+            hudRoot.anchorMin = Vector2.zero;
+            hudRoot.anchorMax = Vector2.one;
+            hudRoot.offsetMin = Vector2.zero;
+            hudRoot.offsetMax = Vector2.zero;
+
+            Button card = CreateButton("Card", hudRoot, new Vector2(150f, 56f),
+                new Vector2(350f, 0f), "PATHFINDER");
+            RectTransform cardRect = card.GetComponent<RectTransform>();
+            cardRect.anchorMin = new Vector2(0.5f, 0.5f);
+            cardRect.anchorMax = new Vector2(0.5f, 0.5f);
+
+            RectTransform statusBar = CreateUiObject("StatusBar", hudRoot).GetComponent<RectTransform>();
+            statusBar.anchorMin = Vector2.one;
+            statusBar.anchorMax = Vector2.one;
+            statusBar.pivot = Vector2.one;
+            statusBar.anchoredPosition = new Vector2(-24f, -24f);
+            statusBar.sizeDelta = new Vector2(308f, 64f);
+            Text life = CreateStatusCell("Life", statusBar, 0f, 112f, "LIFE", "3",
+                new Color(0.32f, 0.84f, 0.88f, 1f));
+            Text progress = CreateStatusCell("Enemies", statusBar, 114f, 194f, "ENEMIES", "0 / 5",
+                new Color(1f, 0.62f, 0.11f, 1f));
             Text outcome = CreateText("Outcome", hudRoot, string.Empty, Vector2.zero);
             outcome.alignment = TextAnchor.MiddleCenter;
             outcome.rectTransform.anchorMin = new Vector2(0.5f, 0.5f);
             outcome.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+            outcome.rectTransform.pivot = new Vector2(0.5f, 0.5f);
             outcome.rectTransform.sizeDelta = new Vector2(360f, 80f);
 
             Button tileButton = CreateButton("DeploymentTileButton", uiRoot.transform,
@@ -369,6 +392,48 @@ namespace Bastion.Editor.Battle
             text.rectTransform.anchoredPosition = position;
             text.rectTransform.sizeDelta = new Vector2(260f, 30f);
             return text;
+        }
+
+        private static Text CreateStatusCell(
+            string name,
+            Transform parent,
+            float x,
+            float width,
+            string caption,
+            string initialValue,
+            Color accentColor)
+        {
+            GameObject cell = new GameObject(name, typeof(RectTransform), typeof(CanvasRenderer),
+                typeof(Image));
+            cell.transform.SetParent(parent, false);
+            RectTransform cellRect = cell.GetComponent<RectTransform>();
+            cellRect.anchorMin = new Vector2(0f, 1f);
+            cellRect.anchorMax = new Vector2(0f, 1f);
+            cellRect.pivot = new Vector2(0f, 1f);
+            cellRect.anchoredPosition = new Vector2(x, 0f);
+            cellRect.sizeDelta = new Vector2(width, 64f);
+            cell.GetComponent<Image>().color = new Color(0.067f, 0.078f, 0.09f, 0.9f);
+
+            GameObject accent = new GameObject("Accent", typeof(RectTransform), typeof(CanvasRenderer),
+                typeof(Image));
+            accent.transform.SetParent(cellRect, false);
+            RectTransform accentRect = accent.GetComponent<RectTransform>();
+            accentRect.anchorMin = new Vector2(0f, 0f);
+            accentRect.anchorMax = new Vector2(0f, 1f);
+            accentRect.pivot = new Vector2(0f, 1f);
+            accentRect.offsetMin = Vector2.zero;
+            accentRect.offsetMax = new Vector2(3f, 0f);
+            accent.GetComponent<Image>().color = accentColor;
+
+            Text label = CreateText("Label", cellRect, caption, new Vector2(12f, -7f));
+            label.fontSize = 11;
+            label.color = new Color(0.67f, 0.7f, 0.72f, 1f);
+            label.rectTransform.sizeDelta = new Vector2(width - 20f, 16f);
+
+            Text value = CreateText("Value", cellRect, initialValue, new Vector2(12f, -23f));
+            value.fontSize = 28;
+            value.rectTransform.sizeDelta = new Vector2(width - 20f, 36f);
+            return value;
         }
 
         private static Button CreateButton(
