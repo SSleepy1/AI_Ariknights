@@ -59,7 +59,7 @@ The enemy value keeps the current meaning: `SettledEnemyCount / EnemyCount`. A s
 
 ### 4.1 Entry And Goal
 
-Set Entry and Goal to a final world-space Y rotation of `+90 degrees`. Use an absolute final rotation rather than adding 90 degrees each time the Builder runs, so rebuilding the scene twice gives the same result.
+Preserve Entry and Goal's authored `-90 degrees` X pitch, which keeps each marker plane upright, then apply a world-space Y yaw of `+90 degrees`. Assign that yaw-times-pitch composite as an absolute final rotation rather than adding 90 degrees each time the Builder runs, so rebuilding the scene twice gives the same result.
 
 ### 4.2 Enemies
 
@@ -100,7 +100,7 @@ The Drifter visual rotation belongs to the prefab's authored `VisualRoot`, not t
 
 - EditMode Builder test: `HUD` stretches to the Canvas and `StatusBar` uses the approved top-right anchor, inset, and size.
 - EditMode Builder test: life, enemy progress, Pathfinder card, and outcome elements do not overlap at the reference resolution.
-- EditMode Builder test: Entry and Goal end at Y `+90 degrees`, including after a second build.
+- EditMode Builder test: Entry and Goal preserve their upright `-90 degrees` X pitch and face Y `+90 degrees`, including after a second build; each marker plane remains perpendicular to the ground.
 - Prefab or PlayMode check: a spawned Drifter's `VisualRoot` faces Y `+90 degrees`.
 - PlayMode check: damage recoil returns `VisualRoot` to its authored position and preserves its authored rotation.
 

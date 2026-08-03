@@ -19,7 +19,7 @@
 1. The `308 x 64` status bar is anchored `24 px` from the top-right at the `1920 x 1080` reference resolution.
 2. LIFE and ENEMIES have separate static labels, large values, cyan/orange accent strips, and no clipping or overlap.
 3. The Pathfinder card stays at the same rendered screen position and the outcome stays centered.
-4. Entry and Goal end at world Y `+90 degrees` after one or repeated Builder runs.
+4. Entry and Goal preserve their upright `-90 degrees` X pitch and face world Y `+90 degrees` after one or repeated Builder runs; both marker planes remain perpendicular to the ground.
 5. The Drifter prefab's `VisualRoot` ends at local Y `+90 degrees`; damage recoil restores position and preserves rotation.
 6. Focused tests, full EditMode/PlayMode suites, and one authored runtime smoke complete without unexpected errors.
 
@@ -262,17 +262,21 @@ git commit -m "feat: build top-right battle status bar"
 In the authored-scene contract, load Entry, Goal, and the serialized Drifter prefab and assert the absolute rotations:
 
 ```csharp
-Quaternion rightTurn = Quaternion.Euler(0f, 90f, 0f);
+Quaternion rightFacingUprightMarker =
+    Quaternion.Euler(0f, 90f, 0f) * Quaternion.Euler(-90f, 0f, 0f);
 Transform entry = scene.GetRootGameObjects().Single(root => root.name == "[Environment]")
     .transform.Find("Entry");
 Transform goal = scene.GetRootGameObjects().Single(root => root.name == "[Environment]")
     .transform.Find("Goal");
-Assert.That(Quaternion.Angle(entry.rotation, rightTurn), Is.LessThan(0.01f));
-Assert.That(Quaternion.Angle(goal.rotation, rightTurn), Is.LessThan(0.01f));
+Assert.That(Quaternion.Angle(entry.rotation, rightFacingUprightMarker), Is.LessThan(0.01f));
+Assert.That(Quaternion.Angle(goal.rotation, rightFacingUprightMarker), Is.LessThan(0.01f));
+Assert.That(Mathf.Abs(Vector3.Dot(entry.up, Vector3.up)), Is.LessThan(0.01f));
+Assert.That(Mathf.Abs(Vector3.Dot(goal.up, Vector3.up)), Is.LessThan(0.01f));
 
 GameObject drifterPrefab = (GameObject)installer.FindProperty("drifterPrefab").objectReferenceValue;
 Transform visualRoot = drifterPrefab.transform.Find("VisualRoot");
 Assert.That(visualRoot, Is.Not.Null);
+Quaternion rightTurn = Quaternion.Euler(0f, 90f, 0f);
 Assert.That(Quaternion.Angle(visualRoot.localRotation, rightTurn), Is.LessThan(0.01f));
 ```
 
@@ -280,7 +284,7 @@ Assert.That(Quaternion.Angle(visualRoot.localRotation, rightTurn), Is.LessThan(0
 
 Run `BattlePrototypeScene_HasCompleteAuthoredCombatContract` with `test_run_by_name`.
 
-Expected: FAIL because Entry, Goal, and Drifter `VisualRoot` currently use zero Y rotation.
+Expected: FAIL because the current Entry and Goal scene rotations discarded the authored `-90 degrees` X pitch, producing a `90 degree` mismatch from the upright composite target.
 
 - [ ] **Step 3: Assign absolute Entry and Goal rotation in the Builder**
 
@@ -289,11 +293,11 @@ Keep the existing positions, then assign the final rotation rather than adding t
 ```csharp
 Transform entry = RequireSceneObject(scene, "[Environment]/Entry").transform;
 entry.position = new Vector3(-6f, 0f, -0.75f);
-entry.rotation = Quaternion.Euler(0f, 90f, 0f);
+entry.rotation = RightFacingUprightMarkerRotation;
 
 Transform goal = RequireSceneObject(scene, "[Environment]/Goal").transform;
 goal.position = new Vector3(6f, 0f, 0.75f);
-goal.rotation = Quaternion.Euler(0f, 90f, 0f);
+goal.rotation = RightFacingUprightMarkerRotation;
 ```
 
 - [ ] **Step 4: Author the prefab rotation through Unity, not raw YAML**
@@ -325,7 +329,7 @@ Do not change `EnemyView`: it already animates only local position and material 
 
 Execute `Bastion/Battle/Rebuild Movement Prototype` twice, rerun the authored-scene contract, then run `EnemyView_PresentDamageRecoilsFlashesAndRestoresEmptyIndexedBlock`.
 
-Expected: both pass; the second rebuild leaves all three Y rotations at `90`, and recoil restores the same position and rotation.
+Expected: both pass; the second rebuild leaves Entry and Goal at the same upright yaw-times-pitch composite, keeps Drifter `VisualRoot` at local Y `90`, and recoil restores the same position and rotation.
 
 - [ ] **Step 7: Commit the facing slice**
 

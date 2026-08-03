@@ -23,6 +23,9 @@ namespace Bastion.Editor.Battle
         private const string PathfinderPrefabPath =
             "Assets/Bastion/Art/Prefabs/Prototype/PFB_Agent_Pathfinder.prefab";
 
+        private static readonly Quaternion RightFacingUprightMarkerRotation =
+            Quaternion.Euler(0f, 90f, 0f) * Quaternion.Euler(-90f, 0f, 0f);
+
         private static readonly HashSet<string> ManagedRootNames = new HashSet<string>
         {
             "[Agents]",
@@ -353,10 +356,10 @@ namespace Bastion.Editor.Battle
 
             Transform entry = RequireSceneObject(scene, "[Environment]/Entry").transform;
             entry.position = new Vector3(-6f, 0f, -0.75f);
-            entry.rotation = Quaternion.Euler(0f, 90f, 0f);
+            entry.rotation = RightFacingUprightMarkerRotation;
             Transform goal = RequireSceneObject(scene, "[Environment]/Goal").transform;
             goal.position = new Vector3(6f, 0f, 0.75f);
-            goal.rotation = Quaternion.Euler(0f, 90f, 0f);
+            goal.rotation = RightFacingUprightMarkerRotation;
         }
 
         private static Transform CreateDeployment(Transform parent)
