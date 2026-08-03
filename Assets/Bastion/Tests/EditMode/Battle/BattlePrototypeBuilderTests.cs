@@ -53,6 +53,71 @@ namespace Bastion.Tests.EditMode.Battle
         }
 
         [Test]
+        public void Rebuild_Twice_PreservesUniqueBattleHudContract()
+        {
+            SceneSetup[] originalSetup = EditorSceneManager.GetSceneManagerSetup();
+            EditorBuildSettingsScene[] originalBuildSettings = EditorBuildSettings.scenes;
+            try
+            {
+                EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+
+                InvokeBuilderMethod("Rebuild");
+                InvokeBuilderMethod("Rebuild");
+
+                Scene scene = EditorSceneManager.OpenScene(
+                    "Assets/Bastion/Scenes/BattlePrototype.unity", OpenSceneMode.Single);
+                GameObject[] roots = scene.GetRootGameObjects();
+                foreach (string name in new[] { "[Agents]", "[Enemies]", "[Battle]", "[Deployment]", "[UI]" })
+                    Assert.That(roots.Count(root => root.name == name), Is.EqualTo(1), name);
+
+                Transform hudRoot = roots.Single(root => root.name == "[UI]").transform.Find("HUD");
+                Assert.That(hudRoot, Is.Not.Null);
+                Assert.That(hudRoot.Cast<Transform>().Count(child => child.name == "StatusBar"),
+                    Is.EqualTo(1));
+                Transform statusBar = hudRoot.Find("StatusBar");
+                Assert.That(statusBar.Cast<Transform>().Count(child => child.name == "Life"),
+                    Is.EqualTo(1));
+                Assert.That(statusBar.Cast<Transform>().Count(child => child.name == "Enemies"),
+                    Is.EqualTo(1));
+
+                RectTransform statusBarRect = statusBar.GetComponent<RectTransform>();
+                Assert.That(statusBarRect.anchoredPosition, Is.EqualTo(new Vector2(-24f, -24f)));
+                Assert.That(statusBarRect.sizeDelta, Is.EqualTo(new Vector2(308f, 64f)));
+                Text life = AssertStatusCell(
+                    statusBar,
+                    "Life",
+                    0f,
+                    112f,
+                    "LIFE",
+                    "3",
+                    new Color(0.32f, 0.84f, 0.88f, 1f));
+                Text progress = AssertStatusCell(
+                    statusBar,
+                    "Enemies",
+                    114f,
+                    194f,
+                    "ENEMIES",
+                    "0 / 5",
+                    new Color(1f, 0.62f, 0.11f, 1f));
+
+                GameObject battle = roots.Single(root => root.name == "[Battle]");
+                var presenter = new SerializedObject(battle.GetComponent<BattleHudPresenter>());
+                Assert.That(presenter.FindProperty("lifeLabel").objectReferenceValue, Is.SameAs(life));
+                Assert.That(presenter.FindProperty("progressLabel").objectReferenceValue,
+                    Is.SameAs(progress));
+            }
+            finally
+            {
+                EditorBuildSettings.scenes = originalBuildSettings;
+                AssetDatabase.SaveAssets();
+                if (originalSetup.Length > 0)
+                    EditorSceneManager.RestoreSceneManagerSetup(originalSetup);
+                else
+                    EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            }
+        }
+
+        [Test]
         public void BattlePrototypeScene_HasCompleteAuthoredCombatContract()
         {
             SceneSetup[] originalSetup = EditorSceneManager.GetSceneManagerSetup();
@@ -115,18 +180,36 @@ namespace Bastion.Tests.EditMode.Battle
                 Assert.That(statusBarRect.anchoredPosition, Is.EqualTo(new Vector2(-24f, -24f)));
                 Assert.That(statusBarRect.sizeDelta, Is.EqualTo(new Vector2(308f, 64f)));
 
-                Text life = canvas.transform.Find("HUD/StatusBar/Life/Value").GetComponent<Text>();
-                Assert.That(life.text, Is.EqualTo("3"));
-                Assert.That(life.fontSize, Is.EqualTo(28));
-                Text progress = canvas.transform.Find("HUD/StatusBar/Enemies/Value").GetComponent<Text>();
-                Assert.That(progress.text, Is.EqualTo("0 / 5"));
-                Assert.That(progress.fontSize, Is.EqualTo(28));
+                Text life = AssertStatusCell(
+                    statusBarRect,
+                    "Life",
+                    0f,
+                    112f,
+                    "LIFE",
+                    "3",
+                    new Color(0.32f, 0.84f, 0.88f, 1f));
+                Text progress = AssertStatusCell(
+                    statusBarRect,
+                    "Enemies",
+                    114f,
+                    194f,
+                    "ENEMIES",
+                    "0 / 5",
+                    new Color(1f, 0.62f, 0.11f, 1f));
+                RectTransform lifeCellRect = life.transform.parent.GetComponent<RectTransform>();
+                RectTransform enemiesCellRect = progress.transform.parent.GetComponent<RectTransform>();
+                Assert.That(
+                    enemiesCellRect.anchoredPosition.x -
+                    (lifeCellRect.anchoredPosition.x + lifeCellRect.sizeDelta.x),
+                    Is.EqualTo(2f),
+                    "Status cells require a 2px gap.");
 
                 RectTransform cardRect = canvas.transform.Find("HUD/Card").GetComponent<RectTransform>();
                 Assert.That(cardRect.anchorMin, Is.EqualTo(new Vector2(0.5f, 0.5f)));
                 Assert.That(cardRect.anchorMax, Is.EqualTo(new Vector2(0.5f, 0.5f)));
                 Assert.That(cardRect.pivot, Is.EqualTo(new Vector2(0f, 1f)));
                 Assert.That(cardRect.anchoredPosition, Is.EqualTo(new Vector2(350f, 0f)));
+                Assert.That(cardRect.sizeDelta, Is.EqualTo(new Vector2(150f, 56f)));
 
                 Text outcome = canvas.transform.Find("HUD/Outcome").GetComponent<Text>();
                 Assert.That(outcome.text, Is.Empty);
@@ -197,6 +280,48 @@ namespace Bastion.Tests.EditMode.Battle
                 else
                     EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             }
+        }
+
+        private static Text AssertStatusCell(
+            Transform statusBar,
+            string name,
+            float x,
+            float width,
+            string caption,
+            string initialValue,
+            Color accentColor)
+        {
+            Transform cell = statusBar.Find(name);
+            Assert.That(cell, Is.Not.Null, name);
+            RectTransform cellRect = cell.GetComponent<RectTransform>();
+            Assert.That(cellRect.anchoredPosition, Is.EqualTo(new Vector2(x, 0f)), name);
+            Assert.That(cellRect.sizeDelta, Is.EqualTo(new Vector2(width, 64f)), name);
+            Assert.That(cell.GetComponent<Image>().color,
+                Is.EqualTo(new Color(0.067f, 0.078f, 0.09f, 0.9f)), name);
+
+            Transform accent = cell.Find("Accent");
+            Assert.That(accent, Is.Not.Null, name + " Accent");
+            Assert.That(accent.GetComponent<RectTransform>().sizeDelta.x,
+                Is.EqualTo(3f), name + " Accent width");
+            Assert.That(accent.GetComponent<Image>().color, Is.EqualTo(accentColor), name + " Accent");
+
+            Text label = cell.Find("Label").GetComponent<Text>();
+            Assert.That(label.text, Is.EqualTo(caption), name + " Label");
+            Assert.That(label.fontSize, Is.EqualTo(11), name + " Label");
+            Assert.That(label.color, Is.EqualTo(new Color(0.67f, 0.7f, 0.72f, 1f)), name + " Label");
+            Assert.That(label.rectTransform.anchoredPosition,
+                Is.EqualTo(new Vector2(12f, -7f)), name + " Label");
+            Assert.That(label.rectTransform.sizeDelta,
+                Is.EqualTo(new Vector2(width - 20f, 16f)), name + " Label");
+
+            Text value = cell.Find("Value").GetComponent<Text>();
+            Assert.That(value.text, Is.EqualTo(initialValue), name + " Value");
+            Assert.That(value.fontSize, Is.EqualTo(28), name + " Value");
+            Assert.That(value.rectTransform.anchoredPosition,
+                Is.EqualTo(new Vector2(12f, -23f)), name + " Value");
+            Assert.That(value.rectTransform.sizeDelta,
+                Is.EqualTo(new Vector2(width - 20f, 36f)), name + " Value");
+            return value;
         }
 
         private static Rect GetCanvasLocalRect(RectTransform rectTransform, RectTransform canvasRect)
