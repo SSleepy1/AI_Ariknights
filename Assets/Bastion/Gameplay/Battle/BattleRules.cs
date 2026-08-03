@@ -61,8 +61,8 @@ namespace Bastion.Gameplay.Battle
             }
 
             return completedDeployments == 1
-                ? PathfinderBaseDeploymentCost + 4
-                : PathfinderBaseDeploymentCost + 8;
+                ? PathfinderBaseDeploymentCost * 3 / 2
+                : PathfinderBaseDeploymentCost * 2;
         }
 
         public static BattleRules CreatePrototype(BattlePath path)

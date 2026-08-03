@@ -321,7 +321,6 @@ namespace Bastion.Tests.PlayMode
         [Test]
         public void PathfinderView_RefreshesGridCenterAndCardinalRotation()
         {
-            var state = new PathfinderRuntimeState(8);
             var gameObject = new GameObject("PathfinderViewTest");
             var view = gameObject.AddComponent<PathfinderView>();
 
@@ -329,6 +328,7 @@ namespace Bastion.Tests.PlayMode
             {
                 foreach (GridDirection direction in Enum.GetValues(typeof(GridDirection)))
                 {
+                    var state = new PathfinderRuntimeState(8);
                     state.Deploy(new GridCoord(3, 2), direction, 0, 8, 12);
                     view.Bind(state, 0.4f);
                     view.Refresh();

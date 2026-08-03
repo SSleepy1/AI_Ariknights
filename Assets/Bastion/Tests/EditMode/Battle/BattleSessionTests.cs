@@ -119,6 +119,15 @@ namespace Bastion.Tests.EditMode.Battle
             Assert.That(session.State.CommandPoints, Is.EqualTo(7));
             Assert.That(session.State.Pathfinder.IsDeployed, Is.False);
             Assert.That(session.State.Pathfinder.NextDeploymentCost, Is.EqualTo(8));
+
+            session.State.CommandPoints = 8;
+            Assert.That(session.TryQueueDeploy(session.Rules.DeploymentCell, GridDirection.West), Is.True);
+
+            session.Tick();
+
+            Assert.That(session.State.CommandPoints, Is.EqualTo(0));
+            Assert.That(session.State.Pathfinder.IsDeployed, Is.True);
+            Assert.That(session.State.Pathfinder.DeploymentCount, Is.EqualTo(1));
         }
 
         [TestCase(0, 8)]
