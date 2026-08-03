@@ -56,6 +56,8 @@ namespace Bastion.Tests.EditMode.Battle
         public void PopulateBattlePrototype_Twice_PreservesUniqueBattleHudContract()
         {
             Scene originalActiveScene = SceneManager.GetActiveScene();
+            bool originalSceneWasDirty = originalActiveScene.isDirty;
+            GameObject[] originalRootObjects = originalActiveScene.GetRootGameObjects();
             Scene temporaryScene = default;
             try
             {
@@ -71,10 +73,15 @@ namespace Bastion.Tests.EditMode.Battle
                 goal.transform.SetParent(environment.transform, false);
                 var lighting = new GameObject("[Lighting]");
                 SceneManager.MoveGameObjectToScene(lighting, temporaryScene);
-                var cameraObject = new GameObject("[Camera]", typeof(Camera));
+                var cameraObject = new GameObject("[Camera]");
                 SceneManager.MoveGameObjectToScene(cameraObject, temporaryScene);
                 cameraObject.tag = "MainCamera";
-                Assert.That(SceneManager.GetActiveScene(), Is.EqualTo(originalActiveScene));
+                cameraObject.AddComponent<Camera>();
+                var inactiveCameraObject = new GameObject("InactiveMainCamera");
+                SceneManager.MoveGameObjectToScene(inactiveCameraObject, temporaryScene);
+                inactiveCameraObject.tag = "MainCamera";
+                inactiveCameraObject.SetActive(false);
+                inactiveCameraObject.AddComponent<Camera>();
 
                 GameObject drifterPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(
                     "Assets/Bastion/Art/Prefabs/Prototype/PFB_Enemy_Drifter.prefab");
@@ -87,7 +94,6 @@ namespace Bastion.Tests.EditMode.Battle
                     "PopulateBattlePrototype", temporaryScene, drifterPrefab, pathfinderPrefab);
                 GameObject firstBattleRoot = temporaryScene.GetRootGameObjects()
                     .Single(root => root.name == "[Battle]");
-                int firstBattleRootId = firstBattleRoot.GetInstanceID();
 
                 InvokeBuilderMethod(
                     "PopulateBattlePrototype", temporaryScene, drifterPrefab, pathfinderPrefab);
@@ -95,10 +101,16 @@ namespace Bastion.Tests.EditMode.Battle
                 GameObject[] roots = temporaryScene.GetRootGameObjects();
                 foreach (string name in new[] { "[Agents]", "[Enemies]", "[Battle]", "[Deployment]", "[UI]" })
                     Assert.That(roots.Count(root => root.name == name), Is.EqualTo(1), name);
+                foreach (GameObject root in roots.Where(root =>
+                             new[] { "[Agents]", "[Enemies]", "[Battle]", "[Deployment]", "[UI]" }
+                                 .Contains(root.name)))
+                {
+                    foreach (Transform descendant in root.GetComponentsInChildren<Transform>(true))
+                        Assert.That(descendant.gameObject.scene, Is.EqualTo(temporaryScene), descendant.name);
+                }
                 GameObject battle = roots.Single(root => root.name == "[Battle]");
                 Assert.That(firstBattleRoot == null, Is.True,
                     "The second population must replace the first managed roots.");
-                Assert.That(battle.GetInstanceID(), Is.Not.EqualTo(firstBattleRootId));
 
                 Transform hudRoot = roots.Single(root => root.name == "[UI]").transform.Find("HUD");
                 Assert.That(hudRoot, Is.Not.Null);
@@ -128,13 +140,20 @@ namespace Bastion.Tests.EditMode.Battle
                 Assert.That(presenter.FindProperty("lifeLabel").objectReferenceValue, Is.SameAs(life));
                 Assert.That(presenter.FindProperty("progressLabel").objectReferenceValue,
                     Is.SameAs(progress));
+                Assert.That(SceneManager.GetActiveScene(), Is.EqualTo(originalActiveScene));
+                Assert.That(originalActiveScene.GetRootGameObjects(), Is.EqualTo(originalRootObjects));
+                Assert.That(originalActiveScene.isDirty, Is.EqualTo(originalSceneWasDirty));
             }
             finally
             {
-                if (originalActiveScene.IsValid() && originalActiveScene.isLoaded)
-                    SceneManager.SetActiveScene(originalActiveScene);
                 if (temporaryScene.IsValid() && temporaryScene.isLoaded)
                     EditorSceneManager.ClosePreviewScene(temporaryScene);
+                if (originalActiveScene.IsValid() && originalActiveScene.isLoaded)
+                {
+                    SceneManager.SetActiveScene(originalActiveScene);
+                    Assert.That(originalActiveScene.GetRootGameObjects(), Is.EqualTo(originalRootObjects));
+                    Assert.That(originalActiveScene.isDirty, Is.EqualTo(originalSceneWasDirty));
+                }
             }
         }
 

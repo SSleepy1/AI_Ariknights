@@ -252,18 +252,18 @@ namespace Bastion.Editor.Battle
             };
             Camera[] battleCameras = scene.GetRootGameObjects()
                 .SelectMany(root => root.GetComponentsInChildren<Camera>(true))
-                .Where(camera => camera.CompareTag("MainCamera"))
+                .Where(camera => camera.CompareTag("MainCamera") && camera.isActiveAndEnabled)
                 .ToArray();
             if (battleCameras.Length != 1)
                 throw new InvalidOperationException("ArtReview requires exactly one MainCamera.");
             Camera battleCamera = battleCameras[0];
 
-            var uiRoot = new GameObject("[UI]", typeof(RectTransform), typeof(Canvas),
-                typeof(CanvasScaler), typeof(GraphicRaycaster));
+            var uiRoot = new GameObject("[UI]", typeof(RectTransform));
             SceneManager.MoveGameObjectToScene(uiRoot, scene);
-            Canvas canvas = uiRoot.GetComponent<Canvas>();
+            Canvas canvas = uiRoot.AddComponent<Canvas>();
+            CanvasScaler canvasScaler = uiRoot.AddComponent<CanvasScaler>();
+            uiRoot.AddComponent<GraphicRaycaster>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            CanvasScaler canvasScaler = uiRoot.GetComponent<CanvasScaler>();
             canvasScaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             canvasScaler.referenceResolution = new Vector2(1920f, 1080f);
             canvasScaler.matchWidthOrHeight = 0.5f;
@@ -310,8 +310,10 @@ namespace Bastion.Editor.Battle
             tileButton.gameObject.SetActive(false);
             foreach (Button button in directionButtons) button.gameObject.SetActive(false);
 
-            var eventSystem = new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
+            var eventSystem = new GameObject("EventSystem");
             SceneManager.MoveGameObjectToScene(eventSystem, scene);
+            eventSystem.AddComponent<EventSystem>();
+            eventSystem.AddComponent<StandaloneInputModule>();
             eventSystem.transform.SetParent(uiRoot.transform, false);
             var battleRoot = new GameObject("[Battle]");
             SceneManager.MoveGameObjectToScene(battleRoot, scene);
