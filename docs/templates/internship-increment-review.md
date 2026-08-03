@@ -1,6 +1,6 @@
 # Internship Increment Review
 
-Use this template after every playable or demonstrable Project Bastion increment. Keep the finished review concise and factual.
+Use this template after every playable or demonstrable Project Bastion module. Keep the persisted artifact concise and factual, then expand it with the project owner as the required 10-15 minute review before starting the next demonstrable module.
 
 ## Player-Visible Result
 
@@ -25,6 +25,16 @@ Reference one code block of no more than 20 lines and explain the invariant or d
 ## 30-60 Second Interview Version
 
 Explain the problem, design, one trade-off, and verified result without claiming unfinished systems.
+
+## Owner Contribution Boundary
+
+- AI-assisted implementation or tooling:
+- Owner decisions, code reading, debugging judgment, and verification:
+- Claims the owner can honestly make in an interview:
+
+## Resume Material
+
+Write one factual bullet that names the owner's contribution and a verified outcome. Do not invent performance numbers or claim sole authorship of AI-assisted work.
 
 ## Verification Evidence
 

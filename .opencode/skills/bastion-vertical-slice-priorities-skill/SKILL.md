@@ -15,6 +15,27 @@ Project Bastion is an 8-10 week Unity client internship portfolio project. Optim
 
 When a task uses Arknights as a gameplay, HUD, level, unit, enemy, wave, or presentation reference, **REQUIRED COMPANION SKILL:** Use `bastion-arknights-design-reference-skill`. This skill controls scope and delivery priority; the companion controls design translation and anti-copy boundaries.
 
+## P0 Internship Outcome Gate
+
+Project Bastion's primary success criterion is helping the project owner qualify for a Unity/game-client internship, not merely accumulating finished features.
+
+A module is a playable or demonstrable increment that can stand as one interview topic, such as enemy movement, minimal combat, battle HUD, or combat feedback. A commit, isolated test, or small bug fix is not automatically a module.
+
+Do not treat a module as fully delivered until all three outcomes exist:
+
+1. The feature works and has risk-proportionate verification evidence.
+2. Its factual review artifact, interview card, resume wording, and portfolio evidence are persisted.
+3. Before starting the next demonstrable module, proactively open one 10-15 minute review with the owner covering the goal, design reason, data flow, key code, one real or representative bug, verification, and the owner's actual contribution boundary.
+
+Writing `docs/progress/...` does not substitute for expanding the review with the owner. Do not wait for the owner to request it, and do not skip it because the next feature is urgent. Presenting the review satisfies the delivery gate; the owner answering every question correctly does not. Correct mistakes directly and record unclear topics for later review without blocking development.
+
+| Rationalization | Required response |
+|---|---|
+| "The progress document is already written." | Open the owner-facing review; the document is only its persisted source. |
+| "The next feature is urgent." | Present the current module review before starting that feature. |
+| "The owner did not ask for a review." | Trigger it proactively as part of module completion. |
+| "The owner answered incorrectly." | Correct the answer, record a review topic, and continue without turning the quiz into a blocker. |
+
 ## Student-Level Communication
 
 Assume the project owner is a third-year university student preparing for a Unity client internship and may not know professional terminology yet.
@@ -128,7 +149,7 @@ Recording the risk closes the current review item unless the risk gate says it b
 
 ## Internship Review Gate
 
-After every playable or demonstrable increment, proactively persist a concise internship-oriented review. Follow `docs/templates/internship-increment-review.md` and add the review to the existing `docs/progress/YYYY-MM-DD-<increment>.md` record, or create that record when the increment has none. Include:
+After every playable or demonstrable module, complete both parts of the P0 gate: persist a concise internship-oriented review, then immediately expand it with the owner as a 10-15 minute learning unit before moving to the next module. Follow `docs/templates/internship-increment-review.md` and add the persisted review to the existing `docs/progress/YYYY-MM-DD-<increment>.md` record, or create that record when the increment has none. Include:
 
 1. What the player can now see or do.
 2. The architecture boundary and one meaningful trade-off.
@@ -139,7 +160,7 @@ After every playable or demonstrable increment, proactively persist a concise in
 7. Portfolio value: video, screenshot, build, metric, or README evidence to retain.
 8. Deferred risks and the next smallest playable increment.
 
-Do not wait for the user to request this review. Do not invent metrics or claim deferred systems exist.
+Do not wait for the user to request this review. A written progress record alone is incomplete. Do not invent metrics or claim deferred systems exist.
 
 ## Red Flags
 
@@ -148,6 +169,7 @@ Do not wait for the user to request this review. Do not invent metrics or claim 
 - Every reviewer observation becomes a blocking fix.
 - Tests grow faster than player-visible behavior.
 - A task has passed its timebox but scope is not reduced.
+- The next demonstrable module starts after only a progress document or interview card was written, without expanding the 10-15 minute review with the owner.
 - Completion is reported without a fresh runtime smoke test and internship review.
 
 When a red flag appears, stop expanding the edge case, record it if needed, and return to the current playable acceptance path.
