@@ -427,6 +427,8 @@ namespace Bastion.Tests.PlayMode
                     yield return null;
                     elapsed += Time.unscaledDeltaTime;
                     Assert.That(root.transform.position, Is.EqualTo(logicalPosition));
+                    Assert.That(Quaternion.Angle(visualRoot.localRotation, authoredLocalRotation),
+                        Is.LessThan(0.01f));
                     peakRecoil = Mathf.Max(peakRecoil,
                         Vector3.Distance(visualRoot.position, authoredWorldPosition));
                     renderer.GetPropertyBlock(displayedBlock, 0);

@@ -98,6 +98,12 @@ namespace Bastion.Tests.EditMode.Battle
                 InvokeBuilderMethod(
                     "PopulateBattlePrototype", temporaryScene, drifterPrefab, pathfinderPrefab);
 
+                Quaternion rightFacing = Quaternion.Euler(0f, 90f, 0f);
+                Assert.That(Quaternion.Angle(entry.transform.rotation, rightFacing),
+                    Is.LessThan(0.01f), "Entry world rotation after second population");
+                Assert.That(Quaternion.Angle(goal.transform.rotation, rightFacing),
+                    Is.LessThan(0.01f), "Goal world rotation after second population");
+
                 GameObject[] roots = temporaryScene.GetRootGameObjects();
                 foreach (string name in new[] { "[Agents]", "[Enemies]", "[Battle]", "[Deployment]", "[UI]" })
                     Assert.That(roots.Count(root => root.name == name), Is.EqualTo(1), name);
