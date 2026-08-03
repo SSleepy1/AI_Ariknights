@@ -21,11 +21,12 @@ Project Bastion's primary success criterion is helping the project owner qualify
 
 A module is a playable or demonstrable increment that can stand as one interview topic, such as enemy movement, minimal combat, battle HUD, or combat feedback. A commit, isolated test, or small bug fix is not automatically a module.
 
-Do not treat a module as fully delivered until all three outcomes exist:
+Do not treat a module as fully delivered until all four outcomes exist:
 
 1. The feature works and has risk-proportionate verification evidence.
 2. Its factual review artifact, interview card, resume wording, and portfolio evidence are persisted.
 3. Before starting the next demonstrable module, proactively conduct the progressive beginner review defined below, covering first principles, implementation, real bugs, verification, trade-offs, interview wording, and the owner's actual contribution boundary.
+4. After all four rounds, send the owner one consolidated module review comparable to the approved long-form Phase 2B review. It must combine the goal, responsibilities, full data flow, principles, key code locations, real bugs, evidence, trade-offs, limits, interview wording, honest contribution boundary, resume material, and review topics.
 
 Writing `docs/progress/...` does not substitute for expanding the review with the owner. Do not wait for the owner to request it, and do not skip it because the next feature is urgent. The gate is satisfied only after all review rounds have been delivered separately and the owner has had an opportunity to respond after each round. Correct answers are not required: explain mistakes or "I don't know" responses, record unclear topics, and continue without blocking development.
 
@@ -37,6 +38,8 @@ Writing `docs/progress/...` does not substitute for expanding the review with th
 | "The owner answered incorrectly." | Correct the answer, record a review topic, and continue without turning the quiz into a blocker. |
 | "One class, one code block, and one quiz are enough." | They are only part of the implementation round; complete principles, real bugs, verification, trade-offs, and career material. |
 | "One comprehensive message covers every requirement." | Split the module into separate rounds and allow a response after each; an information dump is not an interactive review. |
+| "The progress document and four rounds are already enough." | Send the separate consolidated owner-facing review before marking the module review complete. |
+| "A final long review violates the no-information-dump rule." | The prohibition applies before or during progressive teaching; after round four, a no-new-concepts consolidation is required. |
 | "The owner is a beginner, so internals will confuse them." | Explain the mechanism with concrete objects and plain language; simplify vocabulary, not causality. |
 | "Older modules predate this gate." | Audit the review-status list and complete missing modules in dependency order. |
 
@@ -52,6 +55,10 @@ Run each module review in four separate conversational rounds. Do not send all r
 4. **Teach-back and career evidence:** Ask the owner to restate one core mechanism in their own words. Then persist the interview version, honest resume material, contribution boundary, portfolio evidence, and review topics.
 
 Advance one tightly related concept at a time and give the owner one opportunity to ask or respond before the next round. A 10-15 minute target does not justify skipping content or sending a wall of text. Use at most two scored bug or choice questions per module; clarification and the final teach-back are not scored quizzes. When the owner says "I don't know," explain with a concrete Bastion example before continuing.
+
+### Final Consolidation
+
+After round four, send one long-form consolidated review in the same style and depth as the accepted Phase 2B review. This is a study and interview reference, not a fifth teaching round: introduce no new unexplained mechanism and ask no new question. A progress document, the four messages viewed together, or an interview card does not substitute for this owner-facing final review.
 
 ## Student-Level Communication
 
@@ -166,7 +173,7 @@ Recording the risk closes the current review item unless the risk gate says it b
 
 ## Internship Review Gate
 
-After every playable or demonstrable module, complete both parts of the P0 gate: persist a concise internship-oriented review, then conduct all four beginner-first rounds before moving to the next module. Follow `docs/templates/internship-increment-review.md` and add the persisted review to the existing `docs/progress/YYYY-MM-DD-<increment>.md` record, or create that record when the increment has none. Include:
+After every playable or demonstrable module, complete all three review deliveries in the P0 gate: persist a concise internship-oriented review, conduct all four beginner-first rounds, then send the consolidated owner-facing review before moving to the next module. Follow `docs/templates/internship-increment-review.md` and add the persisted review to the existing `docs/progress/YYYY-MM-DD-<increment>.md` record, or create that record when the increment has none. Include:
 
 1. What the player can now see or do.
 2. The underlying causal mechanism from input data to visible output.
@@ -190,6 +197,7 @@ Do not wait for the user to request this review. A written progress record alone
 - The next demonstrable module starts after only a progress document or interview card was written, without expanding the 10-15 minute review with the owner.
 - A review is marked complete after one concept and one quiz, or after sending all required material as one wall of text.
 - The review names systems and classes without explaining how the feature actually works from data to visible result.
+- Four interactive rounds finish, but no consolidated owner-facing module review is sent.
 - Completion is reported without a fresh runtime smoke test and internship review.
 
 When a red flag appears, stop expanding the edge case, record it if needed, and return to the current playable acceptance path.

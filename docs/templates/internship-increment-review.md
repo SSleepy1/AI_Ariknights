@@ -9,6 +9,7 @@ Use this template after every playable or demonstrable Project Bastion module. K
 - Round 2 - Bastion implementation and key code:
 - Round 3 - real bugs, evidence, and trade-offs:
 - Round 4 - teach-back and career evidence:
+- Final consolidated owner-facing review:
 - Topics to revisit:
 
 ## Player-Visible Result
@@ -73,3 +74,7 @@ Link relevant entries in `docs/backlog/technical-risks.md`.
 ## Next Smallest Playable Increment
 
 State the next player-visible outcome, not a list of infrastructure tasks.
+
+## Final Consolidated Review
+
+After all four rounds, send the owner one long-form review comparable to the accepted Phase 2B review. Consolidate the sections above into one readable reference without adding a new mechanism or quiz. The persisted artifact and the final owner-facing message are both required.
