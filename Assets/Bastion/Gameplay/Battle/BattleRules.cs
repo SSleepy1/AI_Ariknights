@@ -20,6 +20,10 @@ namespace Bastion.Gameplay.Battle
             AttackDamage = 30;
             AttackIntervalTicks = 18;
             BlockCount = 2;
+            InitialCommandPoints = 10;
+            MaxCommandPoints = 99;
+            CommandPointRecoveryIntervalTicks = 30;
+            PathfinderBaseDeploymentCost = 8;
             AttackRange = new AttackRange(new[]
             {
                 new GridCoord(0, 0),
@@ -38,7 +42,28 @@ namespace Bastion.Gameplay.Battle
         public int AttackDamage { get; }
         public int AttackIntervalTicks { get; }
         public int BlockCount { get; }
+        public int InitialCommandPoints { get; }
+        public int MaxCommandPoints { get; }
+        public int CommandPointRecoveryIntervalTicks { get; }
+        public int PathfinderBaseDeploymentCost { get; }
         public AttackRange AttackRange { get; }
+
+        public int GetPathfinderDeploymentCost(int completedDeployments)
+        {
+            if (completedDeployments < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(completedDeployments));
+            }
+
+            if (completedDeployments == 0)
+            {
+                return PathfinderBaseDeploymentCost;
+            }
+
+            return completedDeployments == 1
+                ? PathfinderBaseDeploymentCost + 4
+                : PathfinderBaseDeploymentCost + 8;
+        }
 
         public static BattleRules CreatePrototype(BattlePath path)
         {

@@ -26,16 +26,18 @@ namespace Bastion.Gameplay.Battle
 
         public bool TryQueueDeploy(GridCoord cell, GridDirection direction)
         {
+            int deploymentCost = State.Pathfinder.NextDeploymentCost;
             if (State.Outcome != BattleOutcome.Running ||
                 State.Pathfinder.IsDeployed ||
                 _pendingDeployment.HasValue ||
+                State.CommandPoints < deploymentCost ||
                 cell != Rules.DeploymentCell ||
                 !Enum.IsDefined(typeof(GridDirection), direction))
             {
                 return false;
             }
 
-            _pendingDeployment = new PendingDeployment(cell, direction);
+            _pendingDeployment = new PendingDeployment(cell, direction, deploymentCost);
             return true;
         }
 
@@ -48,6 +50,7 @@ namespace Bastion.Gameplay.Battle
 
             State.CurrentTick++;
             _tickResults.Clear();
+            RecoverCommandPoints();
             ApplyDeployment();
             SpawnScheduledEnemy();
             ClearInvalidRelationships();
@@ -62,6 +65,15 @@ namespace Bastion.Gameplay.Battle
                 : Array.AsReadOnly(_tickResults.ToArray());
         }
 
+        private void RecoverCommandPoints()
+        {
+            if (State.CurrentTick % Rules.CommandPointRecoveryIntervalTicks == 0 &&
+                State.CommandPoints < Rules.MaxCommandPoints)
+            {
+                State.CommandPoints++;
+            }
+        }
+
         private void ApplyDeployment()
         {
             if (!_pendingDeployment.HasValue)
@@ -70,7 +82,11 @@ namespace Bastion.Gameplay.Battle
             }
 
             PendingDeployment deployment = _pendingDeployment.Value;
-            State.Pathfinder.Deploy(deployment.Cell, deployment.Direction, State.CurrentTick);
+            State.CommandPoints -= deployment.Cost;
+            int nextDeploymentCost = Rules.GetPathfinderDeploymentCost(
+                State.Pathfinder.DeploymentCount + 1);
+            State.Pathfinder.Deploy(deployment.Cell, deployment.Direction, State.CurrentTick,
+                deployment.Cost, nextDeploymentCost);
             _pendingDeployment = null;
         }
 
@@ -368,14 +384,16 @@ namespace Bastion.Gameplay.Battle
 
         private readonly struct PendingDeployment
         {
-            public PendingDeployment(GridCoord cell, GridDirection direction)
+            public PendingDeployment(GridCoord cell, GridDirection direction, int cost)
             {
                 Cell = cell;
                 Direction = direction;
+                Cost = cost;
             }
 
             public GridCoord Cell { get; }
             public GridDirection Direction { get; }
+            public int Cost { get; }
         }
     }
 }

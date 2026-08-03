@@ -321,7 +321,7 @@ namespace Bastion.Tests.PlayMode
         [Test]
         public void PathfinderView_RefreshesGridCenterAndCardinalRotation()
         {
-            var state = new PathfinderRuntimeState();
+            var state = new PathfinderRuntimeState(8);
             var gameObject = new GameObject("PathfinderViewTest");
             var view = gameObject.AddComponent<PathfinderView>();
 
@@ -329,7 +329,7 @@ namespace Bastion.Tests.PlayMode
             {
                 foreach (GridDirection direction in Enum.GetValues(typeof(GridDirection)))
                 {
-                    state.Deploy(new GridCoord(3, 2), direction, 0);
+                    state.Deploy(new GridCoord(3, 2), direction, 0, 8, 12);
                     view.Bind(state, 0.4f);
                     view.Refresh();
 
@@ -349,8 +349,8 @@ namespace Bastion.Tests.PlayMode
         [UnityTest]
         public IEnumerator PathfinderView_PlayAttackMovesVisualRootAndRestoresAuthoredPose()
         {
-            var state = new PathfinderRuntimeState();
-            state.Deploy(new GridCoord(3, 2), GridDirection.West, 0);
+            var state = new PathfinderRuntimeState(8);
+            state.Deploy(new GridCoord(3, 2), GridDirection.West, 0, 8, 12);
             var root = new GameObject("PathfinderViewTest");
             var visualRoot = new GameObject("VisualRoot").transform;
             visualRoot.SetParent(root.transform, false);

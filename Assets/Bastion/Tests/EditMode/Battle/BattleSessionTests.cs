@@ -39,6 +39,109 @@ namespace Bastion.Tests.EditMode.Battle
         }
 
         [Test]
+        public void Tick_RecoversOneCommandPointEveryThirtyTicksAndStopsAtCap()
+        {
+            BattleSession session = CreateSession();
+
+            Assert.That(session.State.CommandPoints, Is.EqualTo(10));
+
+            for (int tick = 0; tick < 29; tick++)
+            {
+                session.Tick();
+            }
+
+            Assert.That(session.State.CommandPoints, Is.EqualTo(10));
+
+            session.Tick();
+
+            Assert.That(session.State.CommandPoints, Is.EqualTo(11));
+
+            session.State.CommandPoints = 99;
+            for (int tick = 0; tick < 30; tick++)
+            {
+                session.Tick();
+            }
+
+            Assert.That(session.State.CommandPoints, Is.EqualTo(99));
+        }
+
+        [Test]
+        public void Tick_AfterBattleEnds_DoesNotRecoverCommandPoints()
+        {
+            BattleSession session = CreateSession();
+            session.State.CommandPoints = 10;
+            session.State.CurrentTick = 29;
+            session.State.Outcome = BattleOutcome.Victory;
+
+            session.Tick();
+
+            Assert.That(session.State.CommandPoints, Is.EqualTo(10));
+        }
+
+        [Test]
+        public void TryQueueDeploy_DeductsEightOnNextTickAndExposesSecondCost()
+        {
+            BattleSession session = CreateSession();
+
+            Assert.That(session.State.Pathfinder.NextDeploymentCost, Is.EqualTo(8));
+            Assert.That(session.TryQueueDeploy(session.Rules.DeploymentCell, GridDirection.West), Is.True);
+            Assert.That(session.State.CommandPoints, Is.EqualTo(10));
+
+            session.Tick();
+
+            Assert.That(session.State.CommandPoints, Is.EqualTo(2));
+            Assert.That(session.State.Pathfinder.IsDeployed, Is.True);
+            Assert.That(session.State.Pathfinder.DeploymentCount, Is.EqualTo(1));
+            Assert.That(session.State.Pathfinder.LastDeploymentCost, Is.EqualTo(8));
+            Assert.That(session.State.Pathfinder.NextDeploymentCost, Is.EqualTo(12));
+        }
+
+        [Test]
+        public void Tick_RecoversBeforeApplyingDeploymentAtCommandPointCap()
+        {
+            BattleSession session = CreateSession();
+            session.State.CommandPoints = 99;
+            session.State.CurrentTick = 29;
+            Assert.That(session.TryQueueDeploy(session.Rules.DeploymentCell, GridDirection.West), Is.True);
+
+            session.Tick();
+
+            Assert.That(session.State.CommandPoints, Is.EqualTo(91));
+        }
+
+        [Test]
+        public void TryQueueDeploy_RejectsWhenCommandPointsAreBelowCostWithoutChangingState()
+        {
+            BattleSession session = CreateSession();
+            session.State.CommandPoints = 7;
+
+            Assert.That(session.TryQueueDeploy(session.Rules.DeploymentCell, GridDirection.West), Is.False);
+            Assert.That(session.State.CommandPoints, Is.EqualTo(7));
+            Assert.That(session.State.Pathfinder.IsDeployed, Is.False);
+            Assert.That(session.State.Pathfinder.NextDeploymentCost, Is.EqualTo(8));
+        }
+
+        [TestCase(0, 8)]
+        [TestCase(1, 12)]
+        [TestCase(2, 16)]
+        [TestCase(3, 16)]
+        public void GetPathfinderDeploymentCost_ReturnsCostForCompletedDeployments(
+            int completedDeployments, int expectedCost)
+        {
+            BattleRules rules = CreateSession().Rules;
+
+            Assert.That(rules.GetPathfinderDeploymentCost(completedDeployments), Is.EqualTo(expectedCost));
+        }
+
+        [Test]
+        public void GetPathfinderDeploymentCost_RejectsNegativeCompletedDeployments()
+        {
+            BattleRules rules = CreateSession().Rules;
+
+            Assert.Throws<ArgumentOutOfRangeException>(() => rules.GetPathfinderDeploymentCost(-1));
+        }
+
+        [Test]
         public void Enemies_DoesNotExposeMutableCollection()
         {
             BattleSession session = CreateSession();

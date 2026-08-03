@@ -41,16 +41,28 @@ namespace Bastion.Gameplay.Battle
 
     public sealed class PathfinderRuntimeState
     {
+        internal PathfinderRuntimeState(int nextDeploymentCost)
+        {
+            NextDeploymentCost = nextDeploymentCost;
+        }
+
         public bool IsDeployed { get; private set; }
         public GridCoord Cell { get; private set; }
         public GridDirection Facing { get; private set; }
         public long NextAttackTick { get; private set; }
+        public int DeploymentCount { get; private set; }
+        public int LastDeploymentCost { get; private set; }
+        public int NextDeploymentCost { get; private set; }
 
-        internal void Deploy(GridCoord cell, GridDirection facing, long nextAttackTick)
+        internal void Deploy(GridCoord cell, GridDirection facing, long nextAttackTick,
+            int paidCost, int nextDeploymentCost)
         {
             Cell = cell;
             Facing = facing;
             NextAttackTick = nextAttackTick;
+            LastDeploymentCost = paidCost;
+            DeploymentCount++;
+            NextDeploymentCost = nextDeploymentCost;
             IsDeployed = true;
         }
 
@@ -68,13 +80,15 @@ namespace Bastion.Gameplay.Battle
         internal BattleState(BattleRules rules)
         {
             Life = rules.InitialLife;
+            CommandPoints = rules.InitialCommandPoints;
             Outcome = BattleOutcome.Running;
-            Pathfinder = new PathfinderRuntimeState();
+            Pathfinder = new PathfinderRuntimeState(rules.GetPathfinderDeploymentCost(0));
             _readOnlyEnemies = _enemies.AsReadOnly();
         }
 
         public long CurrentTick { get; internal set; }
         public int Life { get; internal set; }
+        public int CommandPoints { get; internal set; }
         public int SpawnedEnemyCount { get; internal set; }
         public int SettledEnemyCount { get; internal set; }
         public BattleOutcome Outcome { get; internal set; }
