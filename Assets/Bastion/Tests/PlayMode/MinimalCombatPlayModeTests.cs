@@ -79,8 +79,8 @@ namespace Bastion.Tests.PlayMode
                 root.SetActive(true);
                 controller.Bind(session);
                 hud.Bind(session, controller);
-                Assert.That(life.text, Is.EqualTo("LIFE 3"));
-                Assert.That(progress.text, Is.EqualTo("ENEMIES 0 / 5"));
+                Assert.That(life.text, Is.EqualTo("3"));
+                Assert.That(progress.text, Is.EqualTo("0 / 5"));
                 Assert.That(outcome.text, Is.Empty);
 
                 card.onClick.Invoke();
@@ -124,7 +124,7 @@ namespace Bastion.Tests.PlayMode
                 Assert.That(session.State.Pathfinder.IsDeployed, Is.True);
                 Assert.That(session.State.Pathfinder.Facing, Is.EqualTo(GridDirection.West));
                 Assert.That(card.interactable, Is.False);
-                Assert.That(progress.text, Is.EqualTo("ENEMIES 0 / 5"));
+                Assert.That(progress.text, Is.EqualTo("0 / 5"));
                 Assert.That(tile.gameObject.activeSelf, Is.False);
                 Assert.That(west.gameObject.activeSelf, Is.False);
                 Assert.That(previews[0].activeSelf, Is.False);
@@ -137,7 +137,7 @@ namespace Bastion.Tests.PlayMode
                 session.Tick();
                 yield return null;
 
-                Assert.That(progress.text, Is.EqualTo("ENEMIES 5 / 5"));
+                Assert.That(progress.text, Is.EqualTo("5 / 5"));
                 Assert.That(outcome.text, Is.EqualTo("VICTORY"));
             }
             finally
@@ -188,8 +188,8 @@ namespace Bastion.Tests.PlayMode
             session.Tick();
             yield return null;
 
-            Assert.That(life.text, Is.EqualTo("LIFE 0"));
-            Assert.That(progress.text, Is.EqualTo("ENEMIES 3 / 5"));
+            Assert.That(life.text, Is.EqualTo("0"));
+            Assert.That(progress.text, Is.EqualTo("3 / 5"));
             Assert.That(outcome.text, Is.EqualTo("DEFEAT"));
             Object.Destroy(root);
             Object.Destroy(life.gameObject);

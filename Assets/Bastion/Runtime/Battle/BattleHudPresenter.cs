@@ -57,8 +57,8 @@ namespace Bastion.Runtime.Battle
                 return;
 
             BattleState state = _session.State;
-            lifeLabel.text = "LIFE " + state.Life;
-            progressLabel.text = "ENEMIES " + state.SettledEnemyCount + " / " + _session.Rules.EnemyCount;
+            lifeLabel.text = state.Life.ToString();
+            progressLabel.text = state.SettledEnemyCount + " / " + _session.Rules.EnemyCount;
             outcomeLabel.text = state.Outcome == BattleOutcome.Running
                 ? string.Empty
                 : state.Outcome == BattleOutcome.Victory ? "VICTORY" : "DEFEAT";
