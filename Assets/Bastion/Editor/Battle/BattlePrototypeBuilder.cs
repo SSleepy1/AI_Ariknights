@@ -225,11 +225,24 @@ namespace Bastion.Editor.Battle
             GameObject pathfinderPrefab)
         {
             Scene scene = EditorSceneManager.OpenScene(workingPath, OpenSceneMode.Single);
+            PopulateBattlePrototype(scene, drifterPrefab, pathfinderPrefab);
+            EditorSceneManager.MarkSceneDirty(scene);
+            SaveScene(scene, BattlePrototypePath);
+        }
+
+        private static void PopulateBattlePrototype(
+            Scene scene,
+            GameObject drifterPrefab,
+            GameObject pathfinderPrefab)
+        {
             RemoveManagedRoots(scene);
 
             var agentRoot = new GameObject("[Agents]");
+            SceneManager.MoveGameObjectToScene(agentRoot, scene);
             var enemyRoot = new GameObject("[Enemies]");
+            SceneManager.MoveGameObjectToScene(enemyRoot, scene);
             var deploymentRoot = new GameObject("[Deployment]");
+            SceneManager.MoveGameObjectToScene(deploymentRoot, scene);
             Transform deploymentTile = CreateDeployment(deploymentRoot.transform);
             GameObject highlight = deploymentTile.Find("Highlight").gameObject;
             GameObject[] rangePreviews =
@@ -237,12 +250,17 @@ namespace Bastion.Editor.Battle
                 deploymentTile.Find("RangePreview0").gameObject,
                 deploymentTile.Find("RangePreview1").gameObject
             };
-            Camera battleCamera = Camera.main;
-            if (battleCamera == null)
-                throw new InvalidOperationException("ArtReview requires one MainCamera.");
+            Camera[] battleCameras = scene.GetRootGameObjects()
+                .SelectMany(root => root.GetComponentsInChildren<Camera>(true))
+                .Where(camera => camera.CompareTag("MainCamera"))
+                .ToArray();
+            if (battleCameras.Length != 1)
+                throw new InvalidOperationException("ArtReview requires exactly one MainCamera.");
+            Camera battleCamera = battleCameras[0];
 
             var uiRoot = new GameObject("[UI]", typeof(RectTransform), typeof(Canvas),
                 typeof(CanvasScaler), typeof(GraphicRaycaster));
+            SceneManager.MoveGameObjectToScene(uiRoot, scene);
             Canvas canvas = uiRoot.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             CanvasScaler canvasScaler = uiRoot.GetComponent<CanvasScaler>();
@@ -293,8 +311,10 @@ namespace Bastion.Editor.Battle
             foreach (Button button in directionButtons) button.gameObject.SetActive(false);
 
             var eventSystem = new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
+            SceneManager.MoveGameObjectToScene(eventSystem, scene);
             eventSystem.transform.SetParent(uiRoot.transform, false);
             var battleRoot = new GameObject("[Battle]");
+            SceneManager.MoveGameObjectToScene(battleRoot, scene);
             DeploymentInputController deploymentInput = battleRoot.AddComponent<DeploymentInputController>();
             BattleHudPresenter hud = battleRoot.AddComponent<BattleHudPresenter>();
             battleRoot.transform.SetSiblingIndex(1);
@@ -333,8 +353,6 @@ namespace Bastion.Editor.Battle
                 new Vector3(-6f, 0f, -0.75f);
             RequireSceneObject(scene, "[Environment]/Goal").transform.position =
                 new Vector3(6f, 0f, 0.75f);
-            EditorSceneManager.MarkSceneDirty(scene);
-            SaveScene(scene, BattlePrototypePath);
         }
 
         private static Transform CreateDeployment(Transform parent)

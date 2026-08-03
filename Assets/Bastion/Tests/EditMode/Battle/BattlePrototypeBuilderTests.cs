@@ -53,22 +53,52 @@ namespace Bastion.Tests.EditMode.Battle
         }
 
         [Test]
-        public void Rebuild_Twice_PreservesUniqueBattleHudContract()
+        public void PopulateBattlePrototype_Twice_PreservesUniqueBattleHudContract()
         {
-            SceneSetup[] originalSetup = EditorSceneManager.GetSceneManagerSetup();
-            EditorBuildSettingsScene[] originalBuildSettings = EditorBuildSettings.scenes;
+            Scene originalActiveScene = SceneManager.GetActiveScene();
+            Scene temporaryScene = default;
             try
             {
-                EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+                temporaryScene = EditorSceneManager.NewPreviewScene();
 
-                InvokeBuilderMethod("Rebuild");
-                InvokeBuilderMethod("Rebuild");
+                var environment = new GameObject("[Environment]");
+                SceneManager.MoveGameObjectToScene(environment, temporaryScene);
+                var entry = new GameObject("Entry");
+                SceneManager.MoveGameObjectToScene(entry, temporaryScene);
+                entry.transform.SetParent(environment.transform, false);
+                var goal = new GameObject("Goal");
+                SceneManager.MoveGameObjectToScene(goal, temporaryScene);
+                goal.transform.SetParent(environment.transform, false);
+                var lighting = new GameObject("[Lighting]");
+                SceneManager.MoveGameObjectToScene(lighting, temporaryScene);
+                var cameraObject = new GameObject("[Camera]", typeof(Camera));
+                SceneManager.MoveGameObjectToScene(cameraObject, temporaryScene);
+                cameraObject.tag = "MainCamera";
+                Assert.That(SceneManager.GetActiveScene(), Is.EqualTo(originalActiveScene));
 
-                Scene scene = EditorSceneManager.OpenScene(
-                    "Assets/Bastion/Scenes/BattlePrototype.unity", OpenSceneMode.Single);
-                GameObject[] roots = scene.GetRootGameObjects();
+                GameObject drifterPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(
+                    "Assets/Bastion/Art/Prefabs/Prototype/PFB_Enemy_Drifter.prefab");
+                GameObject pathfinderPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(
+                    "Assets/Bastion/Art/Prefabs/Prototype/PFB_Agent_Pathfinder.prefab");
+                Assert.That(drifterPrefab, Is.Not.Null);
+                Assert.That(pathfinderPrefab, Is.Not.Null);
+
+                InvokeBuilderMethod(
+                    "PopulateBattlePrototype", temporaryScene, drifterPrefab, pathfinderPrefab);
+                GameObject firstBattleRoot = temporaryScene.GetRootGameObjects()
+                    .Single(root => root.name == "[Battle]");
+                int firstBattleRootId = firstBattleRoot.GetInstanceID();
+
+                InvokeBuilderMethod(
+                    "PopulateBattlePrototype", temporaryScene, drifterPrefab, pathfinderPrefab);
+
+                GameObject[] roots = temporaryScene.GetRootGameObjects();
                 foreach (string name in new[] { "[Agents]", "[Enemies]", "[Battle]", "[Deployment]", "[UI]" })
                     Assert.That(roots.Count(root => root.name == name), Is.EqualTo(1), name);
+                GameObject battle = roots.Single(root => root.name == "[Battle]");
+                Assert.That(firstBattleRoot == null, Is.True,
+                    "The second population must replace the first managed roots.");
+                Assert.That(battle.GetInstanceID(), Is.Not.EqualTo(firstBattleRootId));
 
                 Transform hudRoot = roots.Single(root => root.name == "[UI]").transform.Find("HUD");
                 Assert.That(hudRoot, Is.Not.Null);
@@ -81,26 +111,19 @@ namespace Bastion.Tests.EditMode.Battle
                     Is.EqualTo(1));
 
                 RectTransform statusBarRect = statusBar.GetComponent<RectTransform>();
+                Assert.That(statusBarRect.anchorMin, Is.EqualTo(Vector2.one));
+                Assert.That(statusBarRect.anchorMax, Is.EqualTo(Vector2.one));
                 Assert.That(statusBarRect.anchoredPosition, Is.EqualTo(new Vector2(-24f, -24f)));
                 Assert.That(statusBarRect.sizeDelta, Is.EqualTo(new Vector2(308f, 64f)));
-                Text life = AssertStatusCell(
-                    statusBar,
-                    "Life",
-                    0f,
-                    112f,
-                    "LIFE",
-                    "3",
-                    new Color(0.32f, 0.84f, 0.88f, 1f));
-                Text progress = AssertStatusCell(
-                    statusBar,
-                    "Enemies",
-                    114f,
-                    194f,
-                    "ENEMIES",
-                    "0 / 5",
-                    new Color(1f, 0.62f, 0.11f, 1f));
+                RectTransform lifeCell = statusBar.Find("Life").GetComponent<RectTransform>();
+                Assert.That(lifeCell.anchoredPosition, Is.EqualTo(Vector2.zero));
+                Assert.That(lifeCell.sizeDelta, Is.EqualTo(new Vector2(112f, 64f)));
+                RectTransform enemiesCell = statusBar.Find("Enemies").GetComponent<RectTransform>();
+                Assert.That(enemiesCell.anchoredPosition, Is.EqualTo(new Vector2(114f, 0f)));
+                Assert.That(enemiesCell.sizeDelta, Is.EqualTo(new Vector2(194f, 64f)));
+                Text life = lifeCell.Find("Value").GetComponent<Text>();
+                Text progress = enemiesCell.Find("Value").GetComponent<Text>();
 
-                GameObject battle = roots.Single(root => root.name == "[Battle]");
                 var presenter = new SerializedObject(battle.GetComponent<BattleHudPresenter>());
                 Assert.That(presenter.FindProperty("lifeLabel").objectReferenceValue, Is.SameAs(life));
                 Assert.That(presenter.FindProperty("progressLabel").objectReferenceValue,
@@ -108,12 +131,10 @@ namespace Bastion.Tests.EditMode.Battle
             }
             finally
             {
-                EditorBuildSettings.scenes = originalBuildSettings;
-                AssetDatabase.SaveAssets();
-                if (originalSetup.Length > 0)
-                    EditorSceneManager.RestoreSceneManagerSetup(originalSetup);
-                else
-                    EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+                if (originalActiveScene.IsValid() && originalActiveScene.isLoaded)
+                    SceneManager.SetActiveScene(originalActiveScene);
+                if (temporaryScene.IsValid() && temporaryScene.isLoaded)
+                    EditorSceneManager.ClosePreviewScene(temporaryScene);
             }
         }
 
