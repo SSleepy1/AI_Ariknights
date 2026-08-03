@@ -417,15 +417,14 @@ namespace Bastion.Tests.PlayMode
                 Vector3 authoredWorldPosition = visualRoot.position;
                 float peakRecoil = 0f;
                 float closestWhiteDistance = float.PositiveInfinity;
-                float elapsed = 0f;
+                float deadline = Time.realtimeSinceStartup + 0.5f;
                 int baseColorId = Shader.PropertyToID("_BaseColor");
                 var displayedBlock = new MaterialPropertyBlock();
 
                 InvokePresentDamage(view, Vector3.right);
-                while (elapsed < 0.14f)
+                while (view.IsDamagePlaying && Time.realtimeSinceStartup < deadline)
                 {
                     yield return null;
-                    elapsed += Time.unscaledDeltaTime;
                     Assert.That(root.transform.position, Is.EqualTo(logicalPosition));
                     Assert.That(Quaternion.Angle(visualRoot.localRotation, authoredLocalRotation),
                         Is.LessThan(0.01f));
@@ -437,8 +436,7 @@ namespace Bastion.Tests.PlayMode
                         MaximumColorChannelDistance(displayedColor, Color.white));
                 }
 
-                yield return null;
-
+                Assert.That(view.IsDamagePlaying, Is.False);
                 Assert.That(peakRecoil, Is.EqualTo(0.12f).Within(0.01f));
                 Assert.That(closestWhiteDistance, Is.LessThanOrEqualTo(0.01f));
                 Assert.That(Vector3.Distance(visualRoot.localPosition, authoredLocalPosition),
