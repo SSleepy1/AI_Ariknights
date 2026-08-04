@@ -97,6 +97,54 @@ namespace Bastion.Tests.EditMode.Battle
         }
 
         [Test]
+        public void Retreat_AppliesAtomicallyRefundsFourReleasesBlocksAndAllowsSecondDeployment()
+        {
+            BattleSession session = CreateSession();
+            Assert.That(session.TryQueueDeploy(session.Rules.DeploymentCell, GridDirection.West), Is.True);
+            session.Tick();
+
+            BattleEnemy first = session.State.Enemies[0];
+            BattleEnemy second = session.SpawnEnemyForTests();
+            session.SetProgressForTests(first.Sequence, 3, 0.0);
+            session.SetProgressForTests(second.Sequence, 3, 0.0);
+            session.BlockForTests(first.Sequence);
+            session.BlockForTests(second.Sequence);
+            Float2 firstBlockedPosition = first.Position;
+            Float2 secondBlockedPosition = second.Position;
+
+            Assert.That(session.TryQueueRetreat(), Is.True);
+            Assert.That(session.TryQueueRetreat(), Is.False);
+            Assert.That(session.TryQueueDeploy(session.Rules.DeploymentCell, GridDirection.North), Is.False);
+            Assert.That(session.State.Pathfinder.IsDeployed, Is.True);
+            Assert.That(session.State.CommandPoints, Is.EqualTo(2));
+            Assert.That(first.IsBlocked, Is.True);
+            Assert.That(second.IsBlocked, Is.True);
+
+            session.Tick();
+
+            Assert.That(session.State.Pathfinder.IsDeployed, Is.False);
+            Assert.That(session.State.CommandPoints, Is.EqualTo(6));
+            Assert.That(first.IsBlocked, Is.False);
+            Assert.That(second.IsBlocked, Is.False);
+            Assert.That(first.Position, Is.Not.EqualTo(firstBlockedPosition));
+            Assert.That(second.Position, Is.Not.EqualTo(secondBlockedPosition));
+            Assert.That(session.State.Pathfinder.NextDeploymentCost, Is.EqualTo(12));
+
+            session.State.CommandPoints = 12;
+            Assert.That(session.TryQueueDeploy(session.Rules.DeploymentCell, GridDirection.North), Is.True);
+            Assert.That(session.State.CommandPoints, Is.EqualTo(12));
+
+            session.Tick();
+
+            Assert.That(session.State.Pathfinder.IsDeployed, Is.True);
+            Assert.That(session.State.Pathfinder.Facing, Is.EqualTo(GridDirection.North));
+            Assert.That(session.State.CommandPoints, Is.EqualTo(0));
+            Assert.That(session.State.Pathfinder.DeploymentCount, Is.EqualTo(2));
+            Assert.That(session.State.Pathfinder.LastDeploymentCost, Is.EqualTo(12));
+            Assert.That(session.State.Pathfinder.NextDeploymentCost, Is.EqualTo(16));
+        }
+
+        [Test]
         public void Tick_RecoversBeforeApplyingDeploymentAtCommandPointCap()
         {
             BattleSession session = CreateSession();

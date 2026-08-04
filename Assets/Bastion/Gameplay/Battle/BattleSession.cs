@@ -13,6 +13,7 @@ namespace Bastion.Gameplay.Battle
         private readonly List<BattlePresentationResult> _tickResults =
             new List<BattlePresentationResult>();
         private PendingDeployment? _pendingDeployment;
+        private bool _pendingRetreat;
         private int _nextBlockOrder;
 
         public BattleSession(BattleRules rules)
@@ -30,6 +31,7 @@ namespace Bastion.Gameplay.Battle
             if (State.Outcome != BattleOutcome.Running ||
                 State.Pathfinder.IsDeployed ||
                 _pendingDeployment.HasValue ||
+                _pendingRetreat ||
                 State.CommandPoints < deploymentCost ||
                 cell != Rules.DeploymentCell ||
                 !Enum.IsDefined(typeof(GridDirection), direction))
@@ -38,6 +40,20 @@ namespace Bastion.Gameplay.Battle
             }
 
             _pendingDeployment = new PendingDeployment(cell, direction, deploymentCost);
+            return true;
+        }
+
+        public bool TryQueueRetreat()
+        {
+            if (State.Outcome != BattleOutcome.Running ||
+                !State.Pathfinder.IsDeployed ||
+                _pendingRetreat ||
+                _pendingDeployment.HasValue)
+            {
+                return false;
+            }
+
+            _pendingRetreat = true;
             return true;
         }
 
@@ -51,6 +67,7 @@ namespace Bastion.Gameplay.Battle
             State.CurrentTick++;
             _tickResults.Clear();
             RecoverCommandPoints();
+            ApplyRetreat();
             ApplyDeployment();
             SpawnScheduledEnemy();
             ClearInvalidRelationships();
@@ -88,6 +105,26 @@ namespace Bastion.Gameplay.Battle
             State.Pathfinder.Deploy(deployment.Cell, deployment.Direction, State.CurrentTick,
                 deployment.Cost, nextDeploymentCost);
             _pendingDeployment = null;
+        }
+
+        private void ApplyRetreat()
+        {
+            if (!_pendingRetreat)
+            {
+                return;
+            }
+
+            int refund = Math.Min(
+                State.Pathfinder.LastDeploymentCost / 2,
+                Rules.PathfinderBaseDeploymentCost);
+            State.CommandPoints = Math.Min(Rules.MaxCommandPoints, State.CommandPoints + refund);
+            State.Pathfinder.Retreat();
+            for (int index = 0; index < State.Enemies.Count; index++)
+            {
+                State.Enemies[index].IsBlocked = false;
+            }
+
+            _pendingRetreat = false;
         }
 
         private void SpawnScheduledEnemy()

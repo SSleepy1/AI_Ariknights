@@ -70,6 +70,11 @@ namespace Bastion.Gameplay.Battle
         {
             NextAttackTick = nextAttackTick;
         }
+
+        internal void Retreat()
+        {
+            IsDeployed = false;
+        }
     }
 
     public sealed class BattleState
