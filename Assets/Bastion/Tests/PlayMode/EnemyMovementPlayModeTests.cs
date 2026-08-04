@@ -100,6 +100,10 @@ namespace Bastion.Tests.PlayMode
             SetField(hud, "lifeLabel", CreateText("Life"));
             SetField(hud, "progressLabel", CreateText("Progress"));
             SetField(hud, "outcomeLabel", CreateText("Outcome"));
+            SetField(hud, "commandPointsLabel", CreateText("CommandPoints"));
+            SetField(hud, "deploymentCostLabel", CreateText("DeploymentCost"));
+            SetField(hud, "cardStatusLabel", CreateText("CardStatus"));
+            SetField(hud, "retreatButton", CreateButton("Retreat"));
             Camera camera = new GameObject("Camera").AddComponent<Camera>();
             Transform tile = new GameObject("DeploymentTile").transform;
             SetField(input, "tileButton", CreateButton("Tile"));
