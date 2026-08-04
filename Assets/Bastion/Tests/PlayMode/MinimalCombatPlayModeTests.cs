@@ -756,6 +756,111 @@ namespace Bastion.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator Installer_SyncPathfinderViewMatchesDeploymentLifecycle()
+        {
+            GameObject fixtureRoot = new GameObject("PathfinderLifecycleFixture");
+            GameObject runnerObject = new GameObject("Runner");
+            runnerObject.transform.SetParent(fixtureRoot.transform);
+            BattleRunner runner = runnerObject.AddComponent<BattleRunner>();
+            runner.Initialize();
+            GameObject enemyRoot = new GameObject("EnemyRoot");
+            enemyRoot.transform.SetParent(fixtureRoot.transform);
+            GameObject agentRoot = new GameObject("AgentRoot");
+            agentRoot.transform.SetParent(fixtureRoot.transform);
+            GameObject drifterPrefab = new GameObject("DrifterPrefab");
+            drifterPrefab.transform.SetParent(fixtureRoot.transform);
+            GameObject pathfinderPrefab = new GameObject("PathfinderPrefab");
+            pathfinderPrefab.transform.SetParent(fixtureRoot.transform);
+            GameObject uiObject = new GameObject("InstallerUi");
+            uiObject.transform.SetParent(fixtureRoot.transform);
+            uiObject.SetActive(false);
+            DeploymentInputController controller = uiObject.AddComponent<DeploymentInputController>();
+            BattleHudPresenter hud = uiObject.AddComponent<BattleHudPresenter>();
+            Camera camera = new GameObject("InstallerCamera").AddComponent<Camera>();
+            Transform deploymentTile = new GameObject("InstallerDeploymentTile").transform;
+            Button card = CreateButton("InstallerCard");
+            Button retreat = CreateButton("InstallerRetreat");
+            Button tile = CreateButton("InstallerTile");
+            Button[] directions =
+            {
+                CreateButton("InstallerNorth"), CreateButton("InstallerEast"),
+                CreateButton("InstallerSouth"), CreateButton("InstallerWest")
+            };
+            GameObject highlight = new GameObject("InstallerHighlight");
+            GameObject[] previews =
+                { new GameObject("InstallerRange0"), new GameObject("InstallerRange1") };
+            Text life = CreateText("InstallerLife");
+            Text progress = CreateText("InstallerProgress");
+            Text outcome = CreateText("InstallerOutcome");
+            Text commandPoints = CreateText("InstallerCommandPoints");
+            Text deploymentCost = CreateText("InstallerDeploymentCost");
+            Text cardStatus = CreateText("InstallerCardStatus");
+            Transform[] fixtureChildren =
+            {
+                camera.transform, deploymentTile, card.transform, retreat.transform, tile.transform,
+                directions[0].transform, directions[1].transform, directions[2].transform,
+                directions[3].transform, highlight.transform, previews[0].transform,
+                previews[1].transform, life.transform, progress.transform, outcome.transform,
+                commandPoints.transform, deploymentCost.transform, cardStatus.transform
+            };
+            foreach (Transform child in fixtureChildren)
+                child.SetParent(fixtureRoot.transform);
+
+            SetField(controller, "tileButton", tile);
+            SetField(controller, "directionButtons", directions);
+            SetField(controller, "battleCamera", camera);
+            SetField(controller, "deploymentTile", deploymentTile);
+            SetField(controller, "highlight", highlight);
+            SetField(controller, "rangePreviews", previews);
+            ConfigureHud(hud, card, retreat, life, progress, outcome, commandPoints,
+                deploymentCost, cardStatus);
+
+            GameObject installerObject = new GameObject("Installer");
+            installerObject.transform.SetParent(fixtureRoot.transform);
+            installerObject.SetActive(false);
+            BattlePrototypeInstaller installer = installerObject.AddComponent<BattlePrototypeInstaller>();
+            SetField(installer, "enemyRoot", enemyRoot.transform);
+            SetField(installer, "agentRoot", agentRoot.transform);
+            SetField(installer, "drifterPrefab", drifterPrefab);
+            SetField(installer, "pathfinderPrefab", pathfinderPrefab);
+            ConfigureInstaller(installer, hud, controller, camera, deploymentTile);
+
+            try
+            {
+                installerObject.SetActive(true);
+                Assert.That(installer.enabled, Is.True);
+                runner.enabled = false;
+                BattleSession session = GetField<BattleSession>(installer, "_session");
+
+                Assert.That(session.TryQueueDeploy(
+                    session.Rules.DeploymentCell, GridDirection.West), Is.True);
+                session.Tick();
+                Invoke(installer, "SyncPathfinderView");
+                Assert.That(agentRoot.transform.childCount, Is.EqualTo(1));
+
+                Assert.That(session.TryQueueRetreat(), Is.True);
+                session.Tick();
+                Invoke(installer, "SyncPathfinderView");
+                yield return null;
+                Assert.That(agentRoot.transform.childCount, Is.EqualTo(0),
+                    "Withdrawn Pathfinder view should be destroyed.");
+
+                while (session.State.CommandPoints < 12)
+                    session.Tick();
+                Assert.That(session.TryQueueDeploy(
+                    session.Rules.DeploymentCell, GridDirection.North), Is.True);
+                session.Tick();
+                Invoke(installer, "SyncPathfinderView");
+
+                Assert.That(agentRoot.transform.childCount, Is.EqualTo(1));
+            }
+            finally
+            {
+                Object.DestroyImmediate(fixtureRoot);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator AuthoredBattlePrototype_DirectScenePlayInitializesLocalRunner()
         {
             foreach (BattlePrototypeInstaller installer in Object.FindObjectsOfType<BattlePrototypeInstaller>())

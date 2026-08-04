@@ -190,7 +190,11 @@ namespace Bastion.Runtime.Enemies
         private void SyncPathfinderView()
         {
             if (!_session.State.Pathfinder.IsDeployed)
+            {
+                if (_pathfinderView != null) Destroy(_pathfinderView.gameObject);
+                _pathfinderView = null;
                 return;
+            }
 
             if (_pathfinderView == null)
             {
