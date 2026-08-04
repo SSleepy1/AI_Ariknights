@@ -277,11 +277,8 @@ namespace Bastion.Editor.Battle
             hudRoot.offsetMin = Vector2.zero;
             hudRoot.offsetMax = Vector2.zero;
 
-            Button card = CreateButton("Card", hudRoot, new Vector2(150f, 56f),
-                new Vector2(350f, 0f), "PATHFINDER");
-            RectTransform cardRect = card.GetComponent<RectTransform>();
-            cardRect.anchorMin = new Vector2(0.5f, 0.5f);
-            cardRect.anchorMax = new Vector2(0.5f, 0.5f);
+            (Text commandPoints, Text deploymentCost, Text cardStatus, Button card,
+                Button retreat) = CreateCommandDock(hudRoot);
 
             RectTransform statusBar = CreateUiObject("StatusBar", hudRoot).GetComponent<RectTransform>();
             statusBar.anchorMin = Vector2.one;
@@ -352,6 +349,10 @@ namespace Bastion.Editor.Battle
             SetObjectReference(hudObject, "progressLabel", progress);
             SetObjectReference(hudObject, "outcomeLabel", outcome);
             SetObjectReference(hudObject, "cardButton", card);
+            SetObjectReference(hudObject, "commandPointsLabel", commandPoints);
+            SetObjectReference(hudObject, "deploymentCostLabel", deploymentCost);
+            SetObjectReference(hudObject, "cardStatusLabel", cardStatus);
+            SetObjectReference(hudObject, "retreatButton", retreat);
             hudObject.ApplyModifiedPropertiesWithoutUndo();
 
             Transform entry = RequireSceneObject(scene, "[Environment]/Entry").transform;
@@ -459,6 +460,97 @@ namespace Bastion.Editor.Battle
             value.fontSize = 28;
             value.rectTransform.sizeDelta = new Vector2(width - 20f, 36f);
             return value;
+        }
+
+        private static (Text commandPoints, Text deploymentCost, Text cardStatus, Button card,
+            Button retreat) CreateCommandDock(Transform parent)
+        {
+            GameObject dock = new GameObject("CommandDock", typeof(RectTransform),
+                typeof(CanvasRenderer), typeof(Image));
+            dock.transform.SetParent(parent, false);
+            RectTransform dockRect = dock.GetComponent<RectTransform>();
+            dockRect.anchorMin = new Vector2(1f, 0f);
+            dockRect.anchorMax = new Vector2(1f, 0f);
+            dockRect.pivot = new Vector2(1f, 0f);
+            dockRect.anchoredPosition = new Vector2(-24f, 24f);
+            dockRect.sizeDelta = new Vector2(280f, 116f);
+            dock.GetComponent<Image>().color = new Color(0.067f, 0.078f, 0.09f, 0.9f);
+
+            GameObject commandPointsCell = new GameObject("CP", typeof(RectTransform),
+                typeof(CanvasRenderer), typeof(Image));
+            commandPointsCell.transform.SetParent(dockRect, false);
+            RectTransform commandPointsRect = commandPointsCell.GetComponent<RectTransform>();
+            commandPointsRect.anchorMin = Vector2.zero;
+            commandPointsRect.anchorMax = Vector2.zero;
+            commandPointsRect.pivot = Vector2.zero;
+            commandPointsRect.anchoredPosition = Vector2.zero;
+            commandPointsRect.sizeDelta = new Vector2(80f, 72f);
+            commandPointsCell.GetComponent<Image>().color = new Color(0.32f, 0.84f, 0.88f, 1f);
+
+            Color darkText = new Color(0.067f, 0.078f, 0.09f, 1f);
+            Text commandPointsCaption = CreateText(
+                "Label", commandPointsRect, "CP", new Vector2(8f, -6f));
+            commandPointsCaption.fontSize = 11;
+            commandPointsCaption.fontStyle = FontStyle.Bold;
+            commandPointsCaption.color = darkText;
+            commandPointsCaption.rectTransform.sizeDelta = new Vector2(64f, 16f);
+            Text commandPoints = CreateText(
+                "Value", commandPointsRect, "10", new Vector2(8f, -20f));
+            commandPoints.fontSize = 32;
+            commandPoints.fontStyle = FontStyle.Bold;
+            commandPoints.color = darkText;
+            commandPoints.rectTransform.sizeDelta = new Vector2(64f, 44f);
+
+            Button card = CreateButton("Card", dockRect, new Vector2(192f, 72f),
+                new Vector2(88f, 0f), "PATHFINDER");
+            RectTransform cardRect = card.GetComponent<RectTransform>();
+            cardRect.anchorMin = Vector2.zero;
+            cardRect.anchorMax = Vector2.zero;
+            cardRect.pivot = Vector2.zero;
+            card.GetComponent<Image>().color = new Color(0.08f, 0.18f, 0.24f, 0.96f);
+            Text cardStatus = cardRect.Find("Label").GetComponent<Text>();
+            cardStatus.fontSize = 17;
+            cardStatus.fontStyle = FontStyle.Bold;
+            cardStatus.resizeTextForBestFit = true;
+            cardStatus.resizeTextMinSize = 12;
+            cardStatus.resizeTextMaxSize = 17;
+            cardStatus.rectTransform.offsetMin = new Vector2(52f, 0f);
+            cardStatus.rectTransform.offsetMax = new Vector2(-8f, 0f);
+
+            GameObject cost = new GameObject("Cost", typeof(RectTransform),
+                typeof(CanvasRenderer), typeof(Image));
+            cost.transform.SetParent(cardRect, false);
+            RectTransform costRect = cost.GetComponent<RectTransform>();
+            costRect.anchorMin = Vector2.zero;
+            costRect.anchorMax = Vector2.zero;
+            costRect.pivot = Vector2.zero;
+            costRect.anchoredPosition = Vector2.zero;
+            costRect.sizeDelta = new Vector2(44f, 72f);
+            cost.GetComponent<Image>().color = new Color(1f, 0.62f, 0.11f, 1f);
+            Text deploymentCost = CreateText("Value", costRect, "8", Vector2.zero);
+            deploymentCost.alignment = TextAnchor.MiddleCenter;
+            deploymentCost.fontSize = 28;
+            deploymentCost.fontStyle = FontStyle.Bold;
+            deploymentCost.color = darkText;
+            deploymentCost.rectTransform.anchorMin = Vector2.zero;
+            deploymentCost.rectTransform.anchorMax = Vector2.one;
+            deploymentCost.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+            deploymentCost.rectTransform.offsetMin = Vector2.zero;
+            deploymentCost.rectTransform.offsetMax = Vector2.zero;
+
+            Button retreat = CreateButton("Retreat", dockRect, new Vector2(112f, 36f),
+                new Vector2(168f, 80f), "RETREAT");
+            RectTransform retreatRect = retreat.GetComponent<RectTransform>();
+            retreatRect.anchorMin = Vector2.zero;
+            retreatRect.anchorMax = Vector2.zero;
+            retreatRect.pivot = Vector2.zero;
+            retreat.GetComponent<Image>().color = new Color(1f, 0.62f, 0.11f, 1f);
+            Text retreatLabel = retreatRect.Find("Label").GetComponent<Text>();
+            retreatLabel.fontSize = 13;
+            retreatLabel.fontStyle = FontStyle.Bold;
+            retreatLabel.color = darkText;
+
+            return (commandPoints, deploymentCost, cardStatus, card, retreat);
         }
 
         private static Button CreateButton(

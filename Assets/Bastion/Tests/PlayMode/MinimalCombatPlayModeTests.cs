@@ -59,6 +59,10 @@ namespace Bastion.Tests.PlayMode
             Text life = CreateText("Life");
             Text progress = CreateText("Progress");
             Text outcome = CreateText("Outcome");
+            Text commandPoints = CreateText("CommandPoints");
+            Text deploymentCost = CreateText("DeploymentCost");
+            Text cardStatus = CreateText("CardStatus");
+            Button retreat = CreateButton("Retreat");
             EventSystem eventSystem = new GameObject("EventSystem").AddComponent<EventSystem>();
             Float2 deploymentCenter = BattleGrid.GetWorldCenter(session.Rules.DeploymentCell);
             deploymentTile.position = new Vector3(deploymentCenter.X, 0f, deploymentCenter.Y);
@@ -69,10 +73,8 @@ namespace Bastion.Tests.PlayMode
             SetField(controller, "deploymentTile", deploymentTile);
             SetField(controller, "highlight", highlight);
             SetField(controller, "rangePreviews", previews);
-            SetField(hud, "cardButton", card);
-            SetField(hud, "lifeLabel", life);
-            SetField(hud, "progressLabel", progress);
-            SetField(hud, "outcomeLabel", outcome);
+            ConfigureHud(hud, card, retreat, life, progress, outcome, commandPoints,
+                deploymentCost, cardStatus);
 
             try
             {
@@ -82,6 +84,11 @@ namespace Bastion.Tests.PlayMode
                 Assert.That(life.text, Is.EqualTo("3"));
                 Assert.That(progress.text, Is.EqualTo("0 / 5"));
                 Assert.That(outcome.text, Is.Empty);
+                Assert.That(commandPoints.text, Is.EqualTo("10"));
+                Assert.That(deploymentCost.text, Is.EqualTo("8"));
+                Assert.That(cardStatus.text, Is.EqualTo("PATHFINDER"));
+                Assert.That(retreat.gameObject.activeSelf, Is.False);
+                Assert.That(card.interactable, Is.True);
 
                 card.onClick.Invoke();
                 Assert.That(tile.gameObject.activeSelf, Is.True);
@@ -123,11 +130,32 @@ namespace Bastion.Tests.PlayMode
 
                 Assert.That(session.State.Pathfinder.IsDeployed, Is.True);
                 Assert.That(session.State.Pathfinder.Facing, Is.EqualTo(GridDirection.West));
+                Assert.That(session.State.CommandPoints, Is.EqualTo(2));
+                Assert.That(commandPoints.text, Is.EqualTo("2"));
+                Assert.That(deploymentCost.text, Is.EqualTo("12"));
+                Assert.That(cardStatus.text, Is.EqualTo("ON FIELD"));
+                Assert.That(retreat.gameObject.activeSelf, Is.True);
+                Assert.That(retreat.interactable, Is.True);
                 Assert.That(card.interactable, Is.False);
                 Assert.That(progress.text, Is.EqualTo("0 / 5"));
                 Assert.That(tile.gameObject.activeSelf, Is.False);
                 Assert.That(west.gameObject.activeSelf, Is.False);
                 Assert.That(previews[0].activeSelf, Is.False);
+
+                retreat.onClick.Invoke();
+                Assert.That(session.State.Pathfinder.IsDeployed, Is.True);
+                Assert.That(session.State.CommandPoints, Is.EqualTo(2));
+
+                session.Tick();
+                yield return null;
+
+                Assert.That(session.State.Pathfinder.IsDeployed, Is.False);
+                Assert.That(session.State.CommandPoints, Is.EqualTo(6));
+                Assert.That(commandPoints.text, Is.EqualTo("6"));
+                Assert.That(deploymentCost.text, Is.EqualTo("12"));
+                Assert.That(cardStatus.text, Is.EqualTo("PATHFINDER"));
+                Assert.That(retreat.gameObject.activeSelf, Is.False);
+                Assert.That(card.interactable, Is.False);
 
                 for (int index = 0; index < session.Rules.EnemyCount; index++)
                 {
@@ -157,6 +185,10 @@ namespace Bastion.Tests.PlayMode
                 Object.Destroy(life.gameObject);
                 Object.Destroy(progress.gameObject);
                 Object.Destroy(outcome.gameObject);
+                Object.Destroy(commandPoints.gameObject);
+                Object.Destroy(deploymentCost.gameObject);
+                Object.Destroy(cardStatus.gameObject);
+                Object.Destroy(retreat.gameObject);
                 Object.Destroy(eventSystem.gameObject);
             }
         }
@@ -173,10 +205,9 @@ namespace Bastion.Tests.PlayMode
             Text life = CreateText("Life");
             Text progress = CreateText("Progress");
             Text outcome = CreateText("Outcome");
-            SetField(hud, "cardButton", CreateButton("Card"));
-            SetField(hud, "lifeLabel", life);
-            SetField(hud, "progressLabel", progress);
-            SetField(hud, "outcomeLabel", outcome);
+            ConfigureHud(hud, CreateButton("Card"), CreateButton("Retreat"), life, progress,
+                outcome, CreateText("CommandPoints"), CreateText("DeploymentCost"),
+                CreateText("CardStatus"));
 
             root.SetActive(true);
             hud.Bind(session, controller);
@@ -263,6 +294,7 @@ namespace Bastion.Tests.PlayMode
             Camera camera = new GameObject("Camera").AddComponent<Camera>();
             Transform deploymentTile = new GameObject("DeploymentTile").transform;
             Button card = CreateButton("Card");
+            Button retreat = CreateButton("Retreat");
             Button tile = CreateButton("Tile");
             Button[] directions =
                 { CreateButton("North"), CreateButton("East"), CreateButton("South"), CreateButton("West") };
@@ -274,10 +306,9 @@ namespace Bastion.Tests.PlayMode
             SetField(controller, "deploymentTile", deploymentTile);
             SetField(controller, "highlight", highlight);
             SetField(controller, "rangePreviews", previews);
-            SetField(hud, "cardButton", card);
-            SetField(hud, "lifeLabel", CreateText("Life"));
-            SetField(hud, "progressLabel", CreateText("Progress"));
-            SetField(hud, "outcomeLabel", CreateText("Outcome"));
+            ConfigureHud(hud, card, retreat, CreateText("Life"), CreateText("Progress"),
+                CreateText("Outcome"), CreateText("CommandPoints"),
+                CreateText("DeploymentCost"), CreateText("CardStatus"));
             SetField(installer, "enemyRoot", new GameObject("EnemyRoot").transform);
             SetField(installer, "agentRoot", new GameObject("AgentRoot").transform);
             SetField(installer, "drifterPrefab", new GameObject("DrifterPrefab"));
@@ -311,6 +342,7 @@ namespace Bastion.Tests.PlayMode
                 Object.Destroy(camera.gameObject);
                 Object.Destroy(deploymentTile.gameObject);
                 Object.Destroy(card.gameObject);
+                Object.Destroy(retreat.gameObject);
                 Object.Destroy(tile.gameObject);
                 foreach (Button direction in directions) Object.Destroy(direction.gameObject);
                 Object.Destroy(highlight);
@@ -859,10 +891,10 @@ namespace Bastion.Tests.PlayMode
             ui.SetActive(false);
             DeploymentInputController controller = ui.AddComponent<DeploymentInputController>();
             BattleHudPresenter hud = ui.AddComponent<BattleHudPresenter>();
-            SetField(hud, "cardButton", CreateButton("InstallerCard"));
-            SetField(hud, "lifeLabel", CreateText("InstallerLife"));
-            SetField(hud, "progressLabel", CreateText("InstallerProgress"));
-            SetField(hud, "outcomeLabel", CreateText("InstallerOutcome"));
+            ConfigureHud(hud, CreateButton("InstallerCard"), CreateButton("InstallerRetreat"),
+                CreateText("InstallerLife"), CreateText("InstallerProgress"),
+                CreateText("InstallerOutcome"), CreateText("InstallerCommandPoints"),
+                CreateText("InstallerDeploymentCost"), CreateText("InstallerCardStatus"));
             Camera camera = new GameObject("InstallerCamera").AddComponent<Camera>();
             Transform tile = new GameObject("InstallerDeploymentTile").transform;
             SetField(controller, "tileButton", CreateButton("InstallerTile"));
@@ -886,6 +918,27 @@ namespace Bastion.Tests.PlayMode
             SetField(installer, "deploymentInput", controller);
             SetField(installer, "battleCamera", camera);
             SetField(installer, "deploymentTile", deploymentTile);
+        }
+
+        private static void ConfigureHud(
+            BattleHudPresenter hud,
+            Button card,
+            Button retreat,
+            Text life,
+            Text progress,
+            Text outcome,
+            Text commandPoints,
+            Text deploymentCost,
+            Text cardStatus)
+        {
+            SetField(hud, "cardButton", card);
+            SetField(hud, "retreatButton", retreat);
+            SetField(hud, "lifeLabel", life);
+            SetField(hud, "progressLabel", progress);
+            SetField(hud, "outcomeLabel", outcome);
+            SetField(hud, "commandPointsLabel", commandPoints);
+            SetField(hud, "deploymentCostLabel", deploymentCost);
+            SetField(hud, "cardStatusLabel", cardStatus);
         }
 
         private static BattleSession CreateSession()

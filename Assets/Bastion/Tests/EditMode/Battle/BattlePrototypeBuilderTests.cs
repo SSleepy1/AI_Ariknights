@@ -125,6 +125,9 @@ namespace Bastion.Tests.EditMode.Battle
 
                 Transform hudRoot = roots.Single(root => root.name == "[UI]").transform.Find("HUD");
                 Assert.That(hudRoot, Is.Not.Null);
+                Assert.That(hudRoot.Find("Card"), Is.Null, "Legacy HUD/Card must not remain.");
+                Assert.That(hudRoot.Cast<Transform>().Count(child => child.name == "CommandDock"),
+                    Is.EqualTo(1));
                 Assert.That(hudRoot.Cast<Transform>().Count(child => child.name == "StatusBar"),
                     Is.EqualTo(1));
                 Transform statusBar = hudRoot.Find("StatusBar");
@@ -146,11 +149,29 @@ namespace Bastion.Tests.EditMode.Battle
                 Assert.That(enemiesCell.sizeDelta, Is.EqualTo(new Vector2(194f, 64f)));
                 Text life = lifeCell.Find("Value").GetComponent<Text>();
                 Text progress = enemiesCell.Find("Value").GetComponent<Text>();
+                Text outcome = hudRoot.Find("Outcome").GetComponent<Text>();
+                RectTransform canvasRect = roots.Single(root => root.name == "[UI]")
+                    .GetComponent<RectTransform>();
+                (Text commandPoints, Button card, Text deploymentCost, Text cardStatus,
+                    Button retreat) = AssertCommandDock(
+                    hudRoot, canvasRect, statusBarRect, outcome.rectTransform);
 
                 var presenter = new SerializedObject(battle.GetComponent<BattleHudPresenter>());
                 Assert.That(presenter.FindProperty("lifeLabel").objectReferenceValue, Is.SameAs(life));
                 Assert.That(presenter.FindProperty("progressLabel").objectReferenceValue,
                     Is.SameAs(progress));
+                Assert.That(presenter.FindProperty("outcomeLabel").objectReferenceValue,
+                    Is.SameAs(outcome));
+                Assert.That(presenter.FindProperty("cardButton").objectReferenceValue,
+                    Is.SameAs(card));
+                Assert.That(presenter.FindProperty("commandPointsLabel").objectReferenceValue,
+                    Is.SameAs(commandPoints));
+                Assert.That(presenter.FindProperty("deploymentCostLabel").objectReferenceValue,
+                    Is.SameAs(deploymentCost));
+                Assert.That(presenter.FindProperty("cardStatusLabel").objectReferenceValue,
+                    Is.SameAs(cardStatus));
+                Assert.That(presenter.FindProperty("retreatButton").objectReferenceValue,
+                    Is.SameAs(retreat));
                 Assert.That(SceneManager.GetActiveScene(), Is.EqualTo(originalActiveScene));
                 Assert.That(originalActiveScene.GetRootGameObjects(), Is.EqualTo(originalRootObjects));
                 Assert.That(originalActiveScene.isDirty, Is.EqualTo(originalSceneWasDirty));
@@ -270,13 +291,6 @@ namespace Bastion.Tests.EditMode.Battle
                     Is.EqualTo(2f),
                     "Status cells require a 2px gap.");
 
-                RectTransform cardRect = canvas.transform.Find("HUD/Card").GetComponent<RectTransform>();
-                Assert.That(cardRect.anchorMin, Is.EqualTo(new Vector2(0.5f, 0.5f)));
-                Assert.That(cardRect.anchorMax, Is.EqualTo(new Vector2(0.5f, 0.5f)));
-                Assert.That(cardRect.pivot, Is.EqualTo(new Vector2(0f, 1f)));
-                Assert.That(cardRect.anchoredPosition, Is.EqualTo(new Vector2(350f, 0f)));
-                Assert.That(cardRect.sizeDelta, Is.EqualTo(new Vector2(150f, 56f)));
-
                 Text outcome = canvas.transform.Find("HUD/Outcome").GetComponent<Text>();
                 Assert.That(outcome.text, Is.Empty);
                 Assert.That(outcome.alignment, Is.EqualTo(TextAnchor.MiddleCenter));
@@ -285,15 +299,13 @@ namespace Bastion.Tests.EditMode.Battle
                 Assert.That(outcome.rectTransform.pivot, Is.EqualTo(new Vector2(0.5f, 0.5f)));
                 Assert.That(outcome.rectTransform.sizeDelta, Is.EqualTo(new Vector2(360f, 80f)));
 
-                Rect statusBarBounds = GetCanvasLocalRect(statusBarRect, canvasRect);
-                Rect cardBounds = GetCanvasLocalRect(cardRect, canvasRect);
-                Rect outcomeBounds = GetCanvasLocalRect(outcome.rectTransform, canvasRect);
-                Assert.That(statusBarBounds.Overlaps(cardBounds), Is.False,
-                    "StatusBar must not overlap Card.");
-                Assert.That(statusBarBounds.Overlaps(outcomeBounds), Is.False,
-                    "StatusBar must not overlap Outcome.");
-                Assert.That(cardBounds.Overlaps(outcomeBounds), Is.False,
-                    "Card must not overlap Outcome.");
+                Transform hudRoot = canvas.transform.Find("HUD");
+                Assert.That(hudRoot.Find("Card"), Is.Null, "Legacy HUD/Card must not remain.");
+                Assert.That(hudRoot.Cast<Transform>().Count(child => child.name == "CommandDock"),
+                    Is.EqualTo(1));
+                (Text commandPoints, Button card, Text deploymentCost, Text cardStatus,
+                    Button retreat) = AssertCommandDock(
+                    hudRoot, canvasRect, statusBarRect, outcome.rectTransform);
 
                 Assert.That(canvas.transform.Find("DeploymentTileButton"), Is.Not.Null);
                 Assert.That(canvas.transform.Find("North"), Is.Not.Null);
@@ -344,10 +356,24 @@ namespace Bastion.Tests.EditMode.Battle
 
                 SerializedObject hud = new SerializedObject(battle.GetComponent<BattleHudPresenter>());
                 foreach (string property in new[]
-                         { "lifeLabel", "progressLabel", "outcomeLabel", "cardButton" })
+                         {
+                             "lifeLabel", "progressLabel", "outcomeLabel", "cardButton",
+                             "commandPointsLabel", "deploymentCostLabel", "cardStatusLabel",
+                             "retreatButton"
+                         })
                     Assert.That(hud.FindProperty(property).objectReferenceValue, Is.Not.Null, property);
                 Assert.That(hud.FindProperty("lifeLabel").objectReferenceValue, Is.SameAs(life));
                 Assert.That(hud.FindProperty("progressLabel").objectReferenceValue, Is.SameAs(progress));
+                Assert.That(hud.FindProperty("outcomeLabel").objectReferenceValue, Is.SameAs(outcome));
+                Assert.That(hud.FindProperty("cardButton").objectReferenceValue, Is.SameAs(card));
+                Assert.That(hud.FindProperty("commandPointsLabel").objectReferenceValue,
+                    Is.SameAs(commandPoints));
+                Assert.That(hud.FindProperty("deploymentCostLabel").objectReferenceValue,
+                    Is.SameAs(deploymentCost));
+                Assert.That(hud.FindProperty("cardStatusLabel").objectReferenceValue,
+                    Is.SameAs(cardStatus));
+                Assert.That(hud.FindProperty("retreatButton").objectReferenceValue,
+                    Is.SameAs(retreat));
             }
             finally
             {
@@ -407,6 +433,84 @@ namespace Bastion.Tests.EditMode.Battle
             Vector3 min = canvasRect.InverseTransformPoint(corners[0]);
             Vector3 max = canvasRect.InverseTransformPoint(corners[2]);
             return Rect.MinMaxRect(min.x, min.y, max.x, max.y);
+        }
+
+        private static (Text commandPoints, Button card, Text deploymentCost, Text cardStatus,
+            Button retreat) AssertCommandDock(
+            Transform hudRoot,
+            RectTransform canvasRect,
+            RectTransform statusBarRect,
+            RectTransform outcomeRect)
+        {
+            Transform commandDock = hudRoot.Find("CommandDock");
+            Assert.That(commandDock, Is.Not.Null);
+            RectTransform dockRect = commandDock.GetComponent<RectTransform>();
+            Assert.That(commandDock.GetComponent<Image>().color,
+                Is.EqualTo(new Color(0.067f, 0.078f, 0.09f, 0.9f)));
+            Assert.That(dockRect.anchorMin, Is.EqualTo(new Vector2(1f, 0f)));
+            Assert.That(dockRect.anchorMax, Is.EqualTo(new Vector2(1f, 0f)));
+            Assert.That(dockRect.pivot, Is.EqualTo(new Vector2(1f, 0f)));
+            Assert.That(dockRect.anchoredPosition, Is.EqualTo(new Vector2(-24f, 24f)));
+            Assert.That(dockRect.sizeDelta, Is.EqualTo(new Vector2(280f, 116f)));
+
+            Transform commandPointsCell = commandDock.Find("CP");
+            Assert.That(commandPointsCell, Is.Not.Null);
+            AssertBottomLeftRect(commandPointsCell.GetComponent<RectTransform>(), Vector2.zero,
+                new Vector2(80f, 72f), "CP");
+            Assert.That(commandPointsCell.GetComponent<Image>().color,
+                Is.EqualTo(new Color(0.32f, 0.84f, 0.88f, 1f)));
+            Assert.That(commandPointsCell.Find("Label").GetComponent<Text>().text, Is.EqualTo("CP"));
+            Text commandPoints = commandPointsCell.Find("Value").GetComponent<Text>();
+            Assert.That(commandPoints.text, Is.EqualTo("10"));
+
+            Transform cardTransform = commandDock.Find("Card");
+            Assert.That(cardTransform, Is.Not.Null);
+            Button card = cardTransform.GetComponent<Button>();
+            Assert.That(card, Is.Not.Null);
+            AssertBottomLeftRect(card.GetComponent<RectTransform>(), new Vector2(88f, 0f),
+                new Vector2(192f, 72f), "Card");
+            Text cardStatus = cardTransform.Find("Label").GetComponent<Text>();
+            Assert.That(cardStatus.text, Is.EqualTo("PATHFINDER"));
+
+            Transform cost = cardTransform.Find("Cost");
+            Assert.That(cost, Is.Not.Null);
+            AssertBottomLeftRect(cost.GetComponent<RectTransform>(), Vector2.zero,
+                new Vector2(44f, 72f), "Cost");
+            Assert.That(cost.GetComponent<Image>().color,
+                Is.EqualTo(new Color(1f, 0.62f, 0.11f, 1f)));
+            Text deploymentCost = cost.Find("Value").GetComponent<Text>();
+            Assert.That(deploymentCost.text, Is.EqualTo("8"));
+
+            Transform retreatTransform = commandDock.Find("Retreat");
+            Assert.That(retreatTransform, Is.Not.Null);
+            Button retreat = retreatTransform.GetComponent<Button>();
+            Assert.That(retreat, Is.Not.Null);
+            AssertBottomLeftRect(retreat.GetComponent<RectTransform>(), new Vector2(168f, 80f),
+                new Vector2(112f, 36f), "Retreat");
+            Assert.That(retreatTransform.GetComponent<Image>().color,
+                Is.EqualTo(new Color(1f, 0.62f, 0.11f, 1f)));
+            Assert.That(retreatTransform.Find("Label").GetComponent<Text>().text,
+                Is.EqualTo("RETREAT"));
+
+            Rect commandDockBounds = GetCanvasLocalRect(dockRect, canvasRect);
+            Assert.That(commandDockBounds.Overlaps(GetCanvasLocalRect(statusBarRect, canvasRect)),
+                Is.False, "CommandDock must not overlap StatusBar.");
+            Assert.That(commandDockBounds.Overlaps(GetCanvasLocalRect(outcomeRect, canvasRect)),
+                Is.False, "CommandDock must not overlap Outcome.");
+            return (commandPoints, card, deploymentCost, cardStatus, retreat);
+        }
+
+        private static void AssertBottomLeftRect(
+            RectTransform rect,
+            Vector2 position,
+            Vector2 size,
+            string name)
+        {
+            Assert.That(rect.anchorMin, Is.EqualTo(Vector2.zero), name + " anchorMin");
+            Assert.That(rect.anchorMax, Is.EqualTo(Vector2.zero), name + " anchorMax");
+            Assert.That(rect.pivot, Is.EqualTo(Vector2.zero), name + " pivot");
+            Assert.That(rect.anchoredPosition, Is.EqualTo(position), name + " position");
+            Assert.That(rect.sizeDelta, Is.EqualTo(size), name + " size");
         }
 
         [Test]
