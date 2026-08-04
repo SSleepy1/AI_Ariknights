@@ -105,12 +105,19 @@ namespace Bastion.Tests.EditMode.Battle
 
             BattleEnemy first = session.State.Enemies[0];
             BattleEnemy second = session.SpawnEnemyForTests();
-            session.SetProgressForTests(first.Sequence, 3, 0.0);
-            session.SetProgressForTests(second.Sequence, 3, 0.0);
+            session.SetProgressForTests(first.Sequence, 3, 0.25);
+            session.SetProgressForTests(second.Sequence, 3, 0.75);
             session.BlockForTests(first.Sequence);
             session.BlockForTests(second.Sequence);
+            int firstMoveNodeIndex = first.RuntimeState.CurrentMoveNodeIndex;
+            int secondMoveNodeIndex = second.RuntimeState.CurrentMoveNodeIndex;
+            int firstNextNodeIndex = first.RuntimeState.NextNodeIndex;
+            int secondNextNodeIndex = second.RuntimeState.NextNodeIndex;
+            double firstSegmentProgress = first.RuntimeState.SegmentProgress;
+            double secondSegmentProgress = second.RuntimeState.SegmentProgress;
             Float2 firstBlockedPosition = first.Position;
             Float2 secondBlockedPosition = second.Position;
+            double movementBudget = session.Rules.EnemyMoveSpeed / 30.0;
 
             Assert.That(session.TryQueueRetreat(), Is.True);
             Assert.That(session.TryQueueRetreat(), Is.False);
@@ -126,8 +133,20 @@ namespace Bastion.Tests.EditMode.Battle
             Assert.That(session.State.CommandPoints, Is.EqualTo(6));
             Assert.That(first.IsBlocked, Is.False);
             Assert.That(second.IsBlocked, Is.False);
-            Assert.That(first.Position, Is.Not.EqualTo(firstBlockedPosition));
-            Assert.That(second.Position, Is.Not.EqualTo(secondBlockedPosition));
+            Assert.That(first.RuntimeState.CurrentMoveNodeIndex, Is.EqualTo(firstMoveNodeIndex));
+            Assert.That(second.RuntimeState.CurrentMoveNodeIndex, Is.EqualTo(secondMoveNodeIndex));
+            Assert.That(first.RuntimeState.NextNodeIndex, Is.EqualTo(firstNextNodeIndex));
+            Assert.That(second.RuntimeState.NextNodeIndex, Is.EqualTo(secondNextNodeIndex));
+            Assert.That(first.RuntimeState.SegmentProgress,
+                Is.EqualTo(firstSegmentProgress + movementBudget).Within(1e-12));
+            Assert.That(second.RuntimeState.SegmentProgress,
+                Is.EqualTo(secondSegmentProgress + movementBudget).Within(1e-12));
+            Assert.That(first.Position.X, Is.EqualTo(firstBlockedPosition.X).Within(1e-6f));
+            Assert.That(second.Position.X, Is.EqualTo(secondBlockedPosition.X).Within(1e-6f));
+            Assert.That(first.Position.Y,
+                Is.EqualTo(firstBlockedPosition.Y + (float)movementBudget).Within(1e-6f));
+            Assert.That(second.Position.Y,
+                Is.EqualTo(secondBlockedPosition.Y + (float)movementBudget).Within(1e-6f));
             Assert.That(session.State.Pathfinder.NextDeploymentCost, Is.EqualTo(12));
 
             session.State.CommandPoints = 12;
