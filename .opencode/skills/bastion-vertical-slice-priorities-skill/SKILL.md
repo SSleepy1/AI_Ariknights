@@ -36,6 +36,7 @@ Writing `docs/progress/...` does not substitute for expanding the review with th
 | "The next feature is urgent." | Present the current module review before starting that feature. |
 | "The owner did not ask for a review." | Trigger it proactively as part of module completion. |
 | "The owner answered incorrectly." | Correct the answer, record a review topic, and continue without turning the quiz into a blocker. |
+| "The identifier or testing term is common enough." | Common to an engineer is not necessarily known to the owner. Define it in plain Chinese with a Bastion example before asking the owner to reason from it. |
 | "One class, one code block, and one quiz are enough." | They are only part of the implementation round; complete principles, real bugs, verification, trade-offs, and career material. |
 | "One comprehensive message covers every requirement." | Split the module into separate rounds and allow a response after each; an information dump is not an interactive review. |
 | "The progress document and four rounds are already enough." | Send the separate consolidated owner-facing review before marking the module review complete. |
@@ -70,6 +71,21 @@ Assume the project owner is a third-year university student preparing for a Unit
 - Ask for design approval using observable results, not implementation jargon.
 - Explain architecture as responsibilities and data flow before naming patterns.
 - Do not remove necessary engineering detail or mistake unfamiliar vocabulary for weak technical judgment.
+
+### Vocabulary Gate Before Questions
+
+Before asking the owner to diagnose, choose, or restate an answer, scan the question for code identifiers and professional terms that have not yet been explained in the current module. Define each one in one plain-Chinese sentence with a concrete Bastion example, then ask the question in player-visible or data-state language.
+
+This gate applies especially to testing and debugging vocabulary. At minimum, define these terms before first use rather than assuming the owner knows them:
+
+| Term | Required beginner meaning |
+|---|---|
+| `RED test` / `RED job` | A test run that should fail before the fix, proving the test can reproduce the missing behavior or bug. |
+| Regression test | A test kept after the fix so the same bug is caught if it returns later. |
+| Test fixture | The objects and data prepared to create a repeatable test environment. |
+| Serialized reference | A Unity component reference saved in a scene or prefab and shown as an Inspector object slot. |
+
+If the owner says they cannot answer because a function name or term was not explained, invalidate that question: do not score it as a misunderstanding. Explain the term, restate the causal chain, and re-ask using observable behavior. Function names such as `ApplyRetreat()` must be translated before use, for example: "the next-Tick step that formally applies refund, undeploys Pathfinder, and releases blocks."
 
 Example: "敌人外层对象记录它在地图上的真实位置；子对象 `VisualRoot` 只是玩家看到的模型。受击时只让模型短暂后退，外层不动，避免画面动画改坏战斗位置。这里的外层叫逻辑根节点（logical root），内层叫视觉根节点（visual root）。"
 

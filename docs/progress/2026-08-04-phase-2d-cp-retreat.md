@@ -2,13 +2,13 @@
 
 ## Progressive Review Status
 
-- Status: `Not started` - development finished, owner-facing review pending.
-- Round 1 - behavior and principles: `Pending`.
-- Round 2 - Bastion implementation and key code: `Pending`.
-- Round 3 - real bugs, evidence, and trade-offs: `Pending`.
-- Round 4 - teach-back and career evidence: `Pending`.
+- Status: `Four rounds complete` - final consolidated owner-facing review pending.
+- Round 1 - behavior and principles: `Completed`.
+- Round 2 - Bastion implementation and key code: `Completed`.
+- Round 3 - real bugs, evidence, and trade-offs: `Completed`.
+- Round 4 - teach-back and career evidence: `Completed`.
 - Final consolidated owner-facing review: `Pending`.
-- Topics to revisit: CP and command atomicity; domain state versus View state; Unity `Destroy` end-of-frame timing; test discovery/import behavior; the Task 4 CP wait loop should gain a bounded tick limit in a future review.
+- Topics to revisit: immediate command validation versus next-Tick application; CP and command atomicity; domain state versus View state; Unity `Destroy` end-of-frame timing; test discovery/import behavior; the Task 4 CP wait loop should gain a bounded tick limit in a future review.
 
 ## Player-Visible Result
 
@@ -60,10 +60,30 @@ This order is the invariant: queued commands become one atomic state transition 
 
 I helped define and review a CP-based deployment loop for a deterministic tower-defense prototype. Battle rules and command processing stay in a pure C# session: UI only queues deploy or retreat, and the next 30 Hz Tick applies cost, refund, blocking, and movement in a fixed order. We chose a small 8/12/16 cost curve and partial refund rather than adding cooldowns or multiple operators. Regression suites and an authored Bootstrap smoke verified CP 10 to 2, retreat/refund, enemy movement continuity, View removal and recreation, second deployment, and a legal Victory.
 
+## Owner Teach-Back And Corrections
+
+The owner restated the main flow as: UI collects the deployment cell and facing; the battle system processes the command on a Tick; the deployed Pathfinder can establish blocking and attack; retreat changes the blocked enemy's `IsBlocked` state so it can continue moving; and the visible unit follows the battle result.
+
+Confirmed understanding:
+
+- `BattleSession` owns combat outcomes while HUD and GameObject Views present them.
+- Releasing `IsBlocked` before movement lets the enemy continue from its existing route position in the same Tick.
+- If combat facts are correct and enemies move but a model remains visible, investigate View synchronization before changing domain rules.
+
+Corrections retained for spaced review:
+
+- `TryQueueDeploy()` validates the completed command immediately; the accepted command waits until the next Tick only for atomic cost deduction and deployment-state mutation.
+- The Tick does not generically "record operator attributes." Deployment stores the approved cell, facing, paid cost, deployment count, next cost, and attack timing; blocking is evaluated later in the ordered Tick.
+- Deployment does not guarantee an attack. Pathfinder attacks only when a legal target exists and the attack timing permits it.
+
+Interview-ready Chinese version:
+
+> UI 先收集完整的部署地格和朝向，并立即检查命令是否合法，但不会直接修改 CP 或场上状态。下一次固定 Tick 会把扣费和部署作为一次完整状态变化执行，再按顺序处理阻挡、攻击和敌人移动。撤退也在 Tick 中完成退款、离场和解除阻挡，因此敌人会从原来的路线位置继续移动。Unity 的 HUD 和模型只读取这些结果；如果战斗数据正确而模型没有消失，我会优先检查 View 生命周期同步。
+
 ## Owner Contribution Boundary
 
 - AI-assisted implementation or tooling: AI agents assisted planning, implementation, UnitySkills automation, test execution, runtime inspection, screenshot capture, and documentation drafting.
-- Owner decisions, code reading, debugging judgment, and verification: the owner approved the behavior, CP values, bottom-right UI direction, Tick/blocking/domain order, scope trade-offs, and reviewed code and evidence with the agents.
+- Owner decisions, code reading, debugging judgment, and verification: the owner approved the behavior, CP values, bottom-right UI direction, Tick/blocking/domain order, and scope trade-offs; explained why unblock must precede movement; and correctly localized a stale model to View synchronization from the evidence that CP, `IsBlocked`, and enemy movement were already correct. The distinction between immediate command validation and next-Tick application was corrected during teach-back and remains a review topic.
 - Claims the owner can honestly make in an interview: the owner directed and reviewed the feature's product and engineering decisions, can explain the state flow and key bugs, and verified the resulting playable loop; this was AI-assisted work, not a claim of sole independent coding.
 
 ## Resume Material
