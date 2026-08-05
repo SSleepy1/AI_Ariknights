@@ -231,8 +231,8 @@ namespace Bastion.Runtime.Battle
             fastButton.interactable = pauseButton.interactable;
             outcomeTitleLabel.text = _session.State.Outcome == BattleOutcome.Victory
                 ? "任务完成" : "任务失败";
-            outcomeLifeLabel.text = _session.State.Life.ToString();
-            outcomeProgressLabel.text = _session.State.SettledEnemyCount + " / " +
+            outcomeLifeLabel.text = "生命  " + _session.State.Life;
+            outcomeProgressLabel.text = "敌人  " + _session.State.SettledEnemyCount + " / " +
                 _session.Rules.EnemyCount;
         }
     }

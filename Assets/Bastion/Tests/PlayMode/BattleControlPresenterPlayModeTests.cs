@@ -97,6 +97,11 @@ namespace Bastion.Tests.PlayMode
 
             Assert.That(fixture.OutcomePanel.activeSelf, Is.True);
             Assert.That(fixture.OutcomeTitle.text, Is.EqualTo("任务失败"));
+            Assert.That(fixture.OutcomeLife.text,
+                Is.EqualTo("生命  " + fixture.Session.State.Life));
+            Assert.That(fixture.OutcomeProgress.text,
+                Is.EqualTo("敌人  " + fixture.Session.State.SettledEnemyCount + " / " +
+                    fixture.Session.Rules.EnemyCount));
             Assert.That(fixture.PauseMenu.activeSelf, Is.False);
             Assert.That(fixture.RetryConfirmation.activeSelf, Is.False);
             Assert.That(fixture.Runner.IsPaused, Is.True);
