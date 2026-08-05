@@ -19,30 +19,43 @@ namespace Bastion.Runtime.Battle
         [SerializeField] private GameObject[] rangePreviews;
 
         private BattleSession _session;
+        private bool _interactionEnabled;
 
         public bool IsConfigured => tileButton != null && battleCamera != null && deploymentTile != null &&
             highlight != null && directionButtons != null && directionButtons.Length == 4 &&
             Array.TrueForAll(directionButtons, button => button != null) &&
             rangePreviews != null && rangePreviews.Length == 2 &&
             Array.TrueForAll(rangePreviews, preview => preview != null);
+        public bool IsInteractionEnabled => _interactionEnabled;
 
         public void Bind(BattleSession session, Camera camera = null, Transform tile = null)
         {
             _session = session ?? throw new ArgumentNullException(nameof(session));
             if (camera != null) battleCamera = camera;
             if (tile != null) deploymentTile = tile;
+            _interactionEnabled = true;
             HideAll();
         }
 
         public void Unbind()
         {
             _session = null;
+            _interactionEnabled = false;
             HideAll();
         }
 
+        public void SetInteractionEnabled(bool enabled)
+        {
+            _interactionEnabled = enabled;
+            if (!enabled)
+                HideAll();
+        }
+
+        public void CancelPlacement() => HideAll();
+
         public void BeginPlacement()
         {
-            if (_session == null || _session.State.Outcome != BattleOutcome.Running ||
+            if (!_interactionEnabled || _session == null || _session.State.Outcome != BattleOutcome.Running ||
                 _session.State.Pathfinder.IsDeployed)
             {
                 HideAll();
@@ -76,7 +89,7 @@ namespace Bastion.Runtime.Battle
             if (!IsConfigured)
                 return;
 
-            if (_session == null || _session.State.Outcome != BattleOutcome.Running ||
+            if (!_interactionEnabled || _session == null || _session.State.Outcome != BattleOutcome.Running ||
                 _session.State.Pathfinder.IsDeployed)
                 HideAll();
             else if (tileButton.gameObject.activeSelf)
@@ -100,6 +113,14 @@ namespace Bastion.Runtime.Battle
 
         private void ShowDirections()
         {
+            if (!_interactionEnabled || _session == null ||
+                _session.State.Outcome != BattleOutcome.Running ||
+                _session.State.Pathfinder.IsDeployed)
+            {
+                HideAll();
+                return;
+            }
+
             for (int index = 0; index < directionButtons.Length; index++)
                 directionButtons[index].gameObject.SetActive(true);
         }
@@ -122,7 +143,7 @@ namespace Bastion.Runtime.Battle
 
         private void ChooseDirection(GridDirection direction)
         {
-            if (_session == null ||
+            if (!_interactionEnabled || _session == null ||
                 !_session.TryQueueDeploy(_session.Rules.DeploymentCell, direction))
                 return;
 
@@ -131,7 +152,8 @@ namespace Bastion.Runtime.Battle
 
         internal void ShowRange(GridDirection direction)
         {
-            if (_session == null || _session.State.Outcome != BattleOutcome.Running)
+            if (!_interactionEnabled || _session == null ||
+                _session.State.Outcome != BattleOutcome.Running)
                 return;
 
             GridCoord[] cells = _session.Rules.AttackRange.GetCells(_session.Rules.DeploymentCell, direction);
@@ -176,8 +198,16 @@ namespace Bastion.Runtime.Battle
 
         internal void Unbind() => _controller = null;
 
-        public void OnPointerEnter(PointerEventData eventData) => _controller?.ShowRange(_direction);
+        public void OnPointerEnter(PointerEventData eventData)
+        {
+            if (_controller != null && _controller.IsInteractionEnabled)
+                _controller.ShowRange(_direction);
+        }
 
-        public void OnPointerExit(PointerEventData eventData) => _controller?.HideRange();
+        public void OnPointerExit(PointerEventData eventData)
+        {
+            if (_controller != null && _controller.IsInteractionEnabled)
+                _controller.HideRange();
+        }
     }
 }

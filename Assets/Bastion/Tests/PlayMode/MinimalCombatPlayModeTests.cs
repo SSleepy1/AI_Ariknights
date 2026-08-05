@@ -229,6 +229,67 @@ namespace Bastion.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator DeploymentInput_DisableCancelsAndRejectsUntilExplicitlyReenabled()
+        {
+            BattleSession session = CreateSession();
+            GameObject root = new GameObject("PauseSafeDeploymentInput");
+            root.SetActive(false);
+            DeploymentInputController controller = root.AddComponent<DeploymentInputController>();
+            Button tile = CreateButton("PauseTile");
+            Button[] directions =
+            {
+                CreateButton("PauseNorth"), CreateButton("PauseEast"),
+                CreateButton("PauseSouth"), CreateButton("PauseWest")
+            };
+            GameObject highlight = new GameObject("PauseHighlight");
+            GameObject[] previews = { new GameObject("PauseRange0"), new GameObject("PauseRange1") };
+            Camera camera = new GameObject("PauseCamera").AddComponent<Camera>();
+            Transform deploymentTile = new GameObject("PauseDeploymentTile").transform;
+            SetField(controller, "tileButton", tile);
+            SetField(controller, "directionButtons", directions);
+            SetField(controller, "battleCamera", camera);
+            SetField(controller, "deploymentTile", deploymentTile);
+            SetField(controller, "highlight", highlight);
+            SetField(controller, "rangePreviews", previews);
+
+            try
+            {
+                root.SetActive(true);
+                controller.Bind(session);
+                controller.BeginPlacement();
+                Assert.That(tile.gameObject.activeSelf, Is.True);
+
+                controller.SetInteractionEnabled(false);
+                Assert.That(tile.gameObject.activeSelf, Is.False);
+                Assert.That(highlight.activeSelf, Is.False);
+                foreach (Button button in directions)
+                    Assert.That(button.gameObject.activeSelf, Is.False);
+                foreach (GameObject preview in previews)
+                    Assert.That(preview.activeSelf, Is.False);
+
+                controller.BeginPlacement();
+                Assert.That(tile.gameObject.activeSelf, Is.False);
+                controller.SetInteractionEnabled(true);
+                Assert.That(tile.gameObject.activeSelf, Is.False,
+                    "Resume must not reopen an abandoned placement.");
+                controller.BeginPlacement();
+                Assert.That(tile.gameObject.activeSelf, Is.True);
+            }
+            finally
+            {
+                Object.Destroy(root);
+                Object.Destroy(tile.gameObject);
+                foreach (Button button in directions) Object.Destroy(button.gameObject);
+                Object.Destroy(highlight);
+                foreach (GameObject preview in previews) Object.Destroy(preview);
+                Object.Destroy(camera.gameObject);
+                Object.Destroy(deploymentTile.gameObject);
+            }
+
+            yield return null;
+        }
+
+        [UnityTest]
         public IEnumerator DeploymentUi_HidesAndStaysHiddenAfterBattleEnds()
         {
             BattleSession session = CreateSession();
