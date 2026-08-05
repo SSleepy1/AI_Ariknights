@@ -679,6 +679,7 @@ namespace Bastion.Editor.Battle
             GameObject panel = CreateCenteredPanel("OutcomePanel", parent, new Vector2(480f, 300f));
             Text title = CreateText("Title", panel.transform, "任务完成", new Vector2(34f, -44f));
             title.fontSize = 30;
+            title.rectTransform.sizeDelta = new Vector2(360f, 42f);
             Text life = CreateText("Life", panel.transform, "生命  3", new Vector2(34f, -104f));
             life.fontSize = 20;
             Text progress = CreateText("Progress", panel.transform, "敌人  0 / 5", new Vector2(34f, -138f));

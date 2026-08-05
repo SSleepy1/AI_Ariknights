@@ -390,6 +390,11 @@ namespace Bastion.Tests.EditMode.Battle
                 Assert.That(outcome, Is.Not.Null);
                 Assert.That(outcome.sizeDelta, Is.EqualTo(new Vector2(480f, 300f)));
                 Assert.That(outcome.gameObject.activeSelf, Is.False);
+                Text outcomeTitle = hud.Find("OutcomePanel/Title")?.GetComponent<Text>();
+                Assert.That(outcomeTitle, Is.Not.Null);
+                Assert.That(outcomeTitle.text, Is.EqualTo("任务完成"));
+                Assert.That(outcomeTitle.rectTransform.sizeDelta.y, Is.GreaterThanOrEqualTo(42f),
+                    "The 30px Chinese outcome title needs a text box tall enough to avoid clipping.");
 
                 string[] glyphs = { "↑", "→", "↓", "←" };
                 string[] directions = { "North", "East", "South", "West" };
