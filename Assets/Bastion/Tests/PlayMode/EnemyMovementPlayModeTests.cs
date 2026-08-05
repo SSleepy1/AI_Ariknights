@@ -99,11 +99,18 @@ namespace Bastion.Tests.PlayMode
             SetField(hud, "cardButton", CreateButton("Card"));
             SetField(hud, "lifeLabel", CreateText("Life"));
             SetField(hud, "progressLabel", CreateText("Progress"));
-            SetField(hud, "outcomeLabel", CreateText("Outcome"));
             SetField(hud, "commandPointsLabel", CreateText("CommandPoints"));
             SetField(hud, "deploymentCostLabel", CreateText("DeploymentCost"));
             SetField(hud, "cardStatusLabel", CreateText("CardStatus"));
             SetField(hud, "retreatButton", CreateButton("Retreat"));
+            SetField(hud, "closeDetailButton", CreateButton("CloseDetail"));
+            SetField(hud, "dismissDetailButton", CreateButton("DismissDetail"));
+            SetField(hud, "operatorDetail", new GameObject("OperatorDetail"));
+            SetField(hud, "cardSelection", new GameObject("CardSelection"));
+            SetField(hud, "detailNameLabel", CreateText("DetailName"));
+            SetField(hud, "detailStatusLabel", CreateText("DetailStatus"));
+            SetField(hud, "detailCostLabel", CreateText("DetailCost"));
+            BattleControlPresenter controls = CreateConfiguredControls(uiObject);
             Camera camera = new GameObject("Camera").AddComponent<Camera>();
             Transform tile = new GameObject("DeploymentTile").transform;
             SetField(input, "tileButton", CreateButton("Tile"));
@@ -115,6 +122,7 @@ namespace Bastion.Tests.PlayMode
             SetField(input, "rangePreviews", new[] { new GameObject("Range0"), new GameObject("Range1") });
             SetField(installer, "hud", hud);
             SetField(installer, "deploymentInput", input);
+            SetField(installer, "controls", controls);
             SetField(installer, "battleCamera", camera);
             SetField(installer, "deploymentTile", tile);
             installerObject.SetActive(true);
@@ -135,6 +143,30 @@ namespace Bastion.Tests.PlayMode
         {
             return new GameObject(name, typeof(RectTransform), typeof(CanvasRenderer), typeof(Text))
                 .GetComponent<Text>();
+        }
+
+        private static BattleControlPresenter CreateConfiguredControls(GameObject host)
+        {
+            BattleControlPresenter controls = host.AddComponent<BattleControlPresenter>();
+            SetField(controls, "pauseButton", CreateButton("Pause"));
+            SetField(controls, "normalButton", CreateButton("Normal"));
+            SetField(controls, "fastButton", CreateButton("Fast"));
+            SetField(controls, "normalSelection", new GameObject("NormalSelection"));
+            SetField(controls, "fastSelection", new GameObject("FastSelection"));
+            SetField(controls, "pauseOverlay", new GameObject("PauseOverlay"));
+            SetField(controls, "pauseMenu", new GameObject("PauseMenu"));
+            SetField(controls, "retryConfirmation", new GameObject("RetryConfirmation"));
+            SetField(controls, "resumeButton", CreateButton("Resume"));
+            SetField(controls, "openRetryButton", CreateButton("OpenRetry"));
+            SetField(controls, "backButton", CreateButton("Back"));
+            SetField(controls, "confirmRetryButton", CreateButton("ConfirmRetry"));
+            SetField(controls, "outcomeShade", new GameObject("OutcomeShade"));
+            SetField(controls, "outcomePanel", new GameObject("OutcomePanel"));
+            SetField(controls, "outcomeTitleLabel", CreateText("OutcomeTitle"));
+            SetField(controls, "outcomeLifeLabel", CreateText("OutcomeLife"));
+            SetField(controls, "outcomeProgressLabel", CreateText("OutcomeProgress"));
+            SetField(controls, "againButton", CreateButton("Again"));
+            return controls;
         }
 
         private static void SetField<T>(object target, string name, T value)
