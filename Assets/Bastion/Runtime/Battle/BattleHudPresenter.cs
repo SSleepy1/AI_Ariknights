@@ -45,7 +45,9 @@ namespace Bastion.Runtime.Battle
 
         public void Unbind()
         {
-            SetInteractionEnabled(false);
+            _interactionEnabled = false;
+            _detailOpen = false;
+            RefreshDetailVisibility();
             _session = null;
             _deploymentInput = null;
         }

@@ -1113,6 +1113,47 @@ namespace Bastion.Tests.PlayMode
             yield return CleanupAuthoredBattle(installer);
         }
 
+        [UnityTest]
+        public IEnumerator AuthoredBattlePrototype_ConfirmedRetryCreatesFreshSingleBattle()
+        {
+            SceneManager.LoadScene("Bootstrap", LoadSceneMode.Single);
+            yield return WaitForAuthoredBattle();
+            BattleRunner runner = Object.FindObjectOfType<BattleRunner>();
+            BattlePrototypeInstaller oldInstaller = Object.FindObjectOfType<BattlePrototypeInstaller>();
+            EnemyView[] oldEnemyViews = Object.FindObjectsOfType<EnemyView>();
+            PathfinderView oldPathfinder = Object.FindObjectOfType<PathfinderView>();
+            runner.SetScale(BattleTimeScale.Fast);
+
+            Transform canvas = Object.FindObjectOfType<Canvas>().transform;
+            Button pause = canvas.Find("HUD/BattleControls/Pause")?.GetComponent<Button>();
+            Button openRetry = canvas.Find("HUD/PauseOverlay/PauseMenu/Retry")?.GetComponent<Button>();
+            Button confirm = canvas.Find("HUD/PauseOverlay/RetryConfirmation/Confirm")?.GetComponent<Button>();
+            Assert.That(pause, Is.Not.Null);
+            Assert.That(openRetry, Is.Not.Null);
+            Assert.That(confirm, Is.Not.Null);
+            pause.onClick.Invoke();
+            openRetry.onClick.Invoke();
+            confirm.onClick.Invoke();
+
+            float deadline = Time.realtimeSinceStartup + 5f;
+            while ((Object.FindObjectOfType<BattlePrototypeInstaller>() == null ||
+                    Object.FindObjectOfType<BattlePrototypeInstaller>() == oldInstaller) &&
+                   Time.realtimeSinceStartup < deadline)
+                yield return null;
+
+            Assert.That(Object.FindObjectsOfType<BattleRunner>(), Has.Length.EqualTo(1));
+            Assert.That(Object.FindObjectsOfType<BattlePrototypeInstaller>(), Has.Length.EqualTo(1));
+            Assert.That(Object.FindObjectOfType<BattleRunner>(), Is.SameAs(runner));
+            Assert.That(runner.IsPaused, Is.False);
+            Assert.That(runner.CurrentScale, Is.EqualTo(BattleTimeScale.Normal));
+            foreach (EnemyView oldView in oldEnemyViews)
+                Assert.That(oldView == null, Is.True, "Old enemy View must be destroyed.");
+            if (oldPathfinder != null)
+                Assert.That(oldPathfinder == null, Is.True, "Old Pathfinder View must be destroyed.");
+
+            yield return CleanupAuthoredBattle(Object.FindObjectOfType<BattlePrototypeInstaller>());
+        }
+
         private static IEnumerator LoadAuthoredBattle()
         {
             foreach (BattlePrototypeInstaller installer in Object.FindObjectsOfType<BattlePrototypeInstaller>())
@@ -1130,6 +1171,17 @@ namespace Bastion.Tests.PlayMode
             Assert.That(SceneManager.GetActiveScene().name, Is.EqualTo("BattlePrototype"));
             Assert.That(Object.FindObjectOfType<BattlePrototypeInstaller>(), Is.Not.Null);
             yield return null;
+        }
+
+        private static IEnumerator WaitForAuthoredBattle()
+        {
+            float deadline = Time.realtimeSinceStartup + 5f;
+            while ((SceneManager.GetActiveScene().name != "BattlePrototype" ||
+                    Object.FindObjectOfType<BattlePrototypeInstaller>() == null) &&
+                   Time.realtimeSinceStartup < deadline)
+                yield return null;
+            Assert.That(SceneManager.GetActiveScene().name, Is.EqualTo("BattlePrototype"));
+            Assert.That(Object.FindObjectOfType<BattlePrototypeInstaller>(), Is.Not.Null);
         }
 
         private static IEnumerator WaitForOutcome(
