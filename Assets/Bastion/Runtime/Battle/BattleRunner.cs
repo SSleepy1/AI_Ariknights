@@ -16,6 +16,23 @@ namespace Bastion.Runtime.Battle
         public long CurrentTick => _publishedTick;
         public bool IsFaulted => _faulted;
         public bool IsInitialized => _initialized;
+        public bool IsPaused
+        {
+            get
+            {
+                EnsureInitialized();
+                return _clock.IsPaused;
+            }
+        }
+
+        public BattleTimeScale CurrentScale
+        {
+            get
+            {
+                EnsureInitialized();
+                return _clock.Scale;
+            }
+        }
 
         public void Initialize(int ticksPerSecond = 30)
         {
@@ -36,6 +53,16 @@ namespace Bastion.Runtime.Battle
         {
             EnsureInitialized();
             _clock.SetScale(scale);
+        }
+
+        public void ResetForNewBattle()
+        {
+            EnsureInitialized();
+            if (_faulted)
+                throw new InvalidOperationException("A faulted BattleRunner cannot start a new battle.");
+
+            _clock.Reset();
+            _publishedTick = 0;
         }
 
         private void Update()

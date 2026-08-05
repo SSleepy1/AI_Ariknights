@@ -84,6 +84,41 @@ namespace Bastion.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator ResetForNewBattle_RestoresTickPauseAndNormalScale()
+        {
+            GameObject gameObject = CreateGameObject();
+            var runner = gameObject.AddComponent<BattleRunner>();
+            runner.Initialize(30);
+            yield return WaitForCondition(() => runner.CurrentTick > 0);
+            runner.SetScale(BattleTimeScale.Fast);
+            runner.SetPaused(true);
+
+            runner.ResetForNewBattle();
+
+            Assert.That(runner.CurrentTick, Is.Zero);
+            Assert.That(runner.IsPaused, Is.False);
+            Assert.That(runner.CurrentScale, Is.EqualTo(BattleTimeScale.Normal));
+            Assert.That(runner.IsInitialized, Is.True);
+            Assert.That(runner.IsFaulted, Is.False);
+        }
+
+        [UnityTest]
+        public IEnumerator ResetForNewBattle_DoesNotDuplicateTickSubscribers()
+        {
+            GameObject gameObject = CreateGameObject();
+            var runner = gameObject.AddComponent<BattleRunner>();
+            int calls = 0;
+            runner.Initialize(30);
+            runner.Tick += (_, _) => calls++;
+            runner.SetPaused(true);
+
+            runner.ResetForNewBattle();
+            yield return WaitForCondition(() => calls > 0);
+
+            Assert.That(calls, Is.EqualTo(runner.CurrentTick));
+        }
+
+        [UnityTest]
         public IEnumerator Runner_AdvancesTicksInPlayMode()
         {
             GameObject gameObject = CreateGameObject();

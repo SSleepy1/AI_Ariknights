@@ -6,7 +6,7 @@ namespace Bastion.Core.Time
     {
         private readonly int _maxTicksPerAdvance;
         private double _accumulator;
-        private double _scale = 1.0;
+        private double _scaleMultiplier = 1.0;
         private bool _paused;
 
         public BattleClock(int ticksPerSecond, int maxTicksPerAdvance = 8)
@@ -24,6 +24,7 @@ namespace Bastion.Core.Time
         public double TickDuration { get; }
         public double PendingSeconds => _accumulator;
         public bool IsPaused => _paused;
+        public BattleTimeScale Scale { get; private set; } = BattleTimeScale.Normal;
 
         public void SetPaused(bool paused)
         {
@@ -34,13 +35,22 @@ namespace Bastion.Core.Time
 
         public void SetScale(BattleTimeScale scale)
         {
-            _scale = scale switch
+            Scale = scale;
+            _scaleMultiplier = scale switch
             {
                 BattleTimeScale.Tactical => 0.5,
                 BattleTimeScale.Normal => 1.0,
                 BattleTimeScale.Fast => 2.0,
                 _ => throw new ArgumentOutOfRangeException(nameof(scale), scale, null)
             };
+        }
+
+        public void Reset()
+        {
+            Tick = 0;
+            _accumulator = 0.0;
+            _paused = false;
+            SetScale(BattleTimeScale.Normal);
         }
 
         public int Advance(double realDeltaSeconds)
@@ -50,7 +60,7 @@ namespace Bastion.Core.Time
             if (_paused || realDeltaSeconds == 0.0)
                 return 0;
 
-            _accumulator += realDeltaSeconds * _scale;
+            _accumulator += realDeltaSeconds * _scaleMultiplier;
             double overflowThreshold = TickDuration * (_maxTicksPerAdvance + 1.0);
             if (double.IsInfinity(_accumulator) || _accumulator >= overflowThreshold)
             {

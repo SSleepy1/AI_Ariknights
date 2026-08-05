@@ -39,6 +39,37 @@ namespace Bastion.Tests.EditMode.Core
         }
 
         [Test]
+        public void State_ReportsSelectedScaleAndPause()
+        {
+            var clock = new BattleClock(30);
+            Assert.That(clock.Scale, Is.EqualTo(BattleTimeScale.Normal));
+            Assert.That(clock.IsPaused, Is.False);
+
+            clock.SetScale(BattleTimeScale.Fast);
+            clock.SetPaused(true);
+
+            Assert.That(clock.Scale, Is.EqualTo(BattleTimeScale.Fast));
+            Assert.That(clock.IsPaused, Is.True);
+        }
+
+        [Test]
+        public void Reset_RestoresFreshBattleDefaults()
+        {
+            var clock = new BattleClock(30, maxTicksPerAdvance: 120);
+            clock.SetScale(BattleTimeScale.Fast);
+            clock.Advance(0.04);
+            clock.SetPaused(true);
+
+            clock.Reset();
+
+            Assert.That(clock.Tick, Is.Zero);
+            Assert.That(clock.PendingSeconds, Is.Zero);
+            Assert.That(clock.Scale, Is.EqualTo(BattleTimeScale.Normal));
+            Assert.That(clock.IsPaused, Is.False);
+            Assert.That(clock.Advance(1.0 / 30.0), Is.EqualTo(1));
+        }
+
+        [Test]
         public void Advance_WhilePausedProducesNoTicksAndDoesNotAccumulate()
         {
             var clock = new BattleClock(30);
