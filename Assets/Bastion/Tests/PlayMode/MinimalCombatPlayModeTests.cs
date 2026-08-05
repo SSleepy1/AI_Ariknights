@@ -58,11 +58,17 @@ namespace Bastion.Tests.PlayMode
             Transform deploymentTile = new GameObject("DeploymentTile").transform;
             Text life = CreateText("Life");
             Text progress = CreateText("Progress");
-            Text outcome = CreateText("Outcome");
             Text commandPoints = CreateText("CommandPoints");
             Text deploymentCost = CreateText("DeploymentCost");
             Text cardStatus = CreateText("CardStatus");
             Button retreat = CreateButton("Retreat");
+            Button closeDetail = CreateButton("CloseDetail");
+            Button dismissDetail = CreateButton("DismissDetail");
+            GameObject operatorDetail = new GameObject("OperatorDetail");
+            GameObject cardSelection = new GameObject("CardSelection");
+            Text detailName = CreateText("DetailName");
+            Text detailStatus = CreateText("DetailStatus");
+            Text detailCost = CreateText("DetailCost");
             EventSystem eventSystem = new GameObject("EventSystem").AddComponent<EventSystem>();
             Float2 deploymentCenter = BattleGrid.GetWorldCenter(session.Rules.DeploymentCell);
             deploymentTile.position = new Vector3(deploymentCenter.X, 0f, deploymentCenter.Y);
@@ -73,8 +79,9 @@ namespace Bastion.Tests.PlayMode
             SetField(controller, "deploymentTile", deploymentTile);
             SetField(controller, "highlight", highlight);
             SetField(controller, "rangePreviews", previews);
-            ConfigureHud(hud, card, retreat, life, progress, outcome, commandPoints,
-                deploymentCost, cardStatus);
+            ConfigureHud(hud, card, retreat, closeDetail, dismissDetail, life, progress,
+                commandPoints, deploymentCost, cardStatus, operatorDetail, cardSelection,
+                detailName, detailStatus, detailCost);
 
             try
             {
@@ -83,14 +90,19 @@ namespace Bastion.Tests.PlayMode
                 hud.Bind(session, controller);
                 Assert.That(life.text, Is.EqualTo("3"));
                 Assert.That(progress.text, Is.EqualTo("0 / 5"));
-                Assert.That(outcome.text, Is.Empty);
                 Assert.That(commandPoints.text, Is.EqualTo("10"));
                 Assert.That(deploymentCost.text, Is.EqualTo("8"));
-                Assert.That(cardStatus.text, Is.EqualTo("PATHFINDER"));
+                Assert.That(cardStatus.text, Is.EqualTo("可部署"));
+                Assert.That(operatorDetail.activeSelf, Is.False);
                 Assert.That(retreat.gameObject.activeSelf, Is.False);
                 Assert.That(card.interactable, Is.True);
 
                 card.onClick.Invoke();
+                Assert.That(operatorDetail.activeSelf, Is.True);
+                Assert.That(cardSelection.activeSelf, Is.True);
+                Assert.That(detailName.text, Is.EqualTo("寻路者"));
+                Assert.That(detailStatus.text, Is.EqualTo("可部署"));
+                Assert.That(detailCost.text, Is.EqualTo("下次费用  8"));
                 Assert.That(tile.gameObject.activeSelf, Is.True);
                 Assert.That(tile.transform.position, Is.EqualTo(camera.WorldToScreenPoint(deploymentTile.position)));
                 Assert.That(highlight.transform.position, Is.EqualTo(deploymentTile.position));
@@ -133,14 +145,27 @@ namespace Bastion.Tests.PlayMode
                 Assert.That(session.State.CommandPoints, Is.EqualTo(2));
                 Assert.That(commandPoints.text, Is.EqualTo("2"));
                 Assert.That(deploymentCost.text, Is.EqualTo("12"));
-                Assert.That(cardStatus.text, Is.EqualTo("ON FIELD"));
+                Assert.That(cardStatus.text, Is.EqualTo("已部署"));
+                Assert.That(detailStatus.text, Is.EqualTo("已部署"));
                 Assert.That(retreat.gameObject.activeSelf, Is.True);
                 Assert.That(retreat.interactable, Is.True);
-                Assert.That(card.interactable, Is.False);
+                Assert.That(card.interactable, Is.True);
                 Assert.That(progress.text, Is.EqualTo("0 / 5"));
                 Assert.That(tile.gameObject.activeSelf, Is.False);
                 Assert.That(west.gameObject.activeSelf, Is.False);
                 Assert.That(previews[0].activeSelf, Is.False);
+
+                dismissDetail.onClick.Invoke();
+                Assert.That(operatorDetail.activeSelf, Is.False);
+                Assert.That(cardSelection.activeSelf, Is.False);
+                Assert.That(tile.gameObject.activeSelf, Is.False);
+                foreach (Button direction in new[] { north, east, south, west })
+                    Assert.That(direction.gameObject.activeSelf, Is.False);
+                foreach (GameObject preview in previews)
+                    Assert.That(preview.activeSelf, Is.False);
+                card.onClick.Invoke();
+                Assert.That(operatorDetail.activeSelf, Is.True);
+                Assert.That(tile.gameObject.activeSelf, Is.False);
 
                 retreat.onClick.Invoke();
                 Assert.That(session.State.Pathfinder.IsDeployed, Is.True);
@@ -153,9 +178,21 @@ namespace Bastion.Tests.PlayMode
                 Assert.That(session.State.CommandPoints, Is.EqualTo(6));
                 Assert.That(commandPoints.text, Is.EqualTo("6"));
                 Assert.That(deploymentCost.text, Is.EqualTo("12"));
-                Assert.That(cardStatus.text, Is.EqualTo("PATHFINDER"));
+                Assert.That(cardStatus.text, Is.EqualTo("部署点不足"));
                 Assert.That(retreat.gameObject.activeSelf, Is.False);
-                Assert.That(card.interactable, Is.False);
+                Assert.That(card.interactable, Is.True);
+                card.onClick.Invoke();
+                Assert.That(operatorDetail.activeSelf, Is.True);
+                Assert.That(detailStatus.text, Is.EqualTo("部署点不足"));
+                Assert.That(tile.gameObject.activeSelf, Is.False);
+                dismissDetail.onClick.Invoke();
+                Assert.That(operatorDetail.activeSelf, Is.False);
+                Assert.That(cardSelection.activeSelf, Is.False);
+                Assert.That(tile.gameObject.activeSelf, Is.False);
+                foreach (Button direction in new[] { north, east, south, west })
+                    Assert.That(direction.gameObject.activeSelf, Is.False);
+                foreach (GameObject preview in previews)
+                    Assert.That(preview.activeSelf, Is.False);
 
                 for (int index = 0; index < session.Rules.EnemyCount; index++)
                 {
@@ -166,7 +203,6 @@ namespace Bastion.Tests.PlayMode
                 yield return null;
 
                 Assert.That(progress.text, Is.EqualTo("5 / 5"));
-                Assert.That(outcome.text, Is.EqualTo("VICTORY"));
             }
             finally
             {
@@ -184,11 +220,17 @@ namespace Bastion.Tests.PlayMode
                 Object.Destroy(deploymentTile.gameObject);
                 Object.Destroy(life.gameObject);
                 Object.Destroy(progress.gameObject);
-                Object.Destroy(outcome.gameObject);
                 Object.Destroy(commandPoints.gameObject);
                 Object.Destroy(deploymentCost.gameObject);
                 Object.Destroy(cardStatus.gameObject);
                 Object.Destroy(retreat.gameObject);
+                Object.Destroy(closeDetail.gameObject);
+                Object.Destroy(dismissDetail.gameObject);
+                Object.Destroy(operatorDetail);
+                Object.Destroy(cardSelection);
+                Object.Destroy(detailName.gameObject);
+                Object.Destroy(detailStatus.gameObject);
+                Object.Destroy(detailCost.gameObject);
                 Object.Destroy(eventSystem.gameObject);
             }
         }
@@ -202,12 +244,23 @@ namespace Bastion.Tests.PlayMode
             BattleHudPresenter hud = root.AddComponent<BattleHudPresenter>();
             DeploymentInputController controller = root.AddComponent<DeploymentInputController>();
             controller.enabled = false;
+            Button card = CreateButton("Card");
+            Button retreat = CreateButton("Retreat");
+            Button closeDetail = CreateButton("CloseDetail");
+            Button dismissDetail = CreateButton("DismissDetail");
             Text life = CreateText("Life");
             Text progress = CreateText("Progress");
-            Text outcome = CreateText("Outcome");
-            ConfigureHud(hud, CreateButton("Card"), CreateButton("Retreat"), life, progress,
-                outcome, CreateText("CommandPoints"), CreateText("DeploymentCost"),
-                CreateText("CardStatus"));
+            Text commandPoints = CreateText("CommandPoints");
+            Text deploymentCost = CreateText("DeploymentCost");
+            Text cardStatus = CreateText("CardStatus");
+            GameObject operatorDetail = new GameObject("OperatorDetail");
+            GameObject cardSelection = new GameObject("CardSelection");
+            Text detailName = CreateText("DetailName");
+            Text detailStatus = CreateText("DetailStatus");
+            Text detailCost = CreateText("DetailCost");
+            ConfigureHud(hud, card, retreat, closeDetail, dismissDetail, life, progress,
+                commandPoints, deploymentCost, cardStatus, operatorDetail, cardSelection,
+                detailName, detailStatus, detailCost);
 
             root.SetActive(true);
             hud.Bind(session, controller);
@@ -221,11 +274,21 @@ namespace Bastion.Tests.PlayMode
 
             Assert.That(life.text, Is.EqualTo("0"));
             Assert.That(progress.text, Is.EqualTo("3 / 5"));
-            Assert.That(outcome.text, Is.EqualTo("DEFEAT"));
             Object.Destroy(root);
+            Object.Destroy(card.gameObject);
+            Object.Destroy(retreat.gameObject);
+            Object.Destroy(closeDetail.gameObject);
+            Object.Destroy(dismissDetail.gameObject);
             Object.Destroy(life.gameObject);
             Object.Destroy(progress.gameObject);
-            Object.Destroy(outcome.gameObject);
+            Object.Destroy(commandPoints.gameObject);
+            Object.Destroy(deploymentCost.gameObject);
+            Object.Destroy(cardStatus.gameObject);
+            Object.Destroy(operatorDetail);
+            Object.Destroy(cardSelection);
+            Object.Destroy(detailName.gameObject);
+            Object.Destroy(detailStatus.gameObject);
+            Object.Destroy(detailCost.gameObject);
         }
 
         [UnityTest]
@@ -367,9 +430,12 @@ namespace Bastion.Tests.PlayMode
             SetField(controller, "deploymentTile", deploymentTile);
             SetField(controller, "highlight", highlight);
             SetField(controller, "rangePreviews", previews);
-            ConfigureHud(hud, card, retreat, CreateText("Life"), CreateText("Progress"),
-                CreateText("Outcome"), CreateText("CommandPoints"),
-                CreateText("DeploymentCost"), CreateText("CardStatus"));
+            ConfigureHud(hud, card, retreat, CreateButton("CloseDetail"),
+                CreateButton("DismissDetail"), CreateText("Life"), CreateText("Progress"),
+                CreateText("CommandPoints"), CreateText("DeploymentCost"),
+                CreateText("CardStatus"), new GameObject("OperatorDetail"),
+                new GameObject("CardSelection"), CreateText("DetailName"),
+                CreateText("DetailStatus"), CreateText("DetailCost"));
             SetField(installer, "enemyRoot", new GameObject("EnemyRoot").transform);
             SetField(installer, "agentRoot", new GameObject("AgentRoot").transform);
             SetField(installer, "drifterPrefab", new GameObject("DrifterPrefab"));
@@ -852,17 +918,25 @@ namespace Bastion.Tests.PlayMode
                 { new GameObject("InstallerRange0"), new GameObject("InstallerRange1") };
             Text life = CreateText("InstallerLife");
             Text progress = CreateText("InstallerProgress");
-            Text outcome = CreateText("InstallerOutcome");
             Text commandPoints = CreateText("InstallerCommandPoints");
             Text deploymentCost = CreateText("InstallerDeploymentCost");
             Text cardStatus = CreateText("InstallerCardStatus");
+            Button closeDetail = CreateButton("InstallerCloseDetail");
+            Button dismissDetail = CreateButton("InstallerDismissDetail");
+            GameObject operatorDetail = new GameObject("InstallerOperatorDetail");
+            GameObject cardSelection = new GameObject("InstallerCardSelection");
+            Text detailName = CreateText("InstallerDetailName");
+            Text detailStatus = CreateText("InstallerDetailStatus");
+            Text detailCost = CreateText("InstallerDetailCost");
             Transform[] fixtureChildren =
             {
                 camera.transform, deploymentTile, card.transform, retreat.transform, tile.transform,
                 directions[0].transform, directions[1].transform, directions[2].transform,
                 directions[3].transform, highlight.transform, previews[0].transform,
-                previews[1].transform, life.transform, progress.transform, outcome.transform,
-                commandPoints.transform, deploymentCost.transform, cardStatus.transform
+                previews[1].transform, life.transform, progress.transform, commandPoints.transform,
+                deploymentCost.transform, cardStatus.transform, closeDetail.transform,
+                dismissDetail.transform, operatorDetail.transform, cardSelection.transform,
+                detailName.transform, detailStatus.transform, detailCost.transform
             };
             foreach (Transform child in fixtureChildren)
                 child.SetParent(fixtureRoot.transform);
@@ -873,8 +947,9 @@ namespace Bastion.Tests.PlayMode
             SetField(controller, "deploymentTile", deploymentTile);
             SetField(controller, "highlight", highlight);
             SetField(controller, "rangePreviews", previews);
-            ConfigureHud(hud, card, retreat, life, progress, outcome, commandPoints,
-                deploymentCost, cardStatus);
+            ConfigureHud(hud, card, retreat, closeDetail, dismissDetail, life, progress,
+                commandPoints, deploymentCost, cardStatus, operatorDetail, cardSelection,
+                detailName, detailStatus, detailCost);
 
             GameObject installerObject = new GameObject("Installer");
             installerObject.transform.SetParent(fixtureRoot.transform);
@@ -1058,9 +1133,12 @@ namespace Bastion.Tests.PlayMode
             DeploymentInputController controller = ui.AddComponent<DeploymentInputController>();
             BattleHudPresenter hud = ui.AddComponent<BattleHudPresenter>();
             ConfigureHud(hud, CreateButton("InstallerCard"), CreateButton("InstallerRetreat"),
+                CreateButton("InstallerCloseDetail"), CreateButton("InstallerDismissDetail"),
                 CreateText("InstallerLife"), CreateText("InstallerProgress"),
-                CreateText("InstallerOutcome"), CreateText("InstallerCommandPoints"),
-                CreateText("InstallerDeploymentCost"), CreateText("InstallerCardStatus"));
+                CreateText("InstallerCommandPoints"), CreateText("InstallerDeploymentCost"),
+                CreateText("InstallerCardStatus"), new GameObject("InstallerOperatorDetail"),
+                new GameObject("InstallerCardSelection"), CreateText("InstallerDetailName"),
+                CreateText("InstallerDetailStatus"), CreateText("InstallerDetailCost"));
             Camera camera = new GameObject("InstallerCamera").AddComponent<Camera>();
             Transform tile = new GameObject("InstallerDeploymentTile").transform;
             SetField(controller, "tileButton", CreateButton("InstallerTile"));
@@ -1090,21 +1168,33 @@ namespace Bastion.Tests.PlayMode
             BattleHudPresenter hud,
             Button card,
             Button retreat,
+            Button closeDetail,
+            Button dismissDetail,
             Text life,
             Text progress,
-            Text outcome,
             Text commandPoints,
             Text deploymentCost,
-            Text cardStatus)
+            Text cardStatus,
+            GameObject operatorDetail,
+            GameObject cardSelection,
+            Text detailName,
+            Text detailStatus,
+            Text detailCost)
         {
             SetField(hud, "cardButton", card);
             SetField(hud, "retreatButton", retreat);
+            SetField(hud, "closeDetailButton", closeDetail);
+            SetField(hud, "dismissDetailButton", dismissDetail);
             SetField(hud, "lifeLabel", life);
             SetField(hud, "progressLabel", progress);
-            SetField(hud, "outcomeLabel", outcome);
             SetField(hud, "commandPointsLabel", commandPoints);
             SetField(hud, "deploymentCostLabel", deploymentCost);
             SetField(hud, "cardStatusLabel", cardStatus);
+            SetField(hud, "operatorDetail", operatorDetail);
+            SetField(hud, "cardSelection", cardSelection);
+            SetField(hud, "detailNameLabel", detailName);
+            SetField(hud, "detailStatusLabel", detailStatus);
+            SetField(hud, "detailCostLabel", detailCost);
         }
 
         private static BattleSession CreateSession()

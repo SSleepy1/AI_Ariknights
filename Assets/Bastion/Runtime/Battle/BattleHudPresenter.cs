@@ -9,39 +9,70 @@ namespace Bastion.Runtime.Battle
     {
         [SerializeField] private Text lifeLabel;
         [SerializeField] private Text progressLabel;
-        [SerializeField] private Text outcomeLabel;
         [SerializeField] private Text commandPointsLabel;
         [SerializeField] private Text deploymentCostLabel;
         [SerializeField] private Text cardStatusLabel;
         [SerializeField] private Button cardButton;
         [SerializeField] private Button retreatButton;
+        [SerializeField] private Button closeDetailButton;
+        [SerializeField] private Button dismissDetailButton;
+        [SerializeField] private GameObject operatorDetail;
+        [SerializeField] private GameObject cardSelection;
+        [SerializeField] private Text detailNameLabel;
+        [SerializeField] private Text detailStatusLabel;
+        [SerializeField] private Text detailCostLabel;
 
         private BattleSession _session;
         private DeploymentInputController _deploymentInput;
+        private bool _interactionEnabled;
+        private bool _detailOpen;
 
-        public bool IsConfigured => lifeLabel != null && progressLabel != null && outcomeLabel != null &&
+        public bool IsConfigured => lifeLabel != null && progressLabel != null &&
             commandPointsLabel != null && deploymentCostLabel != null && cardStatusLabel != null &&
-            cardButton != null && retreatButton != null;
+            cardButton != null && retreatButton != null && closeDetailButton != null &&
+            dismissDetailButton != null && operatorDetail != null && cardSelection != null &&
+            detailNameLabel != null && detailStatusLabel != null && detailCostLabel != null;
 
         public void Bind(BattleSession session, DeploymentInputController deploymentInput)
         {
             _session = session ?? throw new ArgumentNullException(nameof(session));
             _deploymentInput = deploymentInput ?? throw new ArgumentNullException(nameof(deploymentInput));
+            _interactionEnabled = true;
+            _detailOpen = false;
+            RefreshDetailVisibility();
             Refresh();
         }
 
         public void Unbind()
         {
+            SetInteractionEnabled(false);
             _session = null;
             _deploymentInput = null;
+        }
+
+        public void SetInteractionEnabled(bool enabled)
+        {
+            _interactionEnabled = enabled;
+            if (!enabled)
+                CloseDetail();
+            Refresh();
+        }
+
+        public void CloseDetail()
+        {
+            _detailOpen = false;
+            _deploymentInput?.CancelPlacement();
+            RefreshDetailVisibility();
         }
 
         private void OnEnable()
         {
             if (IsConfigured)
             {
-                cardButton.onClick.AddListener(BeginPlacement);
+                cardButton.onClick.AddListener(ToggleDetail);
                 retreatButton.onClick.AddListener(Retreat);
+                closeDetailButton.onClick.AddListener(CloseDetail);
+                dismissDetailButton.onClick.AddListener(CloseDetail);
             }
         }
 
@@ -51,20 +82,44 @@ namespace Bastion.Runtime.Battle
         {
             if (IsConfigured)
             {
-                cardButton.onClick.RemoveListener(BeginPlacement);
+                cardButton.onClick.RemoveListener(ToggleDetail);
                 retreatButton.onClick.RemoveListener(Retreat);
+                closeDetailButton.onClick.RemoveListener(CloseDetail);
+                dismissDetailButton.onClick.RemoveListener(CloseDetail);
             }
         }
 
-        private void BeginPlacement()
+        private void ToggleDetail()
         {
-            if (_deploymentInput != null)
+            if (!_interactionEnabled || _session == null ||
+                _session.State.Outcome != BattleOutcome.Running)
+                return;
+
+            if (_detailOpen)
+            {
+                CloseDetail();
+                return;
+            }
+
+            _detailOpen = true;
+            RefreshDetailVisibility();
+            BattleState state = _session.State;
+            if (!state.Pathfinder.IsDeployed &&
+                state.CommandPoints >= state.Pathfinder.NextDeploymentCost)
                 _deploymentInput.BeginPlacement();
         }
 
         private void Retreat()
         {
-            _session?.TryQueueRetreat();
+            if (_interactionEnabled && _session != null && _session.TryQueueRetreat())
+                CloseDetail();
+        }
+
+        private void RefreshDetailVisibility()
+        {
+            if (operatorDetail != null) operatorDetail.SetActive(_detailOpen);
+            if (dismissDetailButton != null) dismissDetailButton.gameObject.SetActive(_detailOpen);
+            if (cardSelection != null) cardSelection.SetActive(_detailOpen);
         }
 
         private void Refresh()
@@ -73,21 +128,23 @@ namespace Bastion.Runtime.Battle
                 return;
 
             BattleState state = _session.State;
-            bool battleRunning = state.Outcome == BattleOutcome.Running;
-            bool pathfinderDeployed = state.Pathfinder.IsDeployed;
+            bool running = state.Outcome == BattleOutcome.Running;
+            bool deployed = state.Pathfinder.IsDeployed;
+            bool affordable = state.CommandPoints >= state.Pathfinder.NextDeploymentCost;
             int nextDeploymentCost = state.Pathfinder.NextDeploymentCost;
+            string status = deployed ? "已部署" : affordable ? "可部署" : "部署点不足";
             lifeLabel.text = state.Life.ToString();
             progressLabel.text = state.SettledEnemyCount + " / " + _session.Rules.EnemyCount;
-            outcomeLabel.text = state.Outcome == BattleOutcome.Running
-                ? string.Empty
-                : state.Outcome == BattleOutcome.Victory ? "VICTORY" : "DEFEAT";
             commandPointsLabel.text = state.CommandPoints.ToString();
             deploymentCostLabel.text = nextDeploymentCost.ToString();
-            cardStatusLabel.text = pathfinderDeployed ? "ON FIELD" : "PATHFINDER";
-            cardButton.interactable = battleRunning && !pathfinderDeployed &&
-                state.CommandPoints >= nextDeploymentCost;
-            retreatButton.gameObject.SetActive(battleRunning && pathfinderDeployed);
-            retreatButton.interactable = battleRunning && pathfinderDeployed;
+            cardStatusLabel.text = status;
+            detailNameLabel.text = "寻路者";
+            detailStatusLabel.text = status;
+            detailCostLabel.text = "下次费用  " + nextDeploymentCost;
+            cardButton.interactable = running && _interactionEnabled;
+            retreatButton.gameObject.SetActive(
+                running && _interactionEnabled && _detailOpen && deployed);
+            retreatButton.interactable = retreatButton.gameObject.activeSelf;
         }
     }
 }
