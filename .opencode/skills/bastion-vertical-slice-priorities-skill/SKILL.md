@@ -15,6 +15,23 @@ Project Bastion is an 8-10 week Unity client internship portfolio project. Optim
 
 When a task uses Arknights as a gameplay, HUD, level, unit, enemy, wave, or presentation reference, **REQUIRED COMPANION SKILL:** Use `bastion-arknights-design-reference-skill`. This skill controls scope and delivery priority; the companion controls design translation and anti-copy boundaries.
 
+## Model Routing And Terra Handoff
+
+At the start of each Bastion task, classify the entire approved increment before implementation and before decomposing it into subtasks. The owner has explicitly authorized model-aware delegation. Splitting a long increment into several bounded tasks does not remove a manual-handoff trigger that applies to the increment as a whole.
+
+| Work shape | Required routing |
+|---|---|
+| Architecture, new module specification, unknown or cross-system bug, Tick ordering, Unity lifecycle risk, final code review, or beginner teaching/review | Keep the reasoning and decision-making in Sol. |
+| Bounded independent implementation, code search, routine test expansion, documentation, or mechanical verification with no overlapping file ownership | Spawn a Terra subagent when available; give it a narrow file scope and acceptance evidence, then have Sol inspect and verify the result. |
+| One or two commands or another very short task | Complete it in the current task; subagent setup would cost more than the work. |
+| An upcoming increment expected to take more than about one hour or more than one working turn, with at least roughly 70% already-specified routine implementation, **and** requiring multiple rounds of owner interaction | Before implementation, remind the owner to create a separate Terra task and provide a ready-to-paste handoff prompt. Required approvals, visual checks, progressive review rounds, and other planned owner responses count as interaction. This is the only case that requires the owner to switch tasks manually. |
+
+The manual Terra reminder is a required routing notice, not a request to reopen the approved design. Give it even when the owner says "do not ask again" or "just finish it": those phrases remove unnecessary design questions, not the owner's explicit request to be warned about avoidable Sol usage. Do not start the long routine implementation in Sol and mention the cheaper routing only afterward. Never evade this requirement by redefining the whole increment as a sequence of short internal subagent tasks.
+
+For a manual handoff, Sol prepares the approved specification and ready-to-paste prompt, then stops before routine implementation. Terra owns the bounded implementation, tests, progress evidence, and focused commit. After that evidence exists, remind the owner to return to the original Sol task for final code review, verification judgment, progressive beginner review rounds, and the consolidated review. A manual Terra handoff never transfers those Sol-only responsibilities.
+
+Do not ask the owner to switch for a short task, a high-risk reasoning task, or work that can be handled by a bounded Terra subagent inside the current task. A subagent does not change the current task's main model; never describe delegation as switching Sol itself to Terra. If Terra fails twice, test evidence conflicts with runtime behavior, or the work needs a design change, stop delegating that part and return it to Sol.
+
 ## P0 Internship Outcome Gate
 
 Project Bastion's primary success criterion is helping the project owner qualify for a Unity/game-client internship, not merely accumulating finished features.
