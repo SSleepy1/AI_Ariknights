@@ -35,7 +35,6 @@ namespace Bastion.Core.Time
 
         public void SetScale(BattleTimeScale scale)
         {
-            Scale = scale;
             _scaleMultiplier = scale switch
             {
                 BattleTimeScale.Tactical => 0.5,
@@ -43,6 +42,7 @@ namespace Bastion.Core.Time
                 BattleTimeScale.Fast => 2.0,
                 _ => throw new ArgumentOutOfRangeException(nameof(scale), scale, null)
             };
+            Scale = scale;
         }
 
         public void Reset()

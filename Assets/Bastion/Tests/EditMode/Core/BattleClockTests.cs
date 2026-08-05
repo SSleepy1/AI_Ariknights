@@ -53,6 +53,18 @@ namespace Bastion.Tests.EditMode.Core
         }
 
         [Test]
+        public void SetScale_InvalidValueThrowsWithoutChangingSelectedScale()
+        {
+            var clock = new BattleClock(30);
+            clock.SetScale(BattleTimeScale.Fast);
+
+            Assert.Throws<ArgumentOutOfRangeException>(() =>
+                clock.SetScale((BattleTimeScale)int.MaxValue));
+
+            Assert.That(clock.Scale, Is.EqualTo(BattleTimeScale.Fast));
+        }
+
+        [Test]
         public void Reset_RestoresFreshBattleDefaults()
         {
             var clock = new BattleClock(30, maxTicksPerAdvance: 120);
