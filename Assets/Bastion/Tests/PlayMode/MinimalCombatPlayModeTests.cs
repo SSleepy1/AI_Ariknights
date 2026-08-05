@@ -800,6 +800,42 @@ namespace Bastion.Tests.PlayMode
             }
         }
 
+        [Test]
+        public void RetryFromUnloadableTestScene_DoesNotResetRunner()
+        {
+            GameObject root = new GameObject("UnloadableRetryFixture");
+            root.SetActive(false);
+            var runner = root.AddComponent<BattleRunner>();
+            var installer = root.AddComponent<BattlePrototypeInstaller>();
+            Scene unloadableScene = SceneManager.CreateScene("UnloadableRetryScene");
+            SceneManager.MoveGameObjectToScene(root, unloadableScene);
+            runner.Initialize(30);
+            runner.SetScale(BattleTimeScale.Fast);
+            runner.SetPaused(true);
+            SetField(installer, "_runner", runner);
+            MethodInfo requestRestart = typeof(BattlePrototypeInstaller).GetMethod(
+                "RequestRestart", BindingFlags.Instance | BindingFlags.NonPublic);
+
+            try
+            {
+                Assert.That(requestRestart, Is.Not.Null,
+                    "Installer must expose a guarded restart request for the controls presenter.");
+                LogAssert.Expect(LogType.Error,
+                    "BattlePrototype retry requires a loadable active battle scene.");
+
+                bool accepted = (bool)requestRestart.Invoke(installer, null);
+
+                Assert.That(accepted, Is.False);
+                Assert.That(runner.IsPaused, Is.True);
+                Assert.That(runner.CurrentScale, Is.EqualTo(BattleTimeScale.Fast));
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+                SceneManager.UnloadSceneAsync(unloadableScene);
+            }
+        }
+
         [UnityTest]
         public IEnumerator Installer_DoesNotCreateViewForSettledEnemy()
         {
@@ -1126,6 +1162,52 @@ namespace Bastion.Tests.PlayMode
                 .GetComponent<Text>();
         }
 
+        private static BattleControlPresenter CreateConfiguredControls(GameObject host)
+        {
+            BattleControlPresenter controls = host.AddComponent<BattleControlPresenter>();
+            Transform parent = host.transform;
+            SetField(controls, "pauseButton", CreateChildButton("Pause", parent));
+            SetField(controls, "normalButton", CreateChildButton("Normal", parent));
+            SetField(controls, "fastButton", CreateChildButton("Fast", parent));
+            SetField(controls, "normalSelection", CreateChildObject("NormalSelection", parent));
+            SetField(controls, "fastSelection", CreateChildObject("FastSelection", parent));
+            SetField(controls, "pauseOverlay", CreateChildObject("PauseOverlay", parent));
+            SetField(controls, "pauseMenu", CreateChildObject("PauseMenu", parent));
+            SetField(controls, "retryConfirmation", CreateChildObject("RetryConfirmation", parent));
+            SetField(controls, "resumeButton", CreateChildButton("Resume", parent));
+            SetField(controls, "openRetryButton", CreateChildButton("OpenRetry", parent));
+            SetField(controls, "backButton", CreateChildButton("Back", parent));
+            SetField(controls, "confirmRetryButton", CreateChildButton("ConfirmRetry", parent));
+            SetField(controls, "outcomeShade", CreateChildObject("OutcomeShade", parent));
+            SetField(controls, "outcomePanel", CreateChildObject("OutcomePanel", parent));
+            SetField(controls, "outcomeTitleLabel", CreateChildText("OutcomeTitle", parent));
+            SetField(controls, "outcomeLifeLabel", CreateChildText("OutcomeLife", parent));
+            SetField(controls, "outcomeProgressLabel", CreateChildText("OutcomeProgress", parent));
+            SetField(controls, "againButton", CreateChildButton("Again", parent));
+            return controls;
+        }
+
+        private static Button CreateChildButton(string name, Transform parent)
+        {
+            Button button = CreateButton(name);
+            button.transform.SetParent(parent, false);
+            return button;
+        }
+
+        private static Text CreateChildText(string name, Transform parent)
+        {
+            Text text = CreateText(name);
+            text.transform.SetParent(parent, false);
+            return text;
+        }
+
+        private static GameObject CreateChildObject(string name, Transform parent)
+        {
+            var child = new GameObject(name);
+            child.transform.SetParent(parent, false);
+            return child;
+        }
+
         private static void ConfigureInstallerUi(BattlePrototypeInstaller installer)
         {
             GameObject ui = new GameObject("InstallerUi");
@@ -1160,6 +1242,7 @@ namespace Bastion.Tests.PlayMode
         {
             SetField(installer, "hud", hud);
             SetField(installer, "deploymentInput", controller);
+            SetField(installer, "controls", CreateConfiguredControls(hud.gameObject));
             SetField(installer, "battleCamera", camera);
             SetField(installer, "deploymentTile", deploymentTile);
         }

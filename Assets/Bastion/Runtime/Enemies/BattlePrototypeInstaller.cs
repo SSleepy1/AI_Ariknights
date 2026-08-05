@@ -7,6 +7,7 @@ using Bastion.Gameplay.Enemies;
 using Bastion.Gameplay.Pathing;
 using Bastion.Runtime.Battle;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace Bastion.Runtime.Enemies
 {
@@ -21,6 +22,7 @@ namespace Bastion.Runtime.Enemies
         [SerializeField] private Transform agentRoot;
         [SerializeField] private BattleHudPresenter hud;
         [SerializeField] private DeploymentInputController deploymentInput;
+        [SerializeField] private BattleControlPresenter controls;
         [SerializeField] private Camera battleCamera;
         [SerializeField] private Transform deploymentTile;
         [SerializeField] private float worldY = 0.2f;
@@ -30,6 +32,7 @@ namespace Bastion.Runtime.Enemies
         private BattleRunner _runner;
         private PathfinderView _pathfinderView;
         private bool _observedBlockedEnemy;
+        private bool _restartRequested;
 
         internal BattleOutcome Outcome => _session?.State.Outcome ?? BattleOutcome.Running;
         internal int Life => _session?.State.Life ?? 0;
@@ -61,7 +64,8 @@ namespace Bastion.Runtime.Enemies
                 enabled = false;
                 return;
             }
-            if (!deploymentInput.IsConfigured || !hud.IsConfigured)
+            if (!deploymentInput.IsConfigured || !hud.IsConfigured ||
+                controls == null || !controls.IsConfigured)
             {
                 Debug.LogError("BattlePrototypeInstaller requires configured deployment input and HUD references.", this);
                 enabled = false;
@@ -91,7 +95,9 @@ namespace Bastion.Runtime.Enemies
                 _session = new BattleSession(BattleRules.CreatePrototype(CreateDemoPath()));
                 deploymentInput.Bind(_session, battleCamera, deploymentTile);
                 hud.Bind(_session, deploymentInput);
+                controls.Bind(_runner, _session, SetBattleInteraction, RequestRestart);
                 _runner.Tick += OnBattleTick;
+                _restartRequested = false;
             }
             catch
             {
@@ -111,6 +117,31 @@ namespace Bastion.Runtime.Enemies
             SyncEnemyViews();
             SyncPathfinderView();
             PresentResults(results);
+        }
+
+        private void SetBattleInteraction(bool enabled)
+        {
+            hud.SetInteractionEnabled(enabled);
+            deploymentInput.SetInteractionEnabled(enabled);
+        }
+
+        private bool RequestRestart()
+        {
+            if (_restartRequested || _runner == null || !_runner.IsInitialized || _runner.IsFaulted)
+                return false;
+
+            Scene scene = gameObject.scene;
+            if (!scene.IsValid() || string.IsNullOrWhiteSpace(scene.name) ||
+                !Application.CanStreamedLevelBeLoaded(scene.name))
+            {
+                Debug.LogError("BattlePrototype retry requires a loadable active battle scene.", this);
+                return false;
+            }
+
+            _restartRequested = true;
+            _runner.ResetForNewBattle();
+            SceneManager.LoadScene(scene.name, LoadSceneMode.Single);
+            return true;
         }
 
         private void PresentResults(IReadOnlyList<BattlePresentationResult> results)
@@ -217,6 +248,7 @@ namespace Bastion.Runtime.Enemies
 
         private void CleanupRuntime()
         {
+            if (controls != null && controls.IsConfigured) controls.Unbind();
             if (hud != null) hud.Unbind();
             if (deploymentInput != null) deploymentInput.Unbind();
             if (_runner != null)
@@ -228,6 +260,7 @@ namespace Bastion.Runtime.Enemies
             _pathfinderView = null;
             _session = null;
             _observedBlockedEnemy = false;
+            _restartRequested = false;
             _runner = null;
             if (_instance == this)
                 _instance = null;
