@@ -24,6 +24,9 @@ namespace Bastion.Tests.PlayMode
 {
     public sealed class MinimalCombatPlayModeTests
     {
+        // The Test Runner can advance at one fast battle tick per rendered frame.
+        private const float AuthoredOutcomeTestTimeoutSeconds = 45f;
+
         [UnitySetUp]
         public IEnumerator RemoveAuthoredSceneState()
         {
@@ -1068,7 +1071,7 @@ namespace Bastion.Tests.PlayMode
             bool observedAttack = false;
             bool observedDamage = false;
             bool screenshotRequested = false;
-            float deadline = Time.realtimeSinceStartup + 12f;
+            float deadline = Time.realtimeSinceStartup + AuthoredOutcomeTestTimeoutSeconds;
             while (installer.Outcome == BattleOutcome.Running && Time.realtimeSinceStartup < deadline)
             {
                 PathfinderView pathfinder = Object.FindObjectOfType<PathfinderView>();
@@ -1085,7 +1088,12 @@ namespace Bastion.Tests.PlayMode
                 yield return null;
             }
 
-            Assert.That(installer.Outcome, Is.EqualTo(BattleOutcome.Victory));
+            BattleRunner runner = Object.FindObjectOfType<BattleRunner>();
+            BattleSession session = GetField<BattleSession>(installer, "_session");
+            Assert.That(installer.Outcome, Is.EqualTo(BattleOutcome.Victory),
+                $"Runner tick {runner?.CurrentTick}, session tick {session?.State.CurrentTick}, " +
+                $"paused {runner?.IsPaused}, scale {runner?.CurrentScale}, life {session?.State.Life}, " +
+                $"spawned {session?.State.SpawnedEnemyCount}, settled {session?.State.SettledEnemyCount}.");
             Assert.That(installer.ObservedBlockedEnemy, Is.True);
             Assert.That(installer.Life, Is.GreaterThan(0));
             Assert.That(observedAttack, Is.True);
@@ -1106,7 +1114,8 @@ namespace Bastion.Tests.PlayMode
             Assert.That(installer, Is.Not.Null);
             Object.FindObjectOfType<BattleRunner>().SetScale(BattleTimeScale.Fast);
 
-            yield return WaitForOutcome(installer, BattleOutcome.Defeat, 12f);
+            yield return WaitForOutcome(installer, BattleOutcome.Defeat,
+                AuthoredOutcomeTestTimeoutSeconds);
 
             Assert.That(installer.Life, Is.EqualTo(0));
             Assert.That(installer.ObservedBlockedEnemy, Is.False);
@@ -1192,7 +1201,13 @@ namespace Bastion.Tests.PlayMode
             float deadline = Time.realtimeSinceStartup + timeoutSeconds;
             while (installer.Outcome == BattleOutcome.Running && Time.realtimeSinceStartup < deadline)
                 yield return null;
-            Assert.That(installer.Outcome, Is.EqualTo(expected));
+
+            BattleRunner runner = Object.FindObjectOfType<BattleRunner>();
+            BattleSession session = GetField<BattleSession>(installer, "_session");
+            Assert.That(installer.Outcome, Is.EqualTo(expected),
+                $"Runner tick {runner?.CurrentTick}, session tick {session?.State.CurrentTick}, " +
+                $"paused {runner?.IsPaused}, scale {runner?.CurrentScale}, life {session?.State.Life}, " +
+                $"spawned {session?.State.SpawnedEnemyCount}, settled {session?.State.SettledEnemyCount}.");
         }
 
         private static IEnumerator CleanupAuthoredBattle(BattlePrototypeInstaller installer)
