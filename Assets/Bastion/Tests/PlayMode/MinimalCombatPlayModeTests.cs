@@ -576,6 +576,9 @@ namespace Bastion.Tests.PlayMode
                 Assert.That(colliders[0].center, Is.EqualTo(new Vector3(0f, 0.75f, 0f)));
                 Assert.That(colliders[0].size, Is.EqualTo(new Vector3(1.1f, 1.5f, 1.1f)));
 
+                view.OnPointerClick(null);
+                Assert.That(selectedCount, Is.EqualTo(0));
+
                 view.OnPointerClick(new PointerEventData(eventSystem)
                 {
                     button = PointerEventData.InputButton.Right
