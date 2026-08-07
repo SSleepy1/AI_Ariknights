@@ -104,3 +104,24 @@ Not authorized. Complete the four Phase 2E owner review rounds and final consoli
 ## Final Consolidated Review
 
 Pending. It will be delivered after all four owner-facing rounds and will not introduce a new mechanic or extra quiz.
+
+## Field Operator Selection Follow-up
+
+The deployed Pathfinder and the lower-right operator card now toggle the same lower-left detail panel. The panel identifies the selected unit as `干员：寻路者`. Pause, retry confirmation, victory, and defeat keep the shared detail entry closed.
+
+For a beginner, the `BoxCollider` is only an invisible click area around the model. The camera's `PhysicsRaycaster` turns a mouse click into an EventSystem event, and the control flow is `PhysicsRaycaster -> PathfinderView.OnPointerClick -> Installer callback -> BattleHudPresenter.ToggleOperatorDetail`. The callback lets `PathfinderView` report that it was selected without depending directly on the HUD class.
+
+This selection changes presentation state only. It does not submit a `BattleSession` command and does not move the Pathfinder root Transform, an enemy root Transform, or `VisualRoot`. Retreat destroys the old View and its callback with it; redeployment creates and binds a new View.
+
+Fresh verification evidence:
+
+- Compilation completed with 0 errors and 0 warnings; `debug_get_errors` also returned 0.
+- Full EditMode job `687036c2` passed 333/333; failed, skipped, inconclusive, and other were all 0.
+- Full PlayMode job `bf2fc48d` passed 48/48; failed, skipped, inconclusive, and other were all 0.
+- Scene validation reported 0 errors, 0 warnings, 0 missing references, and five informational duplicate-name groups. The authored scene has one active Main Camera with one `PhysicsRaycaster`, one EventSystem, one Canvas, one Installer, and no pre-deployed `PathfinderView`.
+- Runtime capture job `9b216687` was healthy for 129.297 seconds and ended with 7 logs, 0 warnings, and 0 errors. It directly confirmed retry, card-based detail opening, the exact `干员：寻路者` label, closing, and terminal-state rejection.
+- Manual acceptance remains pending for clicking the visible Pathfinder body, clicking while paused, retreating the clicked View, and clicking a redeployed View. UnitySkills cannot inject a Game View coordinate click or directly drive the full `PhysicsRaycaster` path, so the green callback and lifecycle tests are not presented as a substitute for that manual smoke.
+
+The deliberate trade-off is that one runtime-created trigger collider is sufficient for this single-operator prototype. A generalized selection manager is deferred until the project has another genuinely selectable battlefield unit.
+
+This follow-up remains part of the existing Phase 2E module review. It does not start a second teaching round or claim that the pending owner-facing review has been completed.
