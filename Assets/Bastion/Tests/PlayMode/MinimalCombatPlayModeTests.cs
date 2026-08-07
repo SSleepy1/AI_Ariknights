@@ -103,7 +103,7 @@ namespace Bastion.Tests.PlayMode
                 card.onClick.Invoke();
                 Assert.That(operatorDetail.activeSelf, Is.True);
                 Assert.That(cardSelection.activeSelf, Is.True);
-                Assert.That(detailName.text, Is.EqualTo("寻路者"));
+                Assert.That(detailName.text, Is.EqualTo("干员：寻路者"));
                 Assert.That(detailStatus.text, Is.EqualTo("可部署"));
                 Assert.That(detailCost.text, Is.EqualTo("下次费用  8"));
                 Assert.That(tile.gameObject.activeSelf, Is.True);
@@ -235,6 +235,80 @@ namespace Bastion.Tests.PlayMode
                 Object.Destroy(detailStatus.gameObject);
                 Object.Destroy(detailCost.gameObject);
                 Object.Destroy(eventSystem.gameObject);
+            }
+        }
+
+        [Test]
+        public void Hud_ToggleOperatorDetailSharesCardBehaviorAndHonorsGuards()
+        {
+            BattleSession session = CreateSession();
+            GameObject root = new GameObject("GuardedDetailHud");
+            root.SetActive(false);
+            BattleHudPresenter hud = root.AddComponent<BattleHudPresenter>();
+            DeploymentInputController controller = root.AddComponent<DeploymentInputController>();
+            controller.enabled = false;
+            Button card = CreateButton("Card");
+            Button retreat = CreateButton("Retreat");
+            Button closeDetail = CreateButton("CloseDetail");
+            Button dismissDetail = CreateButton("DismissDetail");
+            Text life = CreateText("Life");
+            Text progress = CreateText("Progress");
+            Text commandPoints = CreateText("CommandPoints");
+            Text deploymentCost = CreateText("DeploymentCost");
+            Text cardStatus = CreateText("CardStatus");
+            GameObject operatorDetail = new GameObject("OperatorDetail");
+            GameObject cardSelection = new GameObject("CardSelection");
+            Text detailName = CreateText("DetailName");
+            Text detailStatus = CreateText("DetailStatus");
+            Text detailCost = CreateText("DetailCost");
+            ConfigureHud(hud, card, retreat, closeDetail, dismissDetail, life, progress,
+                commandPoints, deploymentCost, cardStatus, operatorDetail, cardSelection,
+                detailName, detailStatus, detailCost);
+
+            try
+            {
+                root.SetActive(true);
+                hud.Bind(session, controller);
+
+                hud.ToggleOperatorDetail();
+                Assert.That(operatorDetail.activeSelf, Is.True);
+                Assert.That(detailName.text, Is.EqualTo("干员：寻路者"));
+
+                card.onClick.Invoke();
+                Assert.That(operatorDetail.activeSelf, Is.False);
+
+                hud.SetInteractionEnabled(false);
+                hud.ToggleOperatorDetail();
+                Assert.That(operatorDetail.activeSelf, Is.False);
+
+                hud.SetInteractionEnabled(true);
+                for (int index = 0; index < session.Rules.InitialLife; index++)
+                {
+                    session.SpawnEnemyForTests();
+                    session.LeakForTests(index);
+                }
+                session.Tick();
+
+                hud.ToggleOperatorDetail();
+                Assert.That(operatorDetail.activeSelf, Is.False);
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+                Object.DestroyImmediate(card.gameObject);
+                Object.DestroyImmediate(retreat.gameObject);
+                Object.DestroyImmediate(closeDetail.gameObject);
+                Object.DestroyImmediate(dismissDetail.gameObject);
+                Object.DestroyImmediate(life.gameObject);
+                Object.DestroyImmediate(progress.gameObject);
+                Object.DestroyImmediate(commandPoints.gameObject);
+                Object.DestroyImmediate(deploymentCost.gameObject);
+                Object.DestroyImmediate(cardStatus.gameObject);
+                Object.DestroyImmediate(operatorDetail);
+                Object.DestroyImmediate(cardSelection);
+                Object.DestroyImmediate(detailName.gameObject);
+                Object.DestroyImmediate(detailStatus.gameObject);
+                Object.DestroyImmediate(detailCost.gameObject);
             }
         }
 

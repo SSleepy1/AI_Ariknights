@@ -71,7 +71,7 @@ namespace Bastion.Runtime.Battle
         {
             if (IsConfigured)
             {
-                cardButton.onClick.AddListener(ToggleDetail);
+                cardButton.onClick.AddListener(ToggleOperatorDetail);
                 retreatButton.onClick.AddListener(Retreat);
                 closeDetailButton.onClick.AddListener(CloseDetail);
                 dismissDetailButton.onClick.AddListener(CloseDetail);
@@ -84,14 +84,14 @@ namespace Bastion.Runtime.Battle
         {
             if (IsConfigured)
             {
-                cardButton.onClick.RemoveListener(ToggleDetail);
+                cardButton.onClick.RemoveListener(ToggleOperatorDetail);
                 retreatButton.onClick.RemoveListener(Retreat);
                 closeDetailButton.onClick.RemoveListener(CloseDetail);
                 dismissDetailButton.onClick.RemoveListener(CloseDetail);
             }
         }
 
-        private void ToggleDetail()
+        public void ToggleOperatorDetail()
         {
             if (!_interactionEnabled || _session == null ||
                 _session.State.Outcome != BattleOutcome.Running)
@@ -140,7 +140,7 @@ namespace Bastion.Runtime.Battle
             commandPointsLabel.text = state.CommandPoints.ToString();
             deploymentCostLabel.text = nextDeploymentCost.ToString();
             cardStatusLabel.text = status;
-            detailNameLabel.text = "寻路者";
+            detailNameLabel.text = "干员：寻路者";
             detailStatusLabel.text = status;
             detailCostLabel.text = "下次费用  " + nextDeploymentCost;
             cardButton.interactable = running && _interactionEnabled;
