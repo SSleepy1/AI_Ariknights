@@ -122,6 +122,8 @@ namespace Bastion.Tests.EditMode.Battle
                 GameObject battle = roots.Single(root => root.name == "[Battle]");
                 Assert.That(firstBattleRoot == null, Is.True,
                     "The second population must replace the first managed roots.");
+                Assert.That(cameraObject.GetComponents<PhysicsRaycaster>(), Has.Length.EqualTo(1),
+                    "Two Builder runs must leave exactly one 3D UI raycaster on the active battle camera.");
 
                 Transform hudRoot = roots.Single(root => root.name == "[UI]").transform.Find("HUD");
                 Assert.That(hudRoot, Is.Not.Null);
@@ -239,6 +241,10 @@ namespace Bastion.Tests.EditMode.Battle
                 }
 
                 Assert.That(Object.FindObjectsOfType<EventSystem>(), Has.Length.EqualTo(1));
+                Camera battleCamera = scene.GetRootGameObjects()
+                    .SelectMany(root => root.GetComponentsInChildren<Camera>(true))
+                    .Single(camera => camera.CompareTag("MainCamera") && camera.isActiveAndEnabled);
+                Assert.That(battleCamera.GetComponents<PhysicsRaycaster>(), Has.Length.EqualTo(1));
                 Canvas canvas = Object.FindObjectOfType<Canvas>();
                 Assert.That(canvas, Is.Not.Null);
                 Assert.That(canvas.renderMode, Is.EqualTo(RenderMode.ScreenSpaceOverlay));
@@ -376,6 +382,8 @@ namespace Bastion.Tests.EditMode.Battle
                 Assert.That(detail.anchoredPosition, Is.EqualTo(new Vector2(24f, 24f)));
                 Assert.That(detail.sizeDelta, Is.EqualTo(new Vector2(392f, 336f)));
                 Assert.That(detail.gameObject.activeSelf, Is.False);
+                Assert.That(hud.Find("OperatorDetail/Body/Name").GetComponent<Text>().text,
+                    Is.EqualTo("干员：寻路者"));
                 AssertInactiveFullStretch(hud.Find("PauseOverlay"), "PauseOverlay");
                 Assert.That(hud.Find("PauseOverlay/PauseMenu")?.GetComponent<RectTransform>().sizeDelta,
                     Is.EqualTo(new Vector2(460f, 300f)));

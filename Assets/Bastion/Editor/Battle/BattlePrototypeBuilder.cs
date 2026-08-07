@@ -263,6 +263,8 @@ namespace Bastion.Editor.Battle
             if (battleCameras.Length != 1)
                 throw new InvalidOperationException("ArtReview requires exactly one MainCamera.");
             Camera battleCamera = battleCameras[0];
+            if (battleCamera.GetComponent<PhysicsRaycaster>() == null)
+                battleCamera.gameObject.AddComponent<PhysicsRaycaster>();
 
             var uiRoot = new GameObject("[UI]", typeof(RectTransform));
             SceneManager.MoveGameObjectToScene(uiRoot, scene);
@@ -618,7 +620,7 @@ namespace Bastion.Editor.Battle
             Text portrait = CreateText("Portrait", body, "寻", new Vector2(20f, -26f));
             portrait.fontSize = 64;
             portrait.color = new Color(0.32f, 0.84f, 0.88f, 1f);
-            Text name = CreateText("Name", body, "寻路者", new Vector2(112f, -32f));
+            Text name = CreateText("Name", body, "干员：寻路者", new Vector2(112f, -32f));
             name.fontSize = 24;
             Text status = CreateText("Status", body, "可部署", new Vector2(112f, -68f));
             status.fontSize = 17;
