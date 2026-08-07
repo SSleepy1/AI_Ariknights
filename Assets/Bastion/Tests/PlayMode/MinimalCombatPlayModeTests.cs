@@ -1140,6 +1140,7 @@ namespace Bastion.Tests.PlayMode
                 Invoke(installer, "SyncPathfinderView");
                 Assert.That(agentRoot.transform.childCount, Is.EqualTo(1));
                 PathfinderView firstView = agentRoot.GetComponentInChildren<PathfinderView>();
+                Assert.That(firstView, Is.Not.Null);
                 hud.CloseDetail();
                 Assert.That(operatorDetail.activeSelf, Is.False);
                 PointerEventData leftClick = new PointerEventData(eventSystem)
