@@ -231,7 +231,7 @@ namespace Bastion.Runtime.Enemies
             {
                 GameObject pathfinder = Instantiate(pathfinderPrefab, agentRoot);
                 _pathfinderView = pathfinder.GetComponent<PathfinderView>() ?? pathfinder.AddComponent<PathfinderView>();
-                _pathfinderView.Bind(_session.State.Pathfinder, worldY);
+                _pathfinderView.Bind(_session.State.Pathfinder, worldY, hud.ToggleOperatorDetail);
             }
             else
             {

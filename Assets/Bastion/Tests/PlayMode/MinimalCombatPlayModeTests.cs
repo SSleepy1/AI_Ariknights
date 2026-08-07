@@ -1050,6 +1050,8 @@ namespace Bastion.Tests.PlayMode
         public IEnumerator Installer_SyncPathfinderViewMatchesDeploymentLifecycle()
         {
             GameObject fixtureRoot = new GameObject("PathfinderLifecycleFixture");
+            EventSystem eventSystem = new GameObject("InstallerSelectionEventSystem").AddComponent<EventSystem>();
+            eventSystem.transform.SetParent(fixtureRoot.transform);
             GameObject runnerObject = new GameObject("Runner");
             runnerObject.transform.SetParent(fixtureRoot.transform);
             BattleRunner runner = runnerObject.AddComponent<BattleRunner>();
@@ -1137,6 +1139,17 @@ namespace Bastion.Tests.PlayMode
                 session.Tick();
                 Invoke(installer, "SyncPathfinderView");
                 Assert.That(agentRoot.transform.childCount, Is.EqualTo(1));
+                PathfinderView firstView = agentRoot.GetComponentInChildren<PathfinderView>();
+                hud.CloseDetail();
+                Assert.That(operatorDetail.activeSelf, Is.False);
+                PointerEventData leftClick = new PointerEventData(eventSystem)
+                {
+                    button = PointerEventData.InputButton.Left
+                };
+                firstView.OnPointerClick(leftClick);
+                Assert.That(operatorDetail.activeSelf, Is.True);
+                firstView.OnPointerClick(leftClick);
+                Assert.That(operatorDetail.activeSelf, Is.False);
 
                 Assert.That(session.TryQueueRetreat(), Is.True);
                 session.Tick();
@@ -1144,6 +1157,8 @@ namespace Bastion.Tests.PlayMode
                 yield return null;
                 Assert.That(agentRoot.transform.childCount, Is.EqualTo(0),
                     "Withdrawn Pathfinder view should be destroyed.");
+                Assert.That(firstView == null, Is.True,
+                    "Old collider/callback should leave with the old Pathfinder view.");
 
                 while (session.State.CommandPoints < 12)
                     session.Tick();
@@ -1153,6 +1168,11 @@ namespace Bastion.Tests.PlayMode
                 Invoke(installer, "SyncPathfinderView");
 
                 Assert.That(agentRoot.transform.childCount, Is.EqualTo(1));
+                PathfinderView secondView = agentRoot.GetComponentInChildren<PathfinderView>();
+                Assert.That(secondView, Is.Not.Null);
+                Assert.That(secondView, Is.Not.SameAs(firstView));
+                secondView.OnPointerClick(leftClick);
+                Assert.That(operatorDetail.activeSelf, Is.True);
             }
             finally
             {
