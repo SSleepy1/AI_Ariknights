@@ -555,6 +555,54 @@ namespace Bastion.Tests.PlayMode
         }
 
         [Test]
+        public void PathfinderView_ClickSelectionUsesOneTriggerAndLeftButtonOnly()
+        {
+            var state = new PathfinderRuntimeState(8);
+            state.Deploy(new GridCoord(3, 2), GridDirection.West, 0, 8, 12);
+            var root = new GameObject("PathfinderViewSelectionTest");
+            new GameObject("VisualRoot").transform.SetParent(root.transform, false);
+            var view = root.AddComponent<PathfinderView>();
+            EventSystem eventSystem = new GameObject("EventSystem").AddComponent<EventSystem>();
+            int selectedCount = 0;
+
+            try
+            {
+                view.Bind(state, 0.2f, () => selectedCount++);
+                view.Bind(state, 0.2f, () => selectedCount++);
+
+                BoxCollider[] colliders = root.GetComponents<BoxCollider>();
+                Assert.That(colliders, Has.Length.EqualTo(1));
+                Assert.That(colliders[0].isTrigger, Is.True);
+                Assert.That(colliders[0].center, Is.EqualTo(new Vector3(0f, 0.75f, 0f)));
+                Assert.That(colliders[0].size, Is.EqualTo(new Vector3(1.1f, 1.5f, 1.1f)));
+
+                view.OnPointerClick(new PointerEventData(eventSystem)
+                {
+                    button = PointerEventData.InputButton.Right
+                });
+                Assert.That(selectedCount, Is.EqualTo(0));
+
+                view.OnPointerClick(new PointerEventData(eventSystem)
+                {
+                    button = PointerEventData.InputButton.Left
+                });
+                Assert.That(selectedCount, Is.EqualTo(1));
+
+                view.Bind(state, 0.2f);
+                view.OnPointerClick(new PointerEventData(eventSystem)
+                {
+                    button = PointerEventData.InputButton.Left
+                });
+                Assert.That(selectedCount, Is.EqualTo(1));
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+                Object.DestroyImmediate(eventSystem.gameObject);
+            }
+        }
+
+        [Test]
         public void PathfinderView_RefreshesGridCenterAndCardinalRotation()
         {
             var gameObject = new GameObject("PathfinderViewTest");

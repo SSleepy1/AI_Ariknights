@@ -2,17 +2,22 @@ using System;
 using Bastion.Core.Grid;
 using Bastion.Gameplay.Battle;
 using UnityEngine;
+using UnityEngine.EventSystems;
 
 namespace Bastion.Runtime.Enemies
 {
-    public sealed class PathfinderView : MonoBehaviour
+    public sealed class PathfinderView : MonoBehaviour, IPointerClickHandler
     {
         private const float AttackDuration = 0.16f;
         private const float AttackDistance = 0.18f;
+        private static readonly Vector3 SelectionCenter = new Vector3(0f, 0.75f, 0f);
+        private static readonly Vector3 SelectionSize = new Vector3(1.1f, 1.5f, 1.1f);
 
         private PathfinderRuntimeState _state;
+        private Action _onSelected;
         private float _worldY;
         private Transform _visualRoot;
+        private BoxCollider _selectionCollider;
         private Vector3 _authoredVisualLocalPosition;
         private Vector3 _attackStartLocalPosition;
         private float _attackElapsed;
@@ -20,18 +25,28 @@ namespace Bastion.Runtime.Enemies
 
         internal bool IsAttackPlaying => _isAttackPlaying;
 
-        public void Bind(PathfinderRuntimeState state, float worldY)
+        public void Bind(PathfinderRuntimeState state, float worldY, Action onSelected = null)
         {
             _state = state ?? throw new ArgumentNullException(nameof(state));
             if (float.IsNaN(worldY) || float.IsInfinity(worldY))
                 throw new ArgumentOutOfRangeException(nameof(worldY));
 
             RestoreAuthoredPose();
+            _onSelected = onSelected;
             _worldY = worldY;
             _visualRoot = transform.Find("VisualRoot");
             if (_visualRoot != null)
                 _authoredVisualLocalPosition = _visualRoot.localPosition;
+            EnsureSelectionCollider();
             Refresh();
+        }
+
+        public void OnPointerClick(PointerEventData eventData)
+        {
+            if (eventData == null || eventData.button != PointerEventData.InputButton.Left)
+                return;
+
+            _onSelected?.Invoke();
         }
 
         public void Refresh()
@@ -83,6 +98,18 @@ namespace Bastion.Runtime.Enemies
         }
 
         private void OnDisable() => RestoreAuthoredPose();
+
+        private void EnsureSelectionCollider()
+        {
+            if (_selectionCollider == null)
+                _selectionCollider = GetComponent<BoxCollider>();
+            if (_selectionCollider == null)
+                _selectionCollider = gameObject.AddComponent<BoxCollider>();
+
+            _selectionCollider.isTrigger = true;
+            _selectionCollider.center = SelectionCenter;
+            _selectionCollider.size = SelectionSize;
+        }
 
         private void RestoreAuthoredPose()
         {
