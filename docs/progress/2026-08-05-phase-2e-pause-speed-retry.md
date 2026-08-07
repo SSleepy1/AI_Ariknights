@@ -120,7 +120,7 @@ Fresh verification evidence:
 - Full PlayMode job `bf2fc48d` passed 48/48; failed, skipped, inconclusive, and other were all 0.
 - Scene validation reported 0 errors, 0 warnings, 0 missing references, and five informational duplicate-name groups. The authored scene has one active Main Camera with one `PhysicsRaycaster`, one EventSystem, one Canvas, one Installer, and no pre-deployed `PathfinderView`.
 - Runtime capture job `9b216687` was healthy for 129.297 seconds and ended with 7 logs, 0 warnings, and 0 errors. It directly confirmed retry, card-based detail opening, the exact `干员：寻路者` label, closing, and terminal-state rejection.
-- Manual acceptance remains pending for clicking the visible Pathfinder body, clicking while paused, retreating the clicked View, and clicking a redeployed View. UnitySkills cannot inject a Game View coordinate click or directly drive the full `PhysicsRaycaster` path, so the green callback and lifecycle tests are not presented as a substitute for that manual smoke.
+- Owner manual acceptance passed on 2026-08-07: clicking the visible Pathfinder body toggled the shared detail panel, pause rejected the field click, retreat removed the old target, and the redeployed Pathfinder remained clickable. After Play Mode exited, the Unity Console contained 7 logs, 0 warnings, and 0 errors. This manual result supplies the real `PhysicsRaycaster` path evidence that UnitySkills could not inject automatically.
 
 The deliberate trade-off is that one runtime-created trigger collider is sufficient for this single-operator prototype. A generalized selection manager is deferred until the project has another genuinely selectable battlefield unit.
 
