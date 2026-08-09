@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Bastion.Core.Grid;
 using Bastion.Core.Math;
 using Bastion.Gameplay.Battle;
@@ -330,6 +331,118 @@ namespace Bastion.Tests.EditMode.Battle
             Assert.That(session.State.Outcome, Is.EqualTo(BattleOutcome.Victory));
             Assert.That(session.State.SettledEnemyCount, Is.EqualTo(5));
             Assert.That(session.State.Life, Is.GreaterThan(0));
+            Assert.That(session.State.Pathfinder.HitPoints, Is.GreaterThan(0));
+            Assert.That(session.State.Pathfinder.HitPoints,
+                Is.LessThan(session.State.Pathfinder.MaxHitPoints));
+        }
+
+        [Test]
+        public void Tick_BlockedEnemyWaitsFullIntervalAndRepeatsOnSchedule()
+        {
+            BattleSession session = CreateSession();
+            Assert.That(session.TryQueueDeploy(session.Rules.DeploymentCell, GridDirection.West), Is.True);
+            session.Tick();
+            BattleEnemy enemy = session.State.Enemies[0];
+            session.SetProgressForTests(enemy.Sequence, session.Rules.DeploymentNodeIndex, 0.0);
+            session.BlockForTests(enemy.Sequence);
+            long firstAttackTick = session.State.CurrentTick + session.Rules.EnemyAttackIntervalTicks;
+
+            Assert.That(enemy.NextAttackTick, Is.EqualTo(firstAttackTick));
+
+            while (session.State.CurrentTick < firstAttackTick - 1)
+            {
+                session.Tick();
+                Assert.That(session.State.Pathfinder.HitPoints,
+                    Is.EqualTo(session.State.Pathfinder.MaxHitPoints));
+            }
+
+            IReadOnlyList<BattlePresentationResult> firstResults = session.Tick();
+
+            Assert.That(session.State.Pathfinder.HitPoints, Is.EqualTo(340));
+            Assert.That(firstResults.Count(result =>
+                result.Kind == BattlePresentationResultKind.EnemyDamageResolved), Is.EqualTo(1));
+
+            long secondAttackTick = firstAttackTick + session.Rules.EnemyAttackIntervalTicks;
+            while (session.State.CurrentTick < secondAttackTick - 1)
+            {
+                session.Tick();
+                Assert.That(session.State.Pathfinder.HitPoints, Is.EqualTo(340));
+            }
+
+            IReadOnlyList<BattlePresentationResult> secondResults = session.Tick();
+
+            Assert.That(session.State.Pathfinder.HitPoints, Is.EqualTo(320));
+            Assert.That(secondResults.Count(result =>
+                result.Kind == BattlePresentationResultKind.EnemyDamageResolved), Is.EqualTo(1));
+        }
+
+        [Test]
+        public void Tick_LethalPathfinderAttackPreventsDueEnemyCounterattack()
+        {
+            BattleSession session = CreateSession();
+            Assert.That(session.TryQueueDeploy(session.Rules.DeploymentCell, GridDirection.West), Is.True);
+            session.Tick();
+            BattleEnemy enemy = session.State.Enemies[0];
+            enemy.HP = session.Rules.AttackDamage;
+            session.SetProgressForTests(enemy.Sequence, session.Rules.DeploymentNodeIndex, 0.0);
+            session.BlockForTests(enemy.Sequence);
+            enemy.NextAttackTick = session.State.CurrentTick + 1;
+            session.State.Pathfinder.SetNextAttackTick(session.State.CurrentTick + 1);
+
+            IReadOnlyList<BattlePresentationResult> results = session.Tick();
+
+            Assert.That(enemy.Settlement, Is.EqualTo(EnemySettlementState.Dead));
+            Assert.That(session.State.Pathfinder.HitPoints,
+                Is.EqualTo(session.State.Pathfinder.MaxHitPoints));
+            Assert.That(results.Any(result =>
+                result.Kind == BattlePresentationResultKind.EnemyDamageResolved), Is.False);
+        }
+
+        [Test]
+        public void Tick_FirstLethalCounterattackStopsLaterAttackersReleasesAndMovesThem()
+        {
+            BattleSession session = CreateSession();
+            Assert.That(session.TryQueueDeploy(session.Rules.DeploymentCell, GridDirection.West), Is.True);
+            session.Tick();
+            BattleEnemy first = session.State.Enemies[0];
+            BattleEnemy second = session.SpawnEnemyForTests();
+            session.SetProgressForTests(first.Sequence, session.Rules.DeploymentNodeIndex, 0.0);
+            session.SetProgressForTests(second.Sequence, session.Rules.DeploymentNodeIndex, 0.0);
+            session.BlockForTests(first.Sequence);
+            session.BlockForTests(second.Sequence);
+            first.NextAttackTick = session.State.CurrentTick + 1;
+            second.NextAttackTick = session.State.CurrentTick + 1;
+            session.State.Pathfinder.TakeDamage(340);
+            Float2 firstBlockedPosition = first.Position;
+            Float2 secondBlockedPosition = second.Position;
+            int commandPointsBeforeDefeat = session.State.CommandPoints;
+
+            IReadOnlyList<BattlePresentationResult> results = session.Tick();
+
+            Assert.That(session.State.Pathfinder.HitPoints, Is.Zero);
+            Assert.That(session.State.Pathfinder.IsDeployed, Is.False);
+            Assert.That(session.State.Pathfinder.IsDefeated, Is.True);
+            Assert.That(session.State.CommandPoints, Is.EqualTo(commandPointsBeforeDefeat));
+            Assert.That(first.IsBlocked, Is.False);
+            Assert.That(second.IsBlocked, Is.False);
+            Assert.That(first.Position, Is.Not.EqualTo(firstBlockedPosition));
+            Assert.That(second.Position, Is.Not.EqualTo(secondBlockedPosition));
+            Assert.That(results.Count(result =>
+                result.Kind == BattlePresentationResultKind.EnemyDamageResolved), Is.EqualTo(1));
+            Assert.That(results.Count(result =>
+                result.Kind == BattlePresentationResultKind.PathfinderDefeated), Is.EqualTo(1));
+
+            session.State.CommandPoints = session.State.Pathfinder.NextDeploymentCost;
+            Assert.That(session.TryQueueDeploy(session.Rules.DeploymentCell, GridDirection.North), Is.True);
+
+            session.Tick();
+
+            Assert.That(session.State.Pathfinder.HitPoints,
+                Is.EqualTo(session.State.Pathfinder.MaxHitPoints));
+            Assert.That(session.State.Pathfinder.IsDefeated, Is.False);
+            Assert.That(session.State.Pathfinder.IsDeployed, Is.True);
+            Assert.That(session.State.Pathfinder.DeploymentCount, Is.EqualTo(2));
+            Assert.That(session.State.Pathfinder.NextDeploymentCost, Is.EqualTo(16));
         }
 
         [Test]

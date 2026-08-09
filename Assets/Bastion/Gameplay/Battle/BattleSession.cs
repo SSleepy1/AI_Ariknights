@@ -74,6 +74,8 @@ namespace Bastion.Gameplay.Battle
             EstablishBlocksForEnemiesAtDeploymentNode();
             ResolvePathfinderAttack();
             ResolveDeaths();
+            ResolveEnemyAttacks();
+            ResolvePathfinderDefeat();
             AdvanceAliveUnblockedEnemies();
             ResolveLeaks();
             ResolveOutcome();
@@ -119,10 +121,7 @@ namespace Bastion.Gameplay.Battle
                 Rules.PathfinderBaseDeploymentCost);
             State.CommandPoints = Math.Min(Rules.MaxCommandPoints, State.CommandPoints + refund);
             State.Pathfinder.Retreat();
-            for (int index = 0; index < State.Enemies.Count; index++)
-            {
-                State.Enemies[index].IsBlocked = false;
-            }
+            ReleaseAllBlocks();
 
             _pendingRetreat = false;
         }
@@ -146,7 +145,7 @@ namespace Bastion.Gameplay.Battle
                 BattleEnemy enemy = State.Enemies[index];
                 if (!enemy.IsAlive || enemy.RuntimeState.State == EnemyMovementState.Reached)
                 {
-                    enemy.IsBlocked = false;
+                    ReleaseBlock(enemy);
                 }
             }
         }
@@ -200,10 +199,50 @@ namespace Bastion.Gameplay.Battle
                 }
 
                 enemy.Settlement = EnemySettlementState.Dead;
-                enemy.IsBlocked = false;
+                ReleaseBlock(enemy);
                 State.SettledEnemyCount++;
                 _tickResults.Add(BattlePresentationResult.EnemyDied(enemy.Sequence));
             }
+        }
+
+        private void ResolveEnemyAttacks()
+        {
+            if (!State.Pathfinder.IsDeployed)
+            {
+                return;
+            }
+
+            for (int index = 0; index < State.Enemies.Count; index++)
+            {
+                if (State.Pathfinder.HitPoints <= 0)
+                {
+                    return;
+                }
+
+                BattleEnemy enemy = State.Enemies[index];
+                if (!enemy.IsAlive || !enemy.IsBlocked ||
+                    State.CurrentTick < enemy.NextAttackTick)
+                {
+                    continue;
+                }
+
+                State.Pathfinder.TakeDamage(Rules.EnemyAttackDamage);
+                enemy.NextAttackTick = State.CurrentTick + Rules.EnemyAttackIntervalTicks;
+                _tickResults.Add(BattlePresentationResult.EnemyDamageResolved(
+                    enemy.Sequence, Rules.EnemyAttackDamage));
+            }
+        }
+
+        private void ResolvePathfinderDefeat()
+        {
+            if (!State.Pathfinder.IsDeployed || State.Pathfinder.HitPoints > 0)
+            {
+                return;
+            }
+
+            State.Pathfinder.Defeat();
+            ReleaseAllBlocks();
+            _tickResults.Add(BattlePresentationResult.PathfinderDefeated());
         }
 
         private void AdvanceAliveUnblockedEnemies()
@@ -288,6 +327,21 @@ namespace Bastion.Gameplay.Battle
         {
             enemy.IsBlocked = true;
             enemy.BlockOrder = ++_nextBlockOrder;
+            enemy.NextAttackTick = State.CurrentTick + Rules.EnemyAttackIntervalTicks;
+        }
+
+        private void ReleaseBlock(BattleEnemy enemy)
+        {
+            enemy.IsBlocked = false;
+            enemy.NextAttackTick = long.MaxValue;
+        }
+
+        private void ReleaseAllBlocks()
+        {
+            for (int index = 0; index < State.Enemies.Count; index++)
+            {
+                ReleaseBlock(State.Enemies[index]);
+            }
         }
 
         private int CountBlocks()
@@ -329,7 +383,7 @@ namespace Bastion.Gameplay.Battle
                 }
 
                 enemy.Settlement = EnemySettlementState.Leaked;
-                enemy.IsBlocked = false;
+                ReleaseBlock(enemy);
                 State.Life--;
                 State.SettledEnemyCount++;
                 _tickResults.Add(BattlePresentationResult.EnemyLeaked(enemy.Sequence, 1));
@@ -414,7 +468,7 @@ namespace Bastion.Gameplay.Battle
             }
 
             enemy.Settlement = EnemySettlementState.Leaked;
-            enemy.IsBlocked = false;
+            ReleaseBlock(enemy);
             State.Life--;
             State.SettledEnemyCount++;
         }
