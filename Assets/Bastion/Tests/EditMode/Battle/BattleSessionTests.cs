@@ -450,8 +450,11 @@ namespace Bastion.Tests.EditMode.Battle
             Assert.That(damage.Kind, Is.EqualTo(BattlePresentationResultKind.EnemyDamageResolved));
             Assert.That(damage.EnemySequence, Is.EqualTo(7));
             Assert.That(damage.Damage, Is.EqualTo(20));
+            Assert.That(damage.Outcome, Is.EqualTo(BattleOutcome.Running));
             Assert.That(defeat.Kind, Is.EqualTo(BattlePresentationResultKind.PathfinderDefeated));
+            Assert.That(defeat.EnemySequence, Is.Zero);
             Assert.That(defeat.Damage, Is.Zero);
+            Assert.That(defeat.Outcome, Is.EqualTo(BattleOutcome.Running));
         }
 
         private static BattleSession CreateSession()
