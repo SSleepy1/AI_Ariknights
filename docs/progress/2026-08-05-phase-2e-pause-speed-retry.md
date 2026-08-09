@@ -2,13 +2,28 @@
 
 ## Progressive Review Status
 
-- Status: `In progress` - implementation and Sol verification are complete; owner-facing teaching remains.
-- Round 1 - behavior and principles: `Pending owner conversation`.
-- Round 2 - Bastion implementation and key code: `Pending`.
-- Round 3 - real bugs, evidence, and trade-offs: `Pending`.
-- Round 4 - teach-back and career evidence: `Pending`.
+- Status: `In progress` - implementation, verification, and the first three owner-facing rounds are complete; the retry lifecycle, final teach-back, and consolidation remain.
+- Round 1 - behavior and principles: `Completed`.
+- Round 2 - Bastion implementation and key code: `Completed`.
+- Round 3 - real bugs, evidence, and trade-offs: `Completed`.
+- Round 4 - teach-back and career evidence: `In progress`.
 - Final consolidated owner-facing review: `Pending`.
-- Topics to revisit: fixed Tick versus rendered frame; why pause belongs to `BattleClock`; presentation state versus battle state; persistent `BattleRunner` lifecycle; UI input isolation; why validation must not partially mutate state.
+- Question budget: `Spent` - ask no more scored bug or choice questions in this module; only clarification and the final teach-back remain.
+- Topics still to teach: persistent `BattleRunner` retry lifecycle; final 30-60 second teach-back and honest contribution boundary.
+
+### Review Coverage Ledger
+
+| Topic | State | Evidence / next action |
+|---|---|---|
+| Fixed Tick versus rendered Frame and current 30 Hz enemy-position sampling | `Confirmed` | Owner identified that frames between Ticks read the same position and that enemy motion therefore has 30 Hz position changes. Do not re-explain. |
+| Pause closes both the Tick source and normal battle input | `Confirmed` | Owner identified that pause-only Tick freezing would allow queued actions to accumulate. Do not re-quiz. |
+| `BattleSession` truth versus Presenter/View display | `Confirmed` | Owner explained that UI-created state would not exist in `BattleSession`; clarification also covered logical settlement versus model destruction. |
+| Same-Tick movement, leak settlement, and outcome ordering | `Confirmed` | Owner identified that reaching the endpoint and life loss occur within the same `Tick()` sequence. |
+| Builder-authored text versus runtime Presenter ownership | `Confirmed` | Owner correctly chose `BattleHudPresenter.Refresh()` because the label was correct before Play Mode. |
+| Fixed-duration wait versus condition-based test completion | `Confirmed` | Owner reported this explanation had already appeared at least three times. Treat it as mastered and never expand it again in this module. |
+| Validate-before-mutate for `BattleClock.SetScale()` | `Explained` | Do not replay the bug walkthrough; include one concise line in final consolidation. |
+| Persistent Runner reset and clean retry lifecycle | `Not taught` | This is the next genuinely new mechanism. |
+| Interview wording and contribution boundary | `Explained` | Complete only the required final teach-back after retry lifecycle. |
 
 ## Player-Visible Result
 

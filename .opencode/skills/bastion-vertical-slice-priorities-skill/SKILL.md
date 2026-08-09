@@ -58,6 +58,8 @@ Writing `docs/progress/...` does not substitute for expanding the review with th
 | "One comprehensive message covers every requirement." | Split the module into separate rounds and allow a response after each; an information dump is not an interactive review. |
 | "The progress document and four rounds are already enough." | Send the separate consolidated owner-facing review before marking the module review complete. |
 | "A final long review violates the no-information-dump rule." | The prohibition applies before or during progressive teaching; after round four, a no-new-concepts consolidation is required. |
+| "The same principle supports several bugs, so I should explain it each time." | Explain the mechanism once, record it in the coverage ledger, and use a one-sentence reference afterward. |
+| "The task resumed, so I should recap the previous material." | Read the persisted coverage ledger and continue from the next untaught topic; recap only when the owner requests it. |
 | "The owner is a beginner, so internals will confuse them." | Explain the mechanism with concrete objects and plain language; simplify vocabulary, not causality. |
 | "Older modules predate this gate." | Audit the review-status list and complete missing modules in dependency order. |
 
@@ -73,6 +75,20 @@ Run each module review in four separate conversational rounds. Do not send all r
 4. **Teach-back and career evidence:** Ask the owner to restate one core mechanism in their own words. Then persist the interview version, honest resume material, contribution boundary, portfolio evidence, and review topics.
 
 Advance one tightly related concept at a time and give the owner one opportunity to ask or respond before the next round. A 10-15 minute target does not justify skipping content or sending a wall of text. Use at most two scored bug or choice questions per module; clarification and the final teach-back are not scored quizzes. When the owner says "I don't know," explain with a concrete Bastion example before continuing.
+
+### Review Coverage Ledger And Deduplication
+
+Before every owner-facing review message, read the current module's `docs/progress/...` review status and maintain a topic ledger with one of four states: `Not taught`, `Explained`, `Confirmed`, or `Revisit requested`. Identify a topic by its causal mechanism, not by slightly different wording or a different bug example.
+
+- Update the ledger immediately after each owner response so a resumed task does not restart completed teaching.
+- Once a topic is `Confirmed`, do not fully explain it again or ask another scored question about it during the progressive rounds. Use at most one recap sentence when a new topic depends on it.
+- `Explained` means the mechanism was delivered but not yet demonstrated by the owner. Do not replay the same paragraph by default; either continue or use the final teach-back to check it.
+- Set `Revisit requested` only when the owner explicitly asks for clarification or their answer exposes a specific causal gap. Explain only that missing step with a new concrete example, then update the state.
+- Treat progress documents as factual source material, not a script to repeat in every round. Deduplicate overlapping bugs, tests, and principles before composing the next message.
+- Track the two-question budget in the ledger. Once spent, ask no more scored questions; only clarification and the required final teach-back remain.
+- The final consolidation may recap confirmed topics once as a study reference, but it must not repeat the same explanation or example within itself.
+
+If the owner reports repeated teaching, stop the current explanation, acknowledge the duplication, mark the topic `Confirmed` or `Revisit requested` from the evidence, update the persisted ledger, and continue with the next genuinely untaught topic.
 
 ### Final Consolidation
 
