@@ -194,6 +194,30 @@ Do not require a standalone Windows build for every small increment. Require it 
 
 Use TDD for behavior selected for implementation or immediate repair. TDD does not require scheduling every discovered theoretical defect now.
 
+## Condition-Based Completion Gate
+
+Do not use elapsed time, a fixed frame count, `WaitForSeconds`, `Task.Delay`, `Thread.Sleep`, or a longer timeout as evidence that an asynchronous operation has completed. Before writing or approving any wait, name the observable success condition and wait for that condition directly.
+
+Project examples include:
+
+- Battle completion: `Outcome != BattleOutcome.Running`.
+- Unity Test Runner or UnitySkills work: the job reaches a terminal status.
+- Compilation or import: Unity reports that compilation/import is finished and the result is successful.
+- Scene readiness: the expected active scene and required initialized objects exist.
+- Object cleanup: the old Unity object compares equal to `null`, or the expected collection count is reached.
+- Animation restoration: an explicit playing/completed flag or restored state is observed.
+
+Every condition wait must also have a bounded realtime deadline so a real failure cannot hang forever. The deadline is a failure guard, never the success criterion. On timeout, report the relevant observed state such as Tick, outcome, life, spawned/settled counts, active scene, job stage, or remaining object count. Poll immediately and stop as soon as the condition becomes true.
+
+Time-based checks are appropriate only when time itself is the behavior under test or implementation, such as attack cooldowns, authored Stop duration, animation progress, or sampling a specific visual moment. Even then, assert the resulting state rather than assuming that elapsed time alone proves it.
+
+Before committing changed runtime or test code, inspect the diff for fixed waits and answer: "What exact state means done?" If such a state exists, replace the fixed wait with a predicate plus diagnostic deadline. If it does not exist, expose the smallest truthful state, event, or job status instead of increasing the delay.
+
+| Rationalization | Required response |
+|---|---|
+| "This operation normally finishes within N seconds." | Normal timing is not completion evidence; wait for its observable terminal state. |
+| "Increasing the delay made the flaky test pass." | Reproduce the missing condition, wait for it directly, and keep a deadline only to diagnose a real hang. |
+
 ## Scope Control
 
 Before implementation, write the current increment's:
@@ -242,6 +266,7 @@ Do not wait for the user to request this review. A written progress record alone
 - A manual editor tool becomes a transaction framework without a real data-loss incident or release requirement.
 - Every reviewer observation becomes a blocking fix.
 - Tests grow faster than player-visible behavior.
+- A test waits a fixed duration before asserting an observable completion state, or a flaky test is repaired by increasing that duration.
 - A task has passed its timebox but scope is not reduced.
 - The next demonstrable module starts after only a progress document or interview card was written, without expanding the 10-15 minute review with the owner.
 - A review is marked complete after one concept and one quiz, or after sending all required material as one wall of text.

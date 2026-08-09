@@ -20,7 +20,7 @@
 | `BattleSession` truth versus Presenter/View display | `Confirmed` | Owner explained that UI-created state would not exist in `BattleSession`; clarification also covered logical settlement versus model destruction. |
 | Same-Tick movement, leak settlement, and outcome ordering | `Confirmed` | Owner identified that reaching the endpoint and life loss occur within the same `Tick()` sequence. |
 | Builder-authored text versus runtime Presenter ownership | `Confirmed` | Owner correctly chose `BattleHudPresenter.Refresh()` because the label was correct before Play Mode. |
-| Fixed-duration wait versus condition-based test completion | `Confirmed` | Owner reported this explanation had already appeared at least three times. Treat it as mastered and never expand it again in this module. |
+| Fixed-duration wait versus condition-based test completion | `Confirmed` | Owner reported this implementation mistake has recurred at least three times. Persist it as a coding rule: observable completion conditions decide success; timeouts only prevent hangs and provide diagnostics. |
 | Validate-before-mutate for `BattleClock.SetScale()` | `Explained` | Do not replay the bug walkthrough; include one concise line in final consolidation. |
 | Persistent Runner reset and clean retry lifecycle | `Not taught` | This is the next genuinely new mechanism. |
 | Interview wording and contribution boundary | `Explained` | Complete only the required final teach-back after retry lifecycle. |
