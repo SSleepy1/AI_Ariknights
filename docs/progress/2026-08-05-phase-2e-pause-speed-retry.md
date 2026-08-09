@@ -2,14 +2,14 @@
 
 ## Progressive Review Status
 
-- Status: `In progress` - implementation, verification, and the first three owner-facing rounds are complete; the retry lifecycle, final teach-back, and consolidation remain.
+- Status: `Complete` - implementation, verification, all four owner-facing rounds, final teach-back, and consolidated review are complete.
 - Round 1 - behavior and principles: `Completed`.
 - Round 2 - Bastion implementation and key code: `Completed`.
 - Round 3 - real bugs, evidence, and trade-offs: `Completed`.
-- Round 4 - teach-back and career evidence: `In progress`.
-- Final consolidated owner-facing review: `Pending`.
-- Question budget: `Spent` - ask no more scored bug or choice questions in this module; only clarification and the final teach-back remain.
-- Topics still to teach: persistent `BattleRunner` retry lifecycle; final 30-60 second teach-back and honest contribution boundary.
+- Round 4 - teach-back and career evidence: `Completed`.
+- Final consolidated owner-facing review: `Completed on 2026-08-09`.
+- Question budget: `Closed` - ask no more scored questions for this module.
+- Review topic for later lifecycle work: distinguish reusing the same persistent Runner object from accidentally retaining its old pause, scale, and Tick state.
 
 ### Review Coverage Ledger
 
@@ -22,8 +22,8 @@
 | Builder-authored text versus runtime Presenter ownership | `Confirmed` | Owner correctly chose `BattleHudPresenter.Refresh()` because the label was correct before Play Mode. |
 | Fixed-duration wait versus condition-based test completion | `Confirmed` | Owner reported this implementation mistake has recurred at least three times. Persist it as a coding rule: observable completion conditions decide success; timeouts only prevent hangs and provide diagnostics. |
 | Validate-before-mutate for `BattleClock.SetScale()` | `Explained` | Do not replay the bug walkthrough; include one concise line in final consolidation. |
-| Persistent Runner reset and clean retry lifecycle | `Not taught` | This is the next genuinely new mechanism. |
-| Interview wording and contribution boundary | `Explained` | Complete only the required final teach-back after retry lifecycle. |
+| Persistent Runner reset and clean retry lifecycle | `Confirmed` | Owner explained that global initialization and the battle clock persist while battle data is rebuilt. Clarification: retry intentionally reuses the same Runner object after resetting its old state. |
+| Interview wording and contribution boundary | `Explained` | Interview wording and the AI-assisted contribution boundary are persisted below; the required core-mechanism teach-back is complete. |
 
 ## Player-Visible Result
 
@@ -70,12 +70,12 @@ The invariant is that pause changes the battle clock and disables normal command
 
 ## 30-60 Second Interview Version
 
-I directed and reviewed an AI-assisted Unity battle-control increment that added 1x/2x deterministic speed, pause-safe input isolation, clean scene retry, and a localized UGUI HUD. Combat pause is implemented in a pure C# `BattleClock`, not global `Time.timeScale`, so the UI remains responsive and the same fixed Tick rules still decide combat. Retry resets the persistent Runner before loading a fresh battle scene. We verified the result with 333 EditMode tests, 46 PlayMode tests, a clean runtime capture, and a Windows build using an embedded Chinese font.
+I directed and reviewed an AI-assisted Unity battle-control increment that added 1x/2x deterministic speed, pause-safe input isolation, clean scene retry, and a localized UGUI HUD. Combat pause is implemented in a pure C# `BattleClock`, not global `Time.timeScale`, so the UI remains responsive and the same fixed Tick rules still decide combat. Retry resets the persistent Runner before loading a fresh battle scene. We verified the current result with 333 EditMode tests, 48 PlayMode tests, a clean runtime capture, a manual field-selection smoke, and a Windows build using an embedded Chinese font.
 
 ## Owner Contribution Boundary
 
 - AI-assisted implementation or tooling: Terra implemented the planned code, Builder, tests, font integration, scene rebuilds, and initial evidence; Sol reviewed the diff, reproduced and fixed two regressions, reran complete verification, built and launched the Windows player, and drafted this record.
-- Owner decisions, code reading, debugging judgment, and verification: the owner chose the Arknights-inspired information structure, Chinese UI, compact card direction, pause/speed/retry scope, visual style adjustments, and the requirement for beginner-oriented module reviews. Owner teach-back for this module has not happened yet.
+- Owner decisions, code reading, debugging judgment, and verification: the owner chose the Arknights-inspired information structure, Chinese UI, compact card direction, pause/speed/retry scope, visual style adjustments, and the requirement for beginner-oriented module reviews. The owner completed the module teach-back, including Tick versus Frame behavior, Session/View ownership, same-Tick leak settlement, runtime Presenter ownership, and persistent Runner versus rebuilt battle data.
 - Claims the owner can honestly make in an interview: after completing the four review rounds, the owner can describe and defend the product decisions, architecture boundary, two real bugs, and verification evidence. This remains AI-assisted work rather than a claim of sole implementation.
 
 ## Resume Material
@@ -114,11 +114,11 @@ No new blocking technical risk was found. Continue to protect the existing rules
 
 ## Next Smallest Playable Increment
 
-Not authorized. Complete the four Phase 2E owner review rounds and final consolidated review before selecting another player-visible system.
+Not selected. The Phase 2E review gate is complete; do not infer or start another player-visible system without owner direction.
 
 ## Final Consolidated Review
 
-Pending. It will be delivered after all four owner-facing rounds and will not introduce a new mechanic or extra quiz.
+Delivered in the owner conversation on 2026-08-09 after all four progressive rounds. The final teach-back correctly identified that global initialization and the battle clock persist while battle-specific data is rebuilt; the only correction was that retry reuses the same Runner object after resetting its old state rather than loading a different Runner.
 
 ## Field Operator Selection Follow-up
 
