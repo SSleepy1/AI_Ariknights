@@ -3,8 +3,10 @@ namespace Bastion.Gameplay.Battle
     public enum BattlePresentationResultKind
     {
         DamageResolved,
+        EnemyDamageResolved,
         EnemyDied,
         EnemyLeaked,
+        PathfinderDefeated,
         BattleEnded
     }
 
@@ -36,6 +38,15 @@ namespace Bastion.Gameplay.Battle
                 BattleOutcome.Running);
         }
 
+        public static BattlePresentationResult EnemyDamageResolved(int enemySequence, int damage)
+        {
+            return new BattlePresentationResult(
+                BattlePresentationResultKind.EnemyDamageResolved,
+                enemySequence,
+                damage,
+                BattleOutcome.Running);
+        }
+
         public static BattlePresentationResult EnemyDied(int enemySequence)
         {
             return new BattlePresentationResult(
@@ -51,6 +62,15 @@ namespace Bastion.Gameplay.Battle
                 BattlePresentationResultKind.EnemyLeaked,
                 enemySequence,
                 damage,
+                BattleOutcome.Running);
+        }
+
+        public static BattlePresentationResult PathfinderDefeated()
+        {
+            return new BattlePresentationResult(
+                BattlePresentationResultKind.PathfinderDefeated,
+                0,
+                0,
                 BattleOutcome.Running);
         }
 

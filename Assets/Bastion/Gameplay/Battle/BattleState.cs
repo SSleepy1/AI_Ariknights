@@ -35,15 +35,23 @@ namespace Bastion.Gameplay.Battle
         public bool IsAlive => Settlement == EnemySettlementState.Alive;
         public bool IsBlocked { get; internal set; }
         public int BlockOrder { get; internal set; }
+        public long NextAttackTick { get; internal set; } = long.MaxValue;
         public Bastion.Core.Math.Float2 Position => RuntimeState.Position;
         public EnemyMovementState Movement => RuntimeState.State;
     }
 
     public sealed class PathfinderRuntimeState
     {
-        internal PathfinderRuntimeState(int nextDeploymentCost)
+        internal PathfinderRuntimeState(int nextDeploymentCost, int maxHitPoints)
         {
+            if (maxHitPoints <= 0)
+            {
+                throw new System.ArgumentOutOfRangeException(nameof(maxHitPoints));
+            }
+
             NextDeploymentCost = nextDeploymentCost;
+            MaxHitPoints = maxHitPoints;
+            HitPoints = maxHitPoints;
         }
 
         public bool IsDeployed { get; private set; }
@@ -53,10 +61,15 @@ namespace Bastion.Gameplay.Battle
         public int DeploymentCount { get; private set; }
         public int LastDeploymentCost { get; private set; }
         public int NextDeploymentCost { get; private set; }
+        public int MaxHitPoints { get; }
+        public int HitPoints { get; private set; }
+        public bool IsDefeated { get; private set; }
 
         internal void Deploy(GridCoord cell, GridDirection facing, long nextAttackTick,
             int paidCost, int nextDeploymentCost)
         {
+            HitPoints = MaxHitPoints;
+            IsDefeated = false;
             Cell = cell;
             Facing = facing;
             NextAttackTick = nextAttackTick;
@@ -74,6 +87,25 @@ namespace Bastion.Gameplay.Battle
         internal void Retreat()
         {
             IsDeployed = false;
+            IsDefeated = false;
+            HitPoints = MaxHitPoints;
+        }
+
+        internal void TakeDamage(int damage)
+        {
+            if (!IsDeployed || damage <= 0)
+            {
+                return;
+            }
+
+            HitPoints = System.Math.Max(0, HitPoints - damage);
+        }
+
+        internal void Defeat()
+        {
+            HitPoints = 0;
+            IsDeployed = false;
+            IsDefeated = true;
         }
     }
 
@@ -87,7 +119,9 @@ namespace Bastion.Gameplay.Battle
             Life = rules.InitialLife;
             CommandPoints = rules.InitialCommandPoints;
             Outcome = BattleOutcome.Running;
-            Pathfinder = new PathfinderRuntimeState(rules.GetPathfinderDeploymentCost(0));
+            Pathfinder = new PathfinderRuntimeState(
+                rules.GetPathfinderDeploymentCost(0),
+                rules.PathfinderMaxHitPoints);
             _readOnlyEnemies = _enemies.AsReadOnly();
         }
 

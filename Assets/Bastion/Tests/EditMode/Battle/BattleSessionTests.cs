@@ -407,6 +407,53 @@ namespace Bastion.Tests.EditMode.Battle
             Assert.That(enemy.Position, Is.EqualTo(BattleGrid.GetWorldCenter(session.Rules.DeploymentCell)));
         }
 
+        [Test]
+        public void PathfinderLife_InitialRetreatAndRedeployUseApprovedState()
+        {
+            BattleSession session = CreateSession();
+            PathfinderRuntimeState pathfinder = session.State.Pathfinder;
+
+            Assert.That(session.Rules.PathfinderMaxHitPoints, Is.EqualTo(360));
+            Assert.That(session.Rules.EnemyAttackDamage, Is.EqualTo(20));
+            Assert.That(session.Rules.EnemyAttackIntervalTicks, Is.EqualTo(30));
+            Assert.That(pathfinder.MaxHitPoints, Is.EqualTo(360));
+            Assert.That(pathfinder.HitPoints, Is.EqualTo(360));
+            Assert.That(pathfinder.IsDefeated, Is.False);
+
+            Assert.That(session.TryQueueDeploy(session.Rules.DeploymentCell, GridDirection.West), Is.True);
+            session.Tick();
+            pathfinder.TakeDamage(40);
+            Assert.That(pathfinder.HitPoints, Is.EqualTo(320));
+
+            Assert.That(session.TryQueueRetreat(), Is.True);
+            session.Tick();
+            Assert.That(pathfinder.IsDeployed, Is.False);
+            Assert.That(pathfinder.IsDefeated, Is.False);
+            Assert.That(pathfinder.HitPoints, Is.EqualTo(360));
+
+            session.State.CommandPoints = 12;
+            Assert.That(session.TryQueueDeploy(session.Rules.DeploymentCell, GridDirection.North), Is.True);
+            session.Tick();
+            Assert.That(pathfinder.IsDeployed, Is.True);
+            Assert.That(pathfinder.IsDefeated, Is.False);
+            Assert.That(pathfinder.HitPoints, Is.EqualTo(360));
+            Assert.That(pathfinder.DeploymentCount, Is.EqualTo(2));
+            Assert.That(pathfinder.NextDeploymentCost, Is.EqualTo(16));
+        }
+
+        [Test]
+        public void BattlePresentationResult_IdentifiesEnemyDamageSourceAndPathfinderDefeat()
+        {
+            BattlePresentationResult damage = BattlePresentationResult.EnemyDamageResolved(7, 20);
+            BattlePresentationResult defeat = BattlePresentationResult.PathfinderDefeated();
+
+            Assert.That(damage.Kind, Is.EqualTo(BattlePresentationResultKind.EnemyDamageResolved));
+            Assert.That(damage.EnemySequence, Is.EqualTo(7));
+            Assert.That(damage.Damage, Is.EqualTo(20));
+            Assert.That(defeat.Kind, Is.EqualTo(BattlePresentationResultKind.PathfinderDefeated));
+            Assert.That(defeat.Damage, Is.Zero);
+        }
+
         private static BattleSession CreateSession()
         {
             var path = new BattlePath("main", new[]

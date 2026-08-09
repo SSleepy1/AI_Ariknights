@@ -24,11 +24,20 @@ namespace Bastion.Gameplay.Battle
             MaxCommandPoints = 99;
             CommandPointRecoveryIntervalTicks = 30;
             PathfinderBaseDeploymentCost = 8;
+            PathfinderMaxHitPoints = 360;
+            EnemyAttackDamage = 20;
+            EnemyAttackIntervalTicks = 30;
             AttackRange = new AttackRange(new[]
             {
                 new GridCoord(0, 0),
                 new GridCoord(0, 1)
             });
+
+            if (PathfinderMaxHitPoints <= 0 || EnemyAttackDamage <= 0 || EnemyAttackIntervalTicks <= 0)
+            {
+                throw new InvalidOperationException(
+                    "Pathfinder HP, enemy damage, and enemy attack interval must be positive.");
+            }
         }
 
         public BattlePath Path { get; }
@@ -46,6 +55,9 @@ namespace Bastion.Gameplay.Battle
         public int MaxCommandPoints { get; }
         public int CommandPointRecoveryIntervalTicks { get; }
         public int PathfinderBaseDeploymentCost { get; }
+        public int PathfinderMaxHitPoints { get; }
+        public int EnemyAttackDamage { get; }
+        public int EnemyAttackIntervalTicks { get; }
         public AttackRange AttackRange { get; }
 
         public int GetPathfinderDeploymentCost(int completedDeployments)

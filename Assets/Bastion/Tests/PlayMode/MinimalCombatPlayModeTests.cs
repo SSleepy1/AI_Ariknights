@@ -557,7 +557,7 @@ namespace Bastion.Tests.PlayMode
         [Test]
         public void PathfinderView_ClickSelectionUsesOneTriggerAndLeftButtonOnly()
         {
-            var state = new PathfinderRuntimeState(8);
+            var state = new PathfinderRuntimeState(8, 360);
             state.Deploy(new GridCoord(3, 2), GridDirection.West, 0, 8, 12);
             var root = new GameObject("PathfinderViewSelectionTest");
             new GameObject("VisualRoot").transform.SetParent(root.transform, false);
@@ -615,7 +615,7 @@ namespace Bastion.Tests.PlayMode
             {
                 foreach (GridDirection direction in Enum.GetValues(typeof(GridDirection)))
                 {
-                    var state = new PathfinderRuntimeState(8);
+                    var state = new PathfinderRuntimeState(8, 360);
                     state.Deploy(new GridCoord(3, 2), direction, 0, 8, 12);
                     view.Bind(state, 0.4f);
                     view.Refresh();
@@ -636,7 +636,7 @@ namespace Bastion.Tests.PlayMode
         [UnityTest]
         public IEnumerator PathfinderView_PlayAttackMovesVisualRootAndRestoresAuthoredPose()
         {
-            var state = new PathfinderRuntimeState(8);
+            var state = new PathfinderRuntimeState(8, 360);
             state.Deploy(new GridCoord(3, 2), GridDirection.West, 0, 8, 12);
             var root = new GameObject("PathfinderViewTest");
             var visualRoot = new GameObject("VisualRoot").transform;
