@@ -10,8 +10,13 @@ namespace Bastion.Runtime.Enemies
     {
         private const float AttackDuration = 0.16f;
         private const float AttackDistance = 0.18f;
+        private const float HitDuration = 0.14f;
+        private const float HitDistance = 0.12f;
+        private const float DefeatDuration = 0.36f;
+        private const float DefeatSinkDistance = 0.35f;
         private static readonly Vector3 SelectionCenter = new Vector3(0f, 0.75f, 0f);
         private static readonly Vector3 SelectionSize = new Vector3(1.1f, 1.5f, 1.1f);
+        private static readonly Color DefeatColor = new Color(1f, 0.18f, 0.12f, 1f);
 
         private PathfinderRuntimeState _state;
         private Action _onSelected;
@@ -19,11 +24,24 @@ namespace Bastion.Runtime.Enemies
         private Transform _visualRoot;
         private BoxCollider _selectionCollider;
         private Vector3 _authoredVisualLocalPosition;
-        private Vector3 _attackStartLocalPosition;
+        private IndexedRendererColorState _colorState;
+        private Vector3 _attackOffset;
+        private Vector3 _attackStartOffset;
+        private Vector3 _attackPeakOffset;
         private float _attackElapsed;
         private bool _isAttackPlaying;
+        private Vector3 _damageOffset;
+        private Vector3 _damageStartOffset;
+        private Vector3 _damagePeakOffset;
+        private float _damageElapsed;
+        private bool _isDamagePlaying;
+        private float _defeatElapsed;
+        private bool _isDefeatPlaying;
+        private Action _defeatCompleted;
 
         internal bool IsAttackPlaying => _isAttackPlaying;
+        internal bool IsDamagePlaying => _isDamagePlaying;
+        internal bool IsDefeatPlaying => _isDefeatPlaying;
 
         public void Bind(PathfinderRuntimeState state, float worldY, Action onSelected = null)
         {
@@ -31,19 +49,19 @@ namespace Bastion.Runtime.Enemies
             if (float.IsNaN(worldY) || float.IsInfinity(worldY))
                 throw new ArgumentOutOfRangeException(nameof(worldY));
 
-            RestoreAuthoredPose();
+            RestoreVisualState();
             _onSelected = onSelected;
             _worldY = worldY;
-            _visualRoot = transform.Find("VisualRoot");
-            if (_visualRoot != null)
-                _authoredVisualLocalPosition = _visualRoot.localPosition;
+            ResolveVisualState();
             EnsureSelectionCollider();
+            _selectionCollider.enabled = true;
             Refresh();
         }
 
         public void OnPointerClick(PointerEventData eventData)
         {
-            if (eventData == null || eventData.button != PointerEventData.InputButton.Left)
+            if (eventData == null || eventData.button != PointerEventData.InputButton.Left ||
+                _isDefeatPlaying || _selectionCollider == null || !_selectionCollider.enabled)
                 return;
 
             _onSelected?.Invoke();
@@ -61,23 +79,72 @@ namespace Bastion.Runtime.Enemies
 
         public void PlayAttack()
         {
-            if (_visualRoot == null)
+            if (_isDefeatPlaying || _visualRoot == null)
                 return;
 
-            _attackStartLocalPosition = _visualRoot.localPosition;
+            _attackStartOffset = _attackOffset;
+            _attackPeakOffset = Vector3.forward * AttackDistance;
             _attackElapsed = 0f;
             _isAttackPlaying = true;
         }
 
+        public void PresentDamage(Vector3 worldRecoilDirection)
+        {
+            if (_isDefeatPlaying)
+                return;
+
+            Vector3 direction = new Vector3(
+                worldRecoilDirection.x, 0f, worldRecoilDirection.z);
+            if (direction.sqrMagnitude > 0f)
+                direction.Normalize();
+            _damageStartOffset = _damageOffset;
+            _damagePeakOffset = transform.InverseTransformVector(direction * HitDistance);
+            _colorState?.CaptureRestartState();
+            if (_visualRoot == null && !(_colorState?.HasSlots ?? false))
+                return;
+
+            _damageElapsed = 0f;
+            _isDamagePlaying = true;
+        }
+
+        public void PlayDefeat(Action onCompleted)
+        {
+            if (_isDefeatPlaying)
+                return;
+
+            if (_selectionCollider != null)
+                _selectionCollider.enabled = false;
+            _onSelected = null;
+            ClearOrdinaryFeedback();
+            if (_visualRoot != null)
+                _visualRoot.localPosition = _authoredVisualLocalPosition;
+            _colorState?.Restore();
+            _colorState?.CaptureRestartState();
+            _defeatCompleted = onCompleted;
+            _defeatElapsed = 0f;
+            _isDefeatPlaying = true;
+        }
+
         private void Update()
+        {
+            if (_isDefeatPlaying)
+            {
+                UpdateDefeat();
+                return;
+            }
+
+            UpdateAttackOffset();
+            UpdateDamageOffset();
+
+            if (_visualRoot != null)
+                _visualRoot.localPosition =
+                    _authoredVisualLocalPosition + _attackOffset + _damageOffset;
+        }
+
+        private void UpdateAttackOffset()
         {
             if (!_isAttackPlaying)
                 return;
-            if (_visualRoot == null)
-            {
-                _isAttackPlaying = false;
-                return;
-            }
 
             float previousElapsed = _attackElapsed;
             _attackElapsed += Time.unscaledDeltaTime;
@@ -86,18 +153,75 @@ namespace Bastion.Runtime.Enemies
                 _attackElapsed = halfDuration;
             if (_attackElapsed >= AttackDuration)
             {
-                RestoreAuthoredPose();
+                _attackOffset = Vector3.zero;
+                _attackElapsed = 0f;
+                _isAttackPlaying = false;
                 return;
             }
 
-            Vector3 peak = _authoredVisualLocalPosition + Vector3.forward * AttackDistance;
-            _visualRoot.localPosition = _attackElapsed <= halfDuration
-                ? Vector3.Lerp(_attackStartLocalPosition, peak, _attackElapsed / halfDuration)
-                : Vector3.Lerp(peak, _authoredVisualLocalPosition,
+            _attackOffset = _attackElapsed <= halfDuration
+                ? Vector3.Lerp(_attackStartOffset, _attackPeakOffset,
+                    _attackElapsed / halfDuration)
+                : Vector3.Lerp(_attackPeakOffset, Vector3.zero,
                     (_attackElapsed - halfDuration) / halfDuration);
         }
 
-        private void OnDisable() => RestoreAuthoredPose();
+        private void UpdateDamageOffset()
+        {
+            if (!_isDamagePlaying)
+                return;
+
+            float previousElapsed = _damageElapsed;
+            _damageElapsed += Time.unscaledDeltaTime;
+            float halfDuration = HitDuration * 0.5f;
+            if (previousElapsed < halfDuration && _damageElapsed > halfDuration)
+                _damageElapsed = halfDuration;
+            if (_damageElapsed >= HitDuration)
+            {
+                _damageOffset = Vector3.zero;
+                _damageElapsed = 0f;
+                _isDamagePlaying = false;
+                _colorState?.Restore();
+                return;
+            }
+
+            if (_damageElapsed <= halfDuration)
+            {
+                float amount = _damageElapsed / halfDuration;
+                _damageOffset = Vector3.Lerp(_damageStartOffset, _damagePeakOffset, amount);
+                _colorState?.LerpRestartTo(Color.white, amount);
+            }
+            else
+            {
+                float amount = (_damageElapsed - halfDuration) / halfDuration;
+                _damageOffset = Vector3.Lerp(_damagePeakOffset, Vector3.zero, amount);
+                _colorState?.LerpTargetToOriginal(Color.white, amount);
+            }
+        }
+
+        private void UpdateDefeat()
+        {
+            _defeatElapsed += Time.unscaledDeltaTime;
+            float amount = Mathf.Clamp01(_defeatElapsed / DefeatDuration);
+            if (_visualRoot != null)
+                _visualRoot.localPosition = _authoredVisualLocalPosition +
+                    Vector3.down * (DefeatSinkDistance * amount);
+            _colorState?.LerpRestartTo(DefeatColor, amount);
+
+            if (_defeatElapsed < DefeatDuration)
+                return;
+
+            if (_visualRoot != null)
+                _visualRoot.localPosition = _authoredVisualLocalPosition;
+            _colorState?.Restore();
+            _defeatElapsed = 0f;
+            _isDefeatPlaying = false;
+            Action completed = _defeatCompleted;
+            _defeatCompleted = null;
+            completed?.Invoke();
+        }
+
+        private void OnDisable() => RestoreVisualState();
 
         private void EnsureSelectionCollider()
         {
@@ -111,12 +235,39 @@ namespace Bastion.Runtime.Enemies
             _selectionCollider.size = SelectionSize;
         }
 
-        private void RestoreAuthoredPose()
+        private void ResolveVisualState()
+        {
+            _visualRoot = transform.Find("VisualRoot");
+            if (_visualRoot != null)
+                _authoredVisualLocalPosition = _visualRoot.localPosition;
+
+            Transform rendererRoot = _visualRoot != null ? _visualRoot : transform;
+            _colorState = new IndexedRendererColorState(rendererRoot);
+        }
+
+        private void ClearOrdinaryFeedback()
+        {
+            _attackOffset = Vector3.zero;
+            _attackStartOffset = Vector3.zero;
+            _attackPeakOffset = Vector3.zero;
+            _attackElapsed = 0f;
+            _isAttackPlaying = false;
+            _damageOffset = Vector3.zero;
+            _damageStartOffset = Vector3.zero;
+            _damagePeakOffset = Vector3.zero;
+            _damageElapsed = 0f;
+            _isDamagePlaying = false;
+        }
+
+        private void RestoreVisualState()
         {
             if (_visualRoot != null)
                 _visualRoot.localPosition = _authoredVisualLocalPosition;
-            _attackElapsed = 0f;
-            _isAttackPlaying = false;
+            _colorState?.Restore();
+            ClearOrdinaryFeedback();
+            _defeatElapsed = 0f;
+            _isDefeatPlaying = false;
+            _defeatCompleted = null;
         }
 
         private void LateUpdate() => Refresh();

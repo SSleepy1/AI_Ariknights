@@ -678,6 +678,169 @@ namespace Bastion.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator PathfinderView_PresentDamageAndDefeatLockSelectionAndRestoreIndexedState()
+        {
+            GameObject root = null;
+            Material material = null;
+            EventSystem eventSystem = null;
+
+            try
+            {
+                var state = new PathfinderRuntimeState(8, 360);
+                state.Deploy(new GridCoord(3, 2), GridDirection.West, 0, 8, 12);
+                root = new GameObject("PathfinderViewDamageDefeatTest");
+                Transform visualRoot = new GameObject("VisualRoot").transform;
+                visualRoot.SetParent(root.transform, false);
+                Vector3 authoredLocalPosition = new Vector3(0.07f, 0.11f, -0.05f);
+                visualRoot.localPosition = authoredLocalPosition;
+                GameObject mesh = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                mesh.transform.SetParent(visualRoot, false);
+                Renderer renderer = mesh.GetComponent<Renderer>();
+                Shader shader = Shader.Find("Universal Render Pipeline/Lit");
+                Assert.That(shader, Is.Not.Null);
+                material = new Material(shader);
+                renderer.sharedMaterial = material;
+                int baseColorId = Shader.PropertyToID("_BaseColor");
+                int smoothnessId = Shader.PropertyToID("_Smoothness");
+                Color originalColor = new Color(0.18f, 0.42f, 0.67f, 0.9f);
+                var originalBlock = new MaterialPropertyBlock();
+                originalBlock.SetColor(baseColorId, originalColor);
+                originalBlock.SetFloat(smoothnessId, 0.37f);
+                renderer.SetPropertyBlock(originalBlock, 0);
+                PathfinderView view = root.AddComponent<PathfinderView>();
+                eventSystem = new GameObject("EventSystem").AddComponent<EventSystem>();
+                int selectionCount = 0;
+                bool defeatCompleted = false;
+
+                view.Bind(state, 0.2f, () => selectionCount++);
+                Vector3 logicalRootPosition = root.transform.position;
+                var displayedBlock = new MaterialPropertyBlock();
+                view.PlayAttack();
+                view.PresentDamage(root.transform.right);
+                Assert.That(view.IsAttackPlaying, Is.True);
+                Assert.That(view.IsDamagePlaying, Is.True);
+
+                bool observedWhite = false;
+                bool observedComposedAxes = false;
+                bool observedAttackAfterDamage = false;
+                float feedbackDeadline = Time.realtimeSinceStartup + 0.75f;
+                while ((view.IsAttackPlaying || view.IsDamagePlaying) &&
+                       Time.realtimeSinceStartup < feedbackDeadline)
+                {
+                    yield return null;
+                    Assert.That(root.transform.position, Is.EqualTo(logicalRootPosition));
+                    renderer.GetPropertyBlock(displayedBlock, 0);
+                    observedWhite |= MaximumColorChannelDistance(
+                        displayedBlock.GetColor(baseColorId), Color.white) <= 0.02f;
+                    if (view.IsAttackPlaying && view.IsDamagePlaying)
+                    {
+                        observedComposedAxes |=
+                            Mathf.Abs(visualRoot.localPosition.x - authoredLocalPosition.x) > 0.001f &&
+                            Mathf.Abs(visualRoot.localPosition.z - authoredLocalPosition.z) > 0.001f;
+                    }
+                    if (!view.IsDamagePlaying && view.IsAttackPlaying)
+                    {
+                        observedAttackAfterDamage |=
+                            Mathf.Abs(visualRoot.localPosition.z - authoredLocalPosition.z) > 0.001f;
+                    }
+                }
+
+                Assert.That(view.IsAttackPlaying, Is.False,
+                    $"Feedback deadline expired; attack={view.IsAttackPlaying}, " +
+                    $"damage={view.IsDamagePlaying}, pose={visualRoot.localPosition}");
+                Assert.That(view.IsDamagePlaying, Is.False,
+                    $"Feedback deadline expired; attack={view.IsAttackPlaying}, " +
+                    $"damage={view.IsDamagePlaying}, pose={visualRoot.localPosition}");
+                Assert.That(observedWhite, Is.True);
+                Assert.That(observedComposedAxes, Is.True);
+                Assert.That(observedAttackAfterDamage, Is.True);
+                Assert.That(Vector3.Distance(visualRoot.localPosition, authoredLocalPosition),
+                    Is.LessThanOrEqualTo(0.01f));
+                renderer.GetPropertyBlock(displayedBlock, 0);
+                Assert.That(MaximumColorChannelDistance(
+                    displayedBlock.GetColor(baseColorId), originalColor), Is.LessThanOrEqualTo(0.01f));
+                Assert.That(displayedBlock.GetFloat(smoothnessId), Is.EqualTo(0.37f).Within(0.001f));
+
+                int defeatCompletionCount = 0;
+                int ignoredCompletionCount = 0;
+                view.PlayDefeat(() =>
+                {
+                    defeatCompletionCount++;
+                    defeatCompleted = true;
+                });
+                view.PlayDefeat(() => ignoredCompletionCount++);
+                view.OnPointerClick(new PointerEventData(eventSystem)
+                {
+                    button = PointerEventData.InputButton.Left
+                });
+                Assert.That(selectionCount, Is.Zero, "Defeated View must reject field selection.");
+
+                bool observedRed = false;
+                bool observedSink = false;
+                float defeatDeadline = Time.realtimeSinceStartup + 1f;
+                while (!defeatCompleted && Time.realtimeSinceStartup < defeatDeadline)
+                {
+                    yield return null;
+                    Assert.That(root.transform.position, Is.EqualTo(logicalRootPosition));
+                    observedSink |= visualRoot.localPosition.y < authoredLocalPosition.y;
+                    renderer.GetPropertyBlock(displayedBlock, 0);
+                    Color displayedColor = displayedBlock.GetColor(baseColorId);
+                    observedRed |= displayedColor.r > displayedColor.g + 0.2f;
+                }
+
+                Assert.That(defeatCompleted, Is.True,
+                    $"Defeat deadline expired; attack={view.IsAttackPlaying}, " +
+                    $"damage={view.IsDamagePlaying}, defeat={view.IsDefeatPlaying}, " +
+                    $"pose={visualRoot.localPosition}");
+                Assert.That(defeatCompletionCount, Is.EqualTo(1));
+                Assert.That(ignoredCompletionCount, Is.Zero);
+                Assert.That(view.IsDefeatPlaying, Is.False);
+                Assert.That(observedRed, Is.True);
+                Assert.That(observedSink, Is.True);
+                Assert.That(Vector3.Distance(visualRoot.localPosition, authoredLocalPosition),
+                    Is.LessThanOrEqualTo(0.01f));
+                renderer.GetPropertyBlock(displayedBlock, 0);
+                Assert.That(displayedBlock.GetFloat(smoothnessId), Is.EqualTo(0.37f).Within(0.001f));
+                Assert.That(MaximumColorChannelDistance(
+                    displayedBlock.GetColor(baseColorId), originalColor), Is.LessThanOrEqualTo(0.01f));
+
+                bool bindCancelledDefeat = false;
+                view.PlayDefeat(() => bindCancelledDefeat = true);
+                view.Bind(state, 0.2f, () => selectionCount++);
+                Assert.That(view.IsDefeatPlaying, Is.False);
+                Assert.That(bindCancelledDefeat, Is.False);
+                view.OnPointerClick(new PointerEventData(eventSystem)
+                {
+                    button = PointerEventData.InputButton.Left
+                });
+                Assert.That(selectionCount, Is.EqualTo(1));
+
+                bool disableCancelledDefeat = false;
+                view.PlayDefeat(() => disableCancelledDefeat = true);
+                yield return null;
+                Assert.That(view.IsDefeatPlaying, Is.True);
+                view.enabled = false;
+                Assert.That(view.IsDefeatPlaying, Is.False);
+                Assert.That(disableCancelledDefeat, Is.False);
+                Assert.That(Vector3.Distance(visualRoot.localPosition, authoredLocalPosition),
+                    Is.LessThanOrEqualTo(0.01f));
+                renderer.GetPropertyBlock(displayedBlock, 0);
+                Assert.That(displayedBlock.GetFloat(smoothnessId), Is.EqualTo(0.37f).Within(0.001f));
+                Assert.That(MaximumColorChannelDistance(
+                    displayedBlock.GetColor(baseColorId), originalColor), Is.LessThanOrEqualTo(0.01f));
+            }
+            finally
+            {
+                if (root != null)
+                    Object.Destroy(root);
+                if (material != null)
+                    Object.Destroy(material);
+                if (eventSystem != null)
+                    Object.Destroy(eventSystem.gameObject);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator EnemyView_SimultaneousAttackAndDamageOffsetsRestoreAuthoredPose()
         {
             EnemyRuntimeState state = CreateEnemyRuntimeState();
