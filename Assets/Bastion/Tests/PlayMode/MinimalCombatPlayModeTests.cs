@@ -682,25 +682,31 @@ namespace Bastion.Tests.PlayMode
         {
             EnemyRuntimeState state = CreateEnemyRuntimeState();
             var enemy = new BattleEnemy(0, state, 10);
-            GameObject root = new GameObject("EnemyViewSimultaneousFeedbackTest");
-            Transform visualRoot = new GameObject("VisualRoot").transform;
-            visualRoot.SetParent(root.transform, false);
-            Vector3 authoredLocalPosition = new Vector3(0.04f, 0.09f, -0.06f);
-            visualRoot.localPosition = authoredLocalPosition;
-            GameObject mesh = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            mesh.transform.SetParent(visualRoot, false);
-            Renderer renderer = mesh.GetComponent<Renderer>();
-            Shader shader = Shader.Find("Universal Render Pipeline/Lit");
-            Assert.That(shader, Is.Not.Null);
-            var material = new Material(shader);
-            renderer.sharedMaterial = material;
-            var view = root.AddComponent<EnemyView>();
+            GameObject root = null;
+            Transform visualRoot = null;
+            GameObject mesh = null;
+            Material material = null;
 
             try
             {
+                root = new GameObject("EnemyViewSimultaneousFeedbackTest");
+                visualRoot = new GameObject("VisualRoot").transform;
+                visualRoot.SetParent(root.transform, false);
+                Vector3 authoredLocalPosition = new Vector3(0.04f, 0.09f, -0.06f);
+                visualRoot.localPosition = authoredLocalPosition;
+                mesh = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                mesh.transform.SetParent(visualRoot, false);
+                Renderer renderer = mesh.GetComponent<Renderer>();
+                Shader shader = Shader.Find("Universal Render Pipeline/Lit");
+                Assert.That(shader, Is.Not.Null);
+                material = new Material(shader);
+                renderer.sharedMaterial = material;
+                EnemyView view = root.AddComponent<EnemyView>();
                 view.Bind(enemy, 0.2f);
                 Vector3 logicalPosition = root.transform.position;
                 bool observedVisualOffset = false;
+                bool observedOrthogonalAxes = false;
+                bool observedAttackAfterDamage = false;
                 float deadline = Time.realtimeSinceStartup + 0.75f;
 
                 view.PresentAttack(Vector3.forward);
@@ -715,18 +721,33 @@ namespace Bastion.Tests.PlayMode
                     Assert.That(root.transform.position, Is.EqualTo(logicalPosition));
                     observedVisualOffset |= Vector3.Distance(
                         visualRoot.localPosition, authoredLocalPosition) > 0.001f;
+                    if (view.IsAttackPlaying && view.IsDamagePlaying)
+                    {
+                        observedOrthogonalAxes |=
+                            Mathf.Abs(visualRoot.localPosition.x - authoredLocalPosition.x) > 0.001f &&
+                            Mathf.Abs(visualRoot.localPosition.z - authoredLocalPosition.z) > 0.001f;
+                    }
+                    if (!view.IsDamagePlaying && view.IsAttackPlaying)
+                    {
+                        observedAttackAfterDamage |=
+                            Mathf.Abs(visualRoot.localPosition.z - authoredLocalPosition.z) > 0.001f;
+                    }
                 }
 
                 Assert.That(view.IsAttackPlaying, Is.False);
                 Assert.That(view.IsDamagePlaying, Is.False);
                 Assert.That(observedVisualOffset, Is.True);
+                Assert.That(observedOrthogonalAxes, Is.True);
+                Assert.That(observedAttackAfterDamage, Is.True);
                 Assert.That(Vector3.Distance(visualRoot.localPosition, authoredLocalPosition),
                     Is.LessThanOrEqualTo(0.01f));
             }
             finally
             {
-                Object.Destroy(root);
-                Object.Destroy(material);
+                if (root != null)
+                    Object.Destroy(root);
+                if (material != null)
+                    Object.Destroy(material);
             }
         }
 
@@ -813,6 +834,7 @@ namespace Bastion.Tests.PlayMode
             int baseColorId = Shader.PropertyToID("_BaseColor");
             int smoothnessId = Shader.PropertyToID("_Smoothness");
             var originalBlock = new MaterialPropertyBlock();
+            var displayedBlock = new MaterialPropertyBlock();
             var originalColor = new Color(0.18f, 0.42f, 0.67f, 0.9f);
             originalBlock.SetColor(baseColorId, originalColor);
             originalBlock.SetFloat(smoothnessId, 0.37f);
@@ -823,13 +845,28 @@ namespace Bastion.Tests.PlayMode
             {
                 view.Bind(state, 0.2f);
                 InvokePresentDamage(view, Vector3.right);
-                yield return new WaitForSecondsRealtime(0.07f);
-                Assert.That(visualRoot.localPosition, Is.Not.EqualTo(authoredLocalPosition));
+                bool observedFirstDamageOffset = false;
+                float firstDamageDeadline = Time.realtimeSinceStartup + 0.5f;
+                while (view.IsDamagePlaying && !observedFirstDamageOffset &&
+                       Time.realtimeSinceStartup < firstDamageDeadline)
+                {
+                    yield return null;
+                    renderer.GetPropertyBlock(displayedBlock, 0);
+                    Assert.That(displayedBlock.GetFloat(smoothnessId), Is.EqualTo(0.37f).Within(0.001f));
+                    observedFirstDamageOffset = Vector3.Distance(
+                        visualRoot.localPosition, authoredLocalPosition) > 0.001f;
+                }
+                Assert.That(observedFirstDamageOffset, Is.True);
+                Assert.That(view.IsDamagePlaying, Is.True);
 
                 InvokePresentDamage(view, Vector3.right);
                 float deadline = Time.realtimeSinceStartup + 0.5f;
                 while (view.IsDamagePlaying && Time.realtimeSinceStartup < deadline)
+                {
                     yield return null;
+                    renderer.GetPropertyBlock(displayedBlock, 0);
+                    Assert.That(displayedBlock.GetFloat(smoothnessId), Is.EqualTo(0.37f).Within(0.001f));
+                }
 
                 Assert.That(view.IsDamagePlaying, Is.False);
                 Assert.That(Vector3.Distance(visualRoot.localPosition, authoredLocalPosition),
@@ -850,6 +887,7 @@ namespace Bastion.Tests.PlayMode
                     replayElapsed += Time.unscaledDeltaTime;
                     var replayBlock = new MaterialPropertyBlock();
                     renderer.GetPropertyBlock(replayBlock, 0);
+                    Assert.That(replayBlock.GetFloat(smoothnessId), Is.EqualTo(0.37f).Within(0.001f));
                     replayClosestWhiteDistance = Mathf.Min(replayClosestWhiteDistance,
                         MaximumColorChannelDistance(replayBlock.GetColor(baseColorId), Color.white));
                 }
