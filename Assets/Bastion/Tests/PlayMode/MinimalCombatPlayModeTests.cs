@@ -1115,6 +1115,163 @@ namespace Bastion.Tests.PlayMode
             }
         }
 
+        [Test]
+        public void Installer_RoutesLethalEnemyCounterattackWithoutFurtherDomainMutation()
+        {
+            BattleSession session = CreateSession();
+            Assert.That(session.TryQueueDeploy(
+                session.Rules.DeploymentCell, GridDirection.West), Is.True);
+            session.Tick();
+            BattleEnemy attacker = session.State.Enemies[0];
+            session.SetProgressForTests(attacker.Sequence, session.Rules.DeploymentNodeIndex, 0.0);
+            session.BlockForTests(attacker.Sequence);
+            session.State.Pathfinder.TakeDamage(session.State.Pathfinder.HitPoints - 20);
+            attacker.NextAttackTick = session.State.CurrentTick + 1;
+
+            GameObject fixtureRoot = new GameObject("LethalCounterattackPresentationFixture");
+            GameObject installerObject = new GameObject("Installer");
+            installerObject.transform.SetParent(fixtureRoot.transform);
+            installerObject.SetActive(false);
+            BattlePrototypeInstaller installer = installerObject.AddComponent<BattlePrototypeInstaller>();
+            GameObject pathfinderObject = new GameObject("PathfinderView");
+            pathfinderObject.transform.SetParent(fixtureRoot.transform);
+            new GameObject("VisualRoot").transform.SetParent(pathfinderObject.transform, false);
+            PathfinderView oldPathfinderView = pathfinderObject.AddComponent<PathfinderView>();
+            oldPathfinderView.Bind(session.State.Pathfinder, 0.2f);
+            GameObject enemyObject = new GameObject("EnemyView");
+            enemyObject.transform.SetParent(fixtureRoot.transform);
+            new GameObject("VisualRoot").transform.SetParent(enemyObject.transform, false);
+            EnemyView enemyView = enemyObject.AddComponent<EnemyView>();
+            enemyView.Bind(attacker, 0.2f);
+
+            try
+            {
+                SetField(installer, "_session", session);
+                SetField(installer, "_pathfinderView", oldPathfinderView);
+                GetField<Dictionary<int, EnemyView>>(installer, "_enemyViews")
+                    .Add(attacker.Sequence, enemyView);
+
+                IReadOnlyList<BattlePresentationResult> results = session.Tick();
+                int enemyDamageCount = 0;
+                int defeatCount = 0;
+                for (int index = 0; index < results.Count; index++)
+                {
+                    enemyDamageCount += results[index].Kind ==
+                        BattlePresentationResultKind.EnemyDamageResolved ? 1 : 0;
+                    defeatCount += results[index].Kind ==
+                        BattlePresentationResultKind.PathfinderDefeated ? 1 : 0;
+                }
+                Assert.That(enemyDamageCount, Is.EqualTo(1));
+                Assert.That(defeatCount, Is.EqualTo(1));
+                int pathfinderHpAfterTick = session.State.Pathfinder.HitPoints;
+                Float2 enemyPositionAfterTick = attacker.Position;
+                bool pathfinderDefeatedAfterTick = session.State.Pathfinder.IsDefeated;
+                int resultCountAfterTick = results.Count;
+
+                InvokePresentationResults(installer, results);
+
+                Assert.That(enemyView.IsAttackPlaying, Is.True);
+                Assert.That(oldPathfinderView.IsDefeatPlaying, Is.True);
+                Assert.That(GetField<PathfinderView>(installer, "_pathfinderView"), Is.Null);
+                Assert.That(GetField<List<PathfinderView>>(
+                    installer, "_retiringPathfinderViews").Count, Is.EqualTo(1));
+                Assert.That(session.State.Pathfinder.HitPoints, Is.EqualTo(pathfinderHpAfterTick));
+                Assert.That(attacker.Position, Is.EqualTo(enemyPositionAfterTick));
+                Assert.That(session.State.Pathfinder.IsDefeated,
+                    Is.EqualTo(pathfinderDefeatedAfterTick));
+                Assert.That(results.Count, Is.EqualTo(resultCountAfterTick));
+            }
+            finally
+            {
+                Object.DestroyImmediate(fixtureRoot);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator Installer_RapidRedeployKeepsRetiringDefeatViewUntilAnimationCompletes()
+        {
+            BattleSession session = CreateSession();
+            Assert.That(session.TryQueueDeploy(
+                session.Rules.DeploymentCell, GridDirection.West), Is.True);
+            session.Tick();
+            BattleEnemy attacker = session.State.Enemies[0];
+            session.SetProgressForTests(attacker.Sequence, session.Rules.DeploymentNodeIndex, 0.0);
+            session.BlockForTests(attacker.Sequence);
+            session.State.Pathfinder.TakeDamage(session.State.Pathfinder.HitPoints - 20);
+            attacker.NextAttackTick = session.State.CurrentTick + 1;
+
+            GameObject fixtureRoot = new GameObject("RapidRedeployPresentationFixture");
+            GameObject agentRoot = new GameObject("AgentRoot");
+            agentRoot.transform.SetParent(fixtureRoot.transform);
+            GameObject pathfinderPrefab = new GameObject("PathfinderPrefab");
+            pathfinderPrefab.transform.SetParent(fixtureRoot.transform);
+            new GameObject("VisualRoot").transform.SetParent(pathfinderPrefab.transform, false);
+            GameObject hudObject = new GameObject("Hud");
+            hudObject.transform.SetParent(fixtureRoot.transform);
+            hudObject.SetActive(false);
+            BattleHudPresenter hud = hudObject.AddComponent<BattleHudPresenter>();
+            GameObject installerObject = new GameObject("Installer");
+            installerObject.transform.SetParent(fixtureRoot.transform);
+            installerObject.SetActive(false);
+            BattlePrototypeInstaller installer = installerObject.AddComponent<BattlePrototypeInstaller>();
+            GameObject oldPathfinderObject = new GameObject("OldPathfinderView");
+            oldPathfinderObject.transform.SetParent(agentRoot.transform);
+            new GameObject("VisualRoot").transform.SetParent(oldPathfinderObject.transform, false);
+            PathfinderView oldPathfinderView = oldPathfinderObject.AddComponent<PathfinderView>();
+            oldPathfinderView.Bind(session.State.Pathfinder, 0.2f);
+            GameObject enemyObject = new GameObject("EnemyView");
+            enemyObject.transform.SetParent(fixtureRoot.transform);
+            new GameObject("VisualRoot").transform.SetParent(enemyObject.transform, false);
+            EnemyView enemyView = enemyObject.AddComponent<EnemyView>();
+            enemyView.Bind(attacker, 0.2f);
+
+            try
+            {
+                SetField(installer, "agentRoot", agentRoot.transform);
+                SetField(installer, "pathfinderPrefab", pathfinderPrefab);
+                SetField(installer, "hud", hud);
+                SetField(installer, "_session", session);
+                SetField(installer, "_pathfinderView", oldPathfinderView);
+                GetField<Dictionary<int, EnemyView>>(installer, "_enemyViews")
+                    .Add(attacker.Sequence, enemyView);
+
+                IReadOnlyList<BattlePresentationResult> results = session.Tick();
+                InvokePresentationResults(installer, results);
+                Assert.That(oldPathfinderView.IsDefeatPlaying, Is.True);
+
+                session.State.CommandPoints = session.State.Pathfinder.NextDeploymentCost;
+                Assert.That(session.TryQueueDeploy(
+                    session.Rules.DeploymentCell, GridDirection.North), Is.True);
+                session.Tick();
+                Invoke(installer, "SyncPathfinderView");
+
+                PathfinderView activePathfinderView =
+                    GetField<PathfinderView>(installer, "_pathfinderView");
+                Assert.That(activePathfinderView, Is.Not.Null);
+                Assert.That(activePathfinderView.isActiveAndEnabled, Is.True);
+                Assert.That(activePathfinderView, Is.Not.SameAs(oldPathfinderView));
+                Assert.That(oldPathfinderView.IsDefeatPlaying, Is.True,
+                    "Rapid redeploy must not interrupt the old view's defeat animation.");
+
+                float deadline = Time.realtimeSinceStartup + 2f;
+                while (oldPathfinderView != null && Time.realtimeSinceStartup < deadline)
+                    yield return null;
+
+                Assert.That(oldPathfinderView == null, Is.True,
+                    $"Retiring defeat view exceeded its realtime deadline; " +
+                    $"active={activePathfinderView != null}, " +
+                    $"retiring={GetField<List<PathfinderView>>(installer, "_retiringPathfinderViews").Count}.");
+                Assert.That(GetField<List<PathfinderView>>(
+                    installer, "_retiringPathfinderViews").Count, Is.Zero);
+            }
+            finally
+            {
+                if (installer != null)
+                    Invoke(installer, "CleanupRuntime");
+                Object.DestroyImmediate(fixtureRoot);
+            }
+        }
+
         [UnityTest]
         public IEnumerator Installer_DisablesItselfWhenCombatReferencesAreMissing()
         {

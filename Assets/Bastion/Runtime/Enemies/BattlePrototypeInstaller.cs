@@ -28,6 +28,7 @@ namespace Bastion.Runtime.Enemies
         [SerializeField] private float worldY = 0.2f;
 
         private readonly Dictionary<int, EnemyView> _enemyViews = new Dictionary<int, EnemyView>();
+        private readonly List<PathfinderView> _retiringPathfinderViews = new List<PathfinderView>();
         private BattleSession _session;
         private BattleRunner _runner;
         private PathfinderView _pathfinderView;
@@ -115,8 +116,11 @@ namespace Bastion.Runtime.Enemies
             for (int index = 0; index < _session.State.Enemies.Count; index++)
                 _observedBlockedEnemy |= _session.State.Enemies[index].IsBlocked;
             SyncEnemyViews();
-            SyncPathfinderView();
+            if (_session.State.Pathfinder.IsDeployed)
+                SyncPathfinderView();
             PresentResults(results);
+            if (!_session.State.Pathfinder.IsDeployed && _pathfinderView != null)
+                SyncPathfinderView();
         }
 
         private void SetBattleInteraction(bool enabled)
@@ -178,6 +182,30 @@ namespace Bastion.Runtime.Enemies
                     view.PresentDamage(recoilDirection);
                     view.RefreshHealth();
                 }
+                else if (result.Kind == BattlePresentationResultKind.EnemyDamageResolved)
+                {
+                    EnemyView attackerView;
+                    BattleEnemy attacker = FindEnemy(result.EnemySequence);
+                    if (attacker == null || !attacker.IsAlive ||
+                        !_enemyViews.TryGetValue(result.EnemySequence, out attackerView))
+                        continue;
+
+                    var pathfinderCenter = BattleGrid.GetWorldCenter(_session.State.Pathfinder.Cell);
+                    Vector3 attackDirection = new Vector3(
+                        pathfinderCenter.X - attacker.Position.X,
+                        0f,
+                        pathfinderCenter.Y - attacker.Position.Y);
+                    if (attackDirection.sqrMagnitude > 0.0001f)
+                        attackDirection.Normalize();
+
+                    attackerView.PresentAttack(attackDirection);
+                    if (_pathfinderView != null)
+                        _pathfinderView.PresentDamage(attackDirection);
+                }
+                else if (result.Kind == BattlePresentationResultKind.PathfinderDefeated)
+                {
+                    PresentPathfinderDefeat();
+                }
                 else if (result.Kind == BattlePresentationResultKind.EnemyDied ||
                          result.Kind == BattlePresentationResultKind.EnemyLeaked)
                 {
@@ -188,6 +216,22 @@ namespace Bastion.Runtime.Enemies
                     _enemyViews.Remove(result.EnemySequence);
                 }
             }
+        }
+
+        private void PresentPathfinderDefeat()
+        {
+            PathfinderView retiringView = _pathfinderView;
+            _pathfinderView = null;
+            if (retiringView == null)
+                return;
+
+            _retiringPathfinderViews.Add(retiringView);
+            retiringView.PlayDefeat(() =>
+            {
+                _retiringPathfinderViews.Remove(retiringView);
+                if (retiringView != null)
+                    Destroy(retiringView.gameObject);
+            });
         }
 
         private BattleEnemy FindEnemy(int sequence)
@@ -256,6 +300,12 @@ namespace Bastion.Runtime.Enemies
             foreach (EnemyView view in _enemyViews.Values)
                 if (view != null) Destroy(view.gameObject);
             _enemyViews.Clear();
+            for (int index = 0; index < _retiringPathfinderViews.Count; index++)
+            {
+                PathfinderView view = _retiringPathfinderViews[index];
+                if (view != null) Destroy(view.gameObject);
+            }
+            _retiringPathfinderViews.Clear();
             if (_pathfinderView != null) Destroy(_pathfinderView.gameObject);
             _pathfinderView = null;
             _session = null;
