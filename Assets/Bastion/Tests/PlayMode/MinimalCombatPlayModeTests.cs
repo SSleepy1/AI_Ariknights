@@ -678,6 +678,59 @@ namespace Bastion.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator EnemyView_SimultaneousAttackAndDamageOffsetsRestoreAuthoredPose()
+        {
+            EnemyRuntimeState state = CreateEnemyRuntimeState();
+            var enemy = new BattleEnemy(0, state, 10);
+            GameObject root = new GameObject("EnemyViewSimultaneousFeedbackTest");
+            Transform visualRoot = new GameObject("VisualRoot").transform;
+            visualRoot.SetParent(root.transform, false);
+            Vector3 authoredLocalPosition = new Vector3(0.04f, 0.09f, -0.06f);
+            visualRoot.localPosition = authoredLocalPosition;
+            GameObject mesh = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            mesh.transform.SetParent(visualRoot, false);
+            Renderer renderer = mesh.GetComponent<Renderer>();
+            Shader shader = Shader.Find("Universal Render Pipeline/Lit");
+            Assert.That(shader, Is.Not.Null);
+            var material = new Material(shader);
+            renderer.sharedMaterial = material;
+            var view = root.AddComponent<EnemyView>();
+
+            try
+            {
+                view.Bind(enemy, 0.2f);
+                Vector3 logicalPosition = root.transform.position;
+                bool observedVisualOffset = false;
+                float deadline = Time.realtimeSinceStartup + 0.75f;
+
+                view.PresentAttack(Vector3.forward);
+                InvokePresentDamage(view, Vector3.right);
+
+                Assert.That(view.IsAttackPlaying, Is.True);
+                Assert.That(view.IsDamagePlaying, Is.True);
+                while ((view.IsAttackPlaying || view.IsDamagePlaying) &&
+                       Time.realtimeSinceStartup < deadline)
+                {
+                    yield return null;
+                    Assert.That(root.transform.position, Is.EqualTo(logicalPosition));
+                    observedVisualOffset |= Vector3.Distance(
+                        visualRoot.localPosition, authoredLocalPosition) > 0.001f;
+                }
+
+                Assert.That(view.IsAttackPlaying, Is.False);
+                Assert.That(view.IsDamagePlaying, Is.False);
+                Assert.That(observedVisualOffset, Is.True);
+                Assert.That(Vector3.Distance(visualRoot.localPosition, authoredLocalPosition),
+                    Is.LessThanOrEqualTo(0.01f));
+            }
+            finally
+            {
+                Object.Destroy(root);
+                Object.Destroy(material);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator EnemyView_PresentDamageRecoilsFlashesAndRestoresEmptyIndexedBlock()
         {
             EnemyRuntimeState state = CreateEnemyRuntimeState();
