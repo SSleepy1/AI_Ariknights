@@ -154,6 +154,8 @@ namespace Bastion.Tests.EditMode.Battle
                 Text deploymentCost = hudRoot.Find("CommandDock/Card/Cost").GetComponent<Text>();
                 Text cardStatus = hudRoot.Find("CommandDock/Card/Status").GetComponent<Text>();
                 Button retreat = hudRoot.Find("OperatorDetail/Actions/Retreat").GetComponent<Button>();
+                (Text detailHitPoints, Image detailHitPointsFill) =
+                    AssertOperatorHitPointsContract(hudRoot);
                 Assert.That(battle.GetComponents<BattleControlPresenter>(), Has.Length.EqualTo(1));
 
                 var presenter = new SerializedObject(battle.GetComponent<BattleHudPresenter>());
@@ -170,6 +172,10 @@ namespace Bastion.Tests.EditMode.Battle
                     Is.SameAs(cardStatus));
                 Assert.That(presenter.FindProperty("retreatButton").objectReferenceValue,
                     Is.SameAs(retreat));
+                Assert.That(presenter.FindProperty("detailHitPointsLabel").objectReferenceValue,
+                    Is.SameAs(detailHitPoints));
+                Assert.That(presenter.FindProperty("detailHitPointsFill").objectReferenceValue,
+                    Is.SameAs(detailHitPointsFill));
                 Assert.That(SceneManager.GetActiveScene(), Is.EqualTo(originalActiveScene));
                 Assert.That(originalActiveScene.GetRootGameObjects(), Is.EqualTo(originalRootObjects));
                 Assert.That(originalActiveScene.isDirty, Is.EqualTo(originalSceneWasDirty));
@@ -271,6 +277,8 @@ namespace Bastion.Tests.EditMode.Battle
                     Is.EqualTo("寻路者"));
                 Assert.That(hudRoot.Find("OperatorDetail").gameObject.activeSelf, Is.False);
                 Assert.That(hudRoot.Find("PauseOverlay").gameObject.activeSelf, Is.False);
+                (Text detailHitPoints, Image detailHitPointsFill) =
+                    AssertOperatorHitPointsContract(hudRoot);
 
                 Assert.That(canvas.transform.Find("DeploymentTileButton"), Is.Not.Null);
                 Assert.That(canvas.transform.Find("North"), Is.Not.Null);
@@ -324,7 +332,12 @@ namespace Bastion.Tests.EditMode.Battle
                     "lifeLabel", "progressLabel", "commandPointsLabel", "deploymentCostLabel",
                     "cardStatusLabel", "cardButton", "retreatButton", "closeDetailButton",
                     "dismissDetailButton", "operatorDetail", "cardSelection", "detailNameLabel",
-                    "detailStatusLabel", "detailCostLabel");
+                    "detailStatusLabel", "detailCostLabel", "detailHitPointsLabel",
+                    "detailHitPointsFill");
+                Assert.That(hud.FindProperty("detailHitPointsLabel").objectReferenceValue,
+                    Is.SameAs(detailHitPoints));
+                Assert.That(hud.FindProperty("detailHitPointsFill").objectReferenceValue,
+                    Is.SameAs(detailHitPointsFill));
             }
             finally
             {
@@ -384,6 +397,8 @@ namespace Bastion.Tests.EditMode.Battle
                 Assert.That(detail.gameObject.activeSelf, Is.False);
                 Assert.That(hud.Find("OperatorDetail/Body/Name").GetComponent<Text>().text,
                     Is.EqualTo("干员：寻路者"));
+                (Text detailHitPoints, Image detailHitPointsFill) =
+                    AssertOperatorHitPointsContract(hud);
                 AssertInactiveFullStretch(hud.Find("PauseOverlay"), "PauseOverlay");
                 Assert.That(hud.Find("PauseOverlay/PauseMenu")?.GetComponent<RectTransform>().sizeDelta,
                     Is.EqualTo(new Vector2(460f, 300f)));
@@ -421,11 +436,17 @@ namespace Bastion.Tests.EditMode.Battle
                 AssertSerializedReferences(new SerializedObject(battle.GetComponent<BattlePrototypeInstaller>()),
                     "drifterPrefab", "pathfinderPrefab", "enemyRoot", "agentRoot", "hud",
                     "deploymentInput", "controls", "battleCamera", "deploymentTile");
-                AssertSerializedReferences(new SerializedObject(battle.GetComponent<BattleHudPresenter>()),
+                var hudPresenter = new SerializedObject(battle.GetComponent<BattleHudPresenter>());
+                AssertSerializedReferences(hudPresenter,
                     "lifeLabel", "progressLabel", "commandPointsLabel", "deploymentCostLabel",
                     "cardStatusLabel", "cardButton", "retreatButton", "closeDetailButton",
                     "dismissDetailButton", "operatorDetail", "cardSelection", "detailNameLabel",
-                    "detailStatusLabel", "detailCostLabel");
+                    "detailStatusLabel", "detailCostLabel", "detailHitPointsLabel",
+                    "detailHitPointsFill");
+                Assert.That(hudPresenter.FindProperty("detailHitPointsLabel").objectReferenceValue,
+                    Is.SameAs(detailHitPoints));
+                Assert.That(hudPresenter.FindProperty("detailHitPointsFill").objectReferenceValue,
+                    Is.SameAs(detailHitPointsFill));
                 AssertSerializedReferences(new SerializedObject(battle.GetComponent<BattleControlPresenter>()),
                     "pauseButton", "normalButton", "fastButton", "normalSelection", "fastSelection",
                     "pauseOverlay", "pauseMenu", "retryConfirmation", "resumeButton", "openRetryButton",
@@ -472,6 +493,53 @@ namespace Bastion.Tests.EditMode.Battle
             Assert.That(rect.offsetMin, Is.EqualTo(Vector2.zero), name);
             Assert.That(rect.offsetMax, Is.EqualTo(Vector2.zero), name);
             Assert.That(transform.gameObject.activeSelf, Is.False, name);
+        }
+
+        private static (Text hitPoints, Image fill) AssertOperatorHitPointsContract(
+            Transform hudRoot)
+        {
+            RectTransform detail = hudRoot.Find("OperatorDetail")?.GetComponent<RectTransform>();
+            Assert.That(detail, Is.Not.Null, "OperatorDetail");
+            Assert.That(detail.sizeDelta, Is.EqualTo(new Vector2(392f, 336f)), "OperatorDetail size");
+
+            Transform body = detail.Find("Body");
+            Assert.That(body, Is.Not.Null, "OperatorDetail/Body");
+            Assert.That(body.Cast<Transform>().Count(child => child.name == "HitPoints"),
+                Is.EqualTo(1), "OperatorDetail must contain one HitPoints label.");
+            Assert.That(body.Cast<Transform>().Count(child => child.name == "HealthBar"),
+                Is.EqualTo(1), "OperatorDetail must contain one HealthBar.");
+
+            Text hitPoints = body.Find("HitPoints")?.GetComponent<Text>();
+            Assert.That(hitPoints, Is.Not.Null, "OperatorDetail/Body/HitPoints Text");
+            Assert.That(hitPoints.text, Is.EqualTo("生命  360 / 360"));
+            Assert.That(hitPoints.fontSize, Is.EqualTo(17));
+            AssertTopLeftRect(hitPoints.rectTransform, new Vector2(112f, -132f),
+                new Vector2(260f, 30f));
+
+            Transform healthBar = body.Find("HealthBar");
+            Assert.That(healthBar, Is.Not.Null, "OperatorDetail/Body/HealthBar");
+            Assert.That(healthBar.GetComponent<CanvasRenderer>(), Is.Not.Null);
+            Image background = healthBar.GetComponent<Image>();
+            Assert.That(background, Is.Not.Null);
+            Assert.That(background.color, Is.EqualTo(new Color(0.12f, 0.14f, 0.16f, 1f)));
+            AssertTopLeftRect(healthBar.GetComponent<RectTransform>(), new Vector2(112f, -166f),
+                new Vector2(232f, 12f));
+            Assert.That(healthBar.Cast<Transform>().Count(child => child.name == "Fill"),
+                Is.EqualTo(1), "HealthBar must contain one Fill.");
+
+            Image fill = healthBar.Find("Fill")?.GetComponent<Image>();
+            Assert.That(fill, Is.Not.Null, "OperatorDetail/Body/HealthBar/Fill Image");
+            Assert.That(fill.GetComponent<CanvasRenderer>(), Is.Not.Null);
+            Assert.That(fill.rectTransform.anchorMin, Is.EqualTo(Vector2.zero));
+            Assert.That(fill.rectTransform.anchorMax, Is.EqualTo(Vector2.one));
+            Assert.That(fill.rectTransform.offsetMin, Is.EqualTo(Vector2.zero));
+            Assert.That(fill.rectTransform.offsetMax, Is.EqualTo(Vector2.zero));
+            Assert.That(fill.color, Is.EqualTo(new Color(0.32f, 0.84f, 0.88f, 1f)));
+            Assert.That(fill.type, Is.EqualTo(Image.Type.Filled));
+            Assert.That(fill.fillMethod, Is.EqualTo(Image.FillMethod.Horizontal));
+            Assert.That(fill.fillOrigin, Is.EqualTo((int)Image.OriginHorizontal.Left));
+            Assert.That(fill.fillAmount, Is.EqualTo(1f));
+            return (hitPoints, fill);
         }
 
         private static void AssertSerializedReferences(SerializedObject serializedObject, params string[] properties)

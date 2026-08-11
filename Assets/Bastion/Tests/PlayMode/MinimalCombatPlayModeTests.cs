@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using Bastion.Core.Grid;
 using Bastion.Core.Math;
@@ -72,6 +73,8 @@ namespace Bastion.Tests.PlayMode
             Text detailName = CreateText("DetailName");
             Text detailStatus = CreateText("DetailStatus");
             Text detailCost = CreateText("DetailCost");
+            Text detailHitPoints = CreateText("DetailHitPoints");
+            Image detailHitPointsFill = CreateImage("DetailHitPointsFill");
             EventSystem eventSystem = new GameObject("EventSystem").AddComponent<EventSystem>();
             Float2 deploymentCenter = BattleGrid.GetWorldCenter(session.Rules.DeploymentCell);
             deploymentTile.position = new Vector3(deploymentCenter.X, 0f, deploymentCenter.Y);
@@ -84,7 +87,7 @@ namespace Bastion.Tests.PlayMode
             SetField(controller, "rangePreviews", previews);
             ConfigureHud(hud, card, retreat, closeDetail, dismissDetail, life, progress,
                 commandPoints, deploymentCost, cardStatus, operatorDetail, cardSelection,
-                detailName, detailStatus, detailCost);
+                detailName, detailStatus, detailCost, detailHitPoints, detailHitPointsFill);
 
             try
             {
@@ -234,6 +237,8 @@ namespace Bastion.Tests.PlayMode
                 Object.Destroy(detailName.gameObject);
                 Object.Destroy(detailStatus.gameObject);
                 Object.Destroy(detailCost.gameObject);
+                Object.Destroy(detailHitPoints.gameObject);
+                Object.Destroy(detailHitPointsFill.gameObject);
                 Object.Destroy(eventSystem.gameObject);
             }
         }
@@ -261,9 +266,11 @@ namespace Bastion.Tests.PlayMode
             Text detailName = CreateText("DetailName");
             Text detailStatus = CreateText("DetailStatus");
             Text detailCost = CreateText("DetailCost");
+            Text detailHitPoints = CreateText("DetailHitPoints");
+            Image detailHitPointsFill = CreateImage("DetailHitPointsFill");
             ConfigureHud(hud, card, retreat, closeDetail, dismissDetail, life, progress,
                 commandPoints, deploymentCost, cardStatus, operatorDetail, cardSelection,
-                detailName, detailStatus, detailCost);
+                detailName, detailStatus, detailCost, detailHitPoints, detailHitPointsFill);
 
             try
             {
@@ -309,6 +316,88 @@ namespace Bastion.Tests.PlayMode
                 Object.DestroyImmediate(detailName.gameObject);
                 Object.DestroyImmediate(detailStatus.gameObject);
                 Object.DestroyImmediate(detailCost.gameObject);
+                Object.DestroyImmediate(detailHitPoints.gameObject);
+                Object.DestroyImmediate(detailHitPointsFill.gameObject);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator Hud_RefreshesPathfinderHitPointsAndDefeatState()
+        {
+            yield return null;
+            BattleSession session = CreateSession();
+            GameObject root = new GameObject("PathfinderHitPointsHud");
+            root.SetActive(false);
+            BattleHudPresenter hud = root.AddComponent<BattleHudPresenter>();
+            DeploymentInputController controller = root.AddComponent<DeploymentInputController>();
+            controller.enabled = false;
+            Button card = CreateButton("Card");
+            Button retreat = CreateButton("Retreat");
+            Button closeDetail = CreateButton("CloseDetail");
+            Button dismissDetail = CreateButton("DismissDetail");
+            Text life = CreateText("Life");
+            Text progress = CreateText("Progress");
+            Text commandPoints = CreateText("CommandPoints");
+            Text deploymentCost = CreateText("DeploymentCost");
+            Text cardStatus = CreateText("CardStatus");
+            GameObject operatorDetail = new GameObject("OperatorDetail");
+            GameObject cardSelection = new GameObject("CardSelection");
+            Text detailName = CreateText("DetailName");
+            Text detailStatus = CreateText("DetailStatus");
+            Text detailCost = CreateText("DetailCost");
+            Text detailHitPoints = CreateText("DetailHitPoints");
+            Image detailHitPointsFill = CreateImage("DetailHitPointsFill");
+            ConfigureHud(hud, card, retreat, closeDetail, dismissDetail, life, progress,
+                commandPoints, deploymentCost, cardStatus, operatorDetail, cardSelection,
+                detailName, detailStatus, detailCost, detailHitPoints, detailHitPointsFill);
+
+            try
+            {
+                root.SetActive(true);
+                hud.Bind(session, controller);
+
+                Assert.That(detailHitPoints.text, Is.EqualTo("生命  360 / 360"));
+                Assert.That(detailHitPointsFill.fillAmount, Is.EqualTo(1f));
+
+                Assert.That(session.TryQueueDeploy(
+                    session.Rules.DeploymentCell, GridDirection.West), Is.True);
+                session.Tick();
+                hud.ToggleOperatorDetail();
+                session.State.Pathfinder.TakeDamage(160);
+                InvokeHudRefresh(hud);
+
+                Assert.That(detailHitPoints.text, Is.EqualTo("生命  200 / 360"));
+                Assert.That(detailHitPointsFill.fillAmount, Is.EqualTo(200f / 360f).Within(1e-6f));
+                Assert.That(retreat.gameObject.activeSelf, Is.True);
+
+                session.State.Pathfinder.TakeDamage(200);
+                session.State.Pathfinder.Defeat();
+                InvokeHudRefresh(hud);
+
+                Assert.That(detailHitPoints.text, Is.EqualTo("生命  0 / 360"));
+                Assert.That(detailStatus.text, Is.EqualTo("已击倒"));
+                Assert.That(detailHitPointsFill.fillAmount, Is.Zero);
+                Assert.That(retreat.gameObject.activeSelf, Is.False);
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+                Object.DestroyImmediate(card.gameObject);
+                Object.DestroyImmediate(retreat.gameObject);
+                Object.DestroyImmediate(closeDetail.gameObject);
+                Object.DestroyImmediate(dismissDetail.gameObject);
+                Object.DestroyImmediate(life.gameObject);
+                Object.DestroyImmediate(progress.gameObject);
+                Object.DestroyImmediate(commandPoints.gameObject);
+                Object.DestroyImmediate(deploymentCost.gameObject);
+                Object.DestroyImmediate(cardStatus.gameObject);
+                Object.DestroyImmediate(operatorDetail);
+                Object.DestroyImmediate(cardSelection);
+                Object.DestroyImmediate(detailName.gameObject);
+                Object.DestroyImmediate(detailStatus.gameObject);
+                Object.DestroyImmediate(detailCost.gameObject);
+                Object.DestroyImmediate(detailHitPoints.gameObject);
+                Object.DestroyImmediate(detailHitPointsFill.gameObject);
             }
         }
 
@@ -335,9 +424,11 @@ namespace Bastion.Tests.PlayMode
             Text detailName = CreateText("DetailName");
             Text detailStatus = CreateText("DetailStatus");
             Text detailCost = CreateText("DetailCost");
+            Text detailHitPoints = CreateText("DetailHitPoints");
+            Image detailHitPointsFill = CreateImage("DetailHitPointsFill");
             ConfigureHud(hud, card, retreat, closeDetail, dismissDetail, life, progress,
                 commandPoints, deploymentCost, cardStatus, operatorDetail, cardSelection,
-                detailName, detailStatus, detailCost);
+                detailName, detailStatus, detailCost, detailHitPoints, detailHitPointsFill);
 
             root.SetActive(true);
             hud.Bind(session, controller);
@@ -366,6 +457,8 @@ namespace Bastion.Tests.PlayMode
             Object.Destroy(detailName.gameObject);
             Object.Destroy(detailStatus.gameObject);
             Object.Destroy(detailCost.gameObject);
+            Object.Destroy(detailHitPoints.gameObject);
+            Object.Destroy(detailHitPointsFill.gameObject);
         }
 
         [UnityTest]
@@ -512,7 +605,8 @@ namespace Bastion.Tests.PlayMode
                 CreateText("CommandPoints"), CreateText("DeploymentCost"),
                 CreateText("CardStatus"), new GameObject("OperatorDetail"),
                 new GameObject("CardSelection"), CreateText("DetailName"),
-                CreateText("DetailStatus"), CreateText("DetailCost"));
+                CreateText("DetailStatus"), CreateText("DetailCost"),
+                CreateText("DetailHitPoints"), CreateImage("DetailHitPointsFill"));
             SetField(installer, "enemyRoot", new GameObject("EnemyRoot").transform);
             SetField(installer, "agentRoot", new GameObject("AgentRoot").transform);
             SetField(installer, "drifterPrefab", new GameObject("DrifterPrefab"));
@@ -1505,6 +1599,8 @@ namespace Bastion.Tests.PlayMode
             Text detailName = CreateText("InstallerDetailName");
             Text detailStatus = CreateText("InstallerDetailStatus");
             Text detailCost = CreateText("InstallerDetailCost");
+            Text detailHitPoints = CreateText("InstallerDetailHitPoints");
+            Image detailHitPointsFill = CreateImage("InstallerDetailHitPointsFill");
             Transform[] fixtureChildren =
             {
                 camera.transform, deploymentTile, card.transform, retreat.transform, tile.transform,
@@ -1513,7 +1609,8 @@ namespace Bastion.Tests.PlayMode
                 previews[1].transform, life.transform, progress.transform, commandPoints.transform,
                 deploymentCost.transform, cardStatus.transform, closeDetail.transform,
                 dismissDetail.transform, operatorDetail.transform, cardSelection.transform,
-                detailName.transform, detailStatus.transform, detailCost.transform
+                detailName.transform, detailStatus.transform, detailCost.transform,
+                detailHitPoints.transform, detailHitPointsFill.transform
             };
             foreach (Transform child in fixtureChildren)
                 child.SetParent(fixtureRoot.transform);
@@ -1526,7 +1623,7 @@ namespace Bastion.Tests.PlayMode
             SetField(controller, "rangePreviews", previews);
             ConfigureHud(hud, card, retreat, closeDetail, dismissDetail, life, progress,
                 commandPoints, deploymentCost, cardStatus, operatorDetail, cardSelection,
-                detailName, detailStatus, detailCost);
+                detailName, detailStatus, detailCost, detailHitPoints, detailHitPointsFill);
 
             GameObject installerObject = new GameObject("Installer");
             installerObject.transform.SetParent(fixtureRoot.transform);
@@ -1624,21 +1721,59 @@ namespace Bastion.Tests.PlayMode
             Object.FindObjectOfType<BattleRunner>().SetScale(BattleTimeScale.Fast);
             Assert.That(installer.TryDeployForTests(GridDirection.West), Is.True);
 
-            const string screenshotPath = "Assets/Screenshots/phase-2c-combat-feedback.png";
+            BattleSession session = GetField<BattleSession>(installer, "_session");
+            float deploymentDeadline = Time.realtimeSinceStartup + AuthoredOutcomeTestTimeoutSeconds;
+            while (!session.State.Pathfinder.IsDeployed && installer.Outcome == BattleOutcome.Running)
+            {
+                if (Time.realtimeSinceStartup >= deploymentDeadline)
+                    Assert.Fail($"Pathfinder deployment deadline expired at session tick " +
+                        $"{session.State.CurrentTick}, outcome {installer.Outcome}.");
+                yield return null;
+            }
+            Assert.That(session.State.Pathfinder.IsDeployed, Is.True);
+
+            BattleHudPresenter hud = Object.FindObjectOfType<BattleHudPresenter>();
+            Assert.That(hud, Is.Not.Null);
+            Transform hudRoot = Object.FindObjectOfType<Canvas>()?.transform.Find("HUD");
+            Assert.That(hudRoot, Is.Not.Null);
+            Button detailCard = hudRoot.Find("CommandDock/Card")?.GetComponent<Button>();
+            Assert.That(detailCard, Is.Not.Null);
+            detailCard.onClick.Invoke();
+            Transform operatorDetail = hudRoot.Find("OperatorDetail");
+            Text detailHitPoints = operatorDetail?.Find("Body/HitPoints")?.GetComponent<Text>();
+            Assert.That(operatorDetail, Is.Not.Null);
+            Assert.That(detailHitPoints, Is.Not.Null);
+            Assert.That(operatorDetail.gameObject.activeSelf, Is.True);
+
+            const string screenshotPath = "Assets/Screenshots/phase-2f-enemy-counterattack.png";
             bool observedAttack = false;
             bool observedDamage = false;
             bool screenshotRequested = false;
             float deadline = Time.realtimeSinceStartup + AuthoredOutcomeTestTimeoutSeconds;
-            while (installer.Outcome == BattleOutcome.Running && Time.realtimeSinceStartup < deadline)
+            while (installer.Outcome == BattleOutcome.Running)
             {
+                if (Time.realtimeSinceStartup >= deadline)
+                    Assert.Fail($"Outcome deadline expired; runner tick " +
+                        $"{Object.FindObjectOfType<BattleRunner>()?.CurrentTick}, session tick " +
+                        $"{session.State.CurrentTick}, outcome {installer.Outcome}, " +
+                        $"attack {observedAttack}, damage {observedDamage}, " +
+                        $"pathfinder HP {session.State.Pathfinder.HitPoints}/{session.State.Pathfinder.MaxHitPoints}.");
+
                 PathfinderView pathfinder = Object.FindObjectOfType<PathfinderView>();
-                observedAttack |= pathfinder != null && pathfinder.IsAttackPlaying;
                 EnemyView[] enemyViews = Object.FindObjectsOfType<EnemyView>();
-                for (int index = 0; index < enemyViews.Length; index++)
-                    observedDamage |= enemyViews[index].IsDamagePlaying;
-                if (observedAttack && observedDamage && !screenshotRequested)
+                bool attackPlaying = enemyViews.Any(enemyView => enemyView.IsAttackPlaying);
+                observedAttack |= attackPlaying;
+                bool damagePlaying = pathfinder != null && pathfinder.IsDamagePlaying;
+                observedDamage |= damagePlaying;
+                int currentHitPoints = session.State.Pathfinder.HitPoints;
+                bool reducedHitPoints = currentHitPoints > 0 &&
+                    currentHitPoints < session.State.Pathfinder.MaxHitPoints;
+                string expectedHitPoints = "生命  " + currentHitPoints + " / " +
+                    session.State.Pathfinder.MaxHitPoints;
+                if (observedAttack && observedDamage && operatorDetail.gameObject.activeSelf &&
+                    reducedHitPoints && detailHitPoints.text == expectedHitPoints &&
+                    !screenshotRequested)
                 {
-                    yield return new WaitForSecondsRealtime(0.07f);
                     ScreenCapture.CaptureScreenshot(screenshotPath);
                     screenshotRequested = true;
                 }
@@ -1646,7 +1781,6 @@ namespace Bastion.Tests.PlayMode
             }
 
             BattleRunner runner = Object.FindObjectOfType<BattleRunner>();
-            BattleSession session = GetField<BattleSession>(installer, "_session");
             Assert.That(installer.Outcome, Is.EqualTo(BattleOutcome.Victory),
                 $"Runner tick {runner?.CurrentTick}, session tick {session?.State.CurrentTick}, " +
                 $"paused {runner?.IsPaused}, scale {runner?.CurrentScale}, life {session?.State.Life}, " +
@@ -1655,6 +1789,11 @@ namespace Bastion.Tests.PlayMode
             Assert.That(installer.Life, Is.GreaterThan(0));
             Assert.That(observedAttack, Is.True);
             Assert.That(observedDamage, Is.True);
+            Assert.That(session.State.Pathfinder.HitPoints, Is.GreaterThan(0));
+            Assert.That(session.State.Pathfinder.HitPoints,
+                Is.LessThan(session.State.Pathfinder.MaxHitPoints));
+            Assert.That(detailHitPoints.text,
+                Is.EqualTo("生命  " + session.State.Pathfinder.HitPoints + " / 360"));
             Assert.That(screenshotRequested, Is.True);
             float screenshotDeadline = Time.realtimeSinceStartup + 2f;
             while (!File.Exists(screenshotPath) && Time.realtimeSinceStartup < screenshotDeadline)
@@ -1786,6 +1925,12 @@ namespace Bastion.Tests.PlayMode
                 .GetComponent<Text>();
         }
 
+        private static Image CreateImage(string name)
+        {
+            return new GameObject(name, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image))
+                .GetComponent<Image>();
+        }
+
         private static BattleControlPresenter CreateConfiguredControls(GameObject host)
         {
             BattleControlPresenter controls = host.AddComponent<BattleControlPresenter>();
@@ -1844,7 +1989,8 @@ namespace Bastion.Tests.PlayMode
                 CreateText("InstallerCommandPoints"), CreateText("InstallerDeploymentCost"),
                 CreateText("InstallerCardStatus"), new GameObject("InstallerOperatorDetail"),
                 new GameObject("InstallerCardSelection"), CreateText("InstallerDetailName"),
-                CreateText("InstallerDetailStatus"), CreateText("InstallerDetailCost"));
+                CreateText("InstallerDetailStatus"), CreateText("InstallerDetailCost"),
+                CreateText("InstallerDetailHitPoints"), CreateImage("InstallerDetailHitPointsFill"));
             Camera camera = new GameObject("InstallerCamera").AddComponent<Camera>();
             Transform tile = new GameObject("InstallerDeploymentTile").transform;
             SetField(controller, "tileButton", CreateButton("InstallerTile"));
@@ -1886,7 +2032,9 @@ namespace Bastion.Tests.PlayMode
             GameObject cardSelection,
             Text detailName,
             Text detailStatus,
-            Text detailCost)
+            Text detailCost,
+            Text detailHitPointsLabel,
+            Image detailHitPointsFill)
         {
             SetField(hud, "cardButton", card);
             SetField(hud, "retreatButton", retreat);
@@ -1902,6 +2050,8 @@ namespace Bastion.Tests.PlayMode
             SetField(hud, "detailNameLabel", detailName);
             SetField(hud, "detailStatusLabel", detailStatus);
             SetField(hud, "detailCostLabel", detailCost);
+            SetField(hud, "detailHitPointsLabel", detailHitPointsLabel);
+            SetField(hud, "detailHitPointsFill", detailHitPointsFill);
         }
 
         private static BattleSession CreateSession()
@@ -1944,6 +2094,14 @@ namespace Bastion.Tests.PlayMode
             Assert.That(method, Is.Not.Null,
                 "BattlePrototypeInstaller must isolate presentation routing in PresentResults.");
             method.Invoke(installer, new object[] { results });
+        }
+
+        private static void InvokeHudRefresh(BattleHudPresenter hud)
+        {
+            MethodInfo method = typeof(BattleHudPresenter).GetMethod(
+                "Refresh", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(method, Is.Not.Null, "BattleHudPresenter must keep Refresh available.");
+            method.Invoke(hud, null);
         }
 
         private static float MaximumColorChannelDistance(Color left, Color right)

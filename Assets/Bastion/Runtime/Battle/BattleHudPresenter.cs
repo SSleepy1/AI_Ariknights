@@ -21,6 +21,8 @@ namespace Bastion.Runtime.Battle
         [SerializeField] private Text detailNameLabel;
         [SerializeField] private Text detailStatusLabel;
         [SerializeField] private Text detailCostLabel;
+        [SerializeField] private Text detailHitPointsLabel;
+        [SerializeField] private Image detailHitPointsFill;
 
         private BattleSession _session;
         private DeploymentInputController _deploymentInput;
@@ -31,7 +33,8 @@ namespace Bastion.Runtime.Battle
             commandPointsLabel != null && deploymentCostLabel != null && cardStatusLabel != null &&
             cardButton != null && retreatButton != null && closeDetailButton != null &&
             dismissDetailButton != null && operatorDetail != null && cardSelection != null &&
-            detailNameLabel != null && detailStatusLabel != null && detailCostLabel != null;
+            detailNameLabel != null && detailStatusLabel != null && detailCostLabel != null &&
+            detailHitPointsLabel != null && detailHitPointsFill != null;
 
         public void Bind(BattleSession session, DeploymentInputController deploymentInput)
         {
@@ -131,10 +134,15 @@ namespace Bastion.Runtime.Battle
 
             BattleState state = _session.State;
             bool running = state.Outcome == BattleOutcome.Running;
-            bool deployed = state.Pathfinder.IsDeployed;
-            bool affordable = state.CommandPoints >= state.Pathfinder.NextDeploymentCost;
-            int nextDeploymentCost = state.Pathfinder.NextDeploymentCost;
-            string status = deployed ? "已部署" : affordable ? "可部署" : "部署点不足";
+            var pathfinder = state.Pathfinder;
+            bool defeated = pathfinder.IsDefeated;
+            bool deployed = pathfinder.IsDeployed;
+            bool affordable = state.CommandPoints >= pathfinder.NextDeploymentCost;
+            int nextDeploymentCost = pathfinder.NextDeploymentCost;
+            string status = deployed ? "已部署" : defeated ? "已击倒" :
+                affordable ? "可部署" : "部署点不足";
+            int displayedHitPoints = deployed ? pathfinder.HitPoints :
+                defeated ? 0 : pathfinder.MaxHitPoints;
             lifeLabel.text = state.Life.ToString();
             progressLabel.text = state.SettledEnemyCount + " / " + _session.Rules.EnemyCount;
             commandPointsLabel.text = state.CommandPoints.ToString();
@@ -143,6 +151,12 @@ namespace Bastion.Runtime.Battle
             detailNameLabel.text = "干员：寻路者";
             detailStatusLabel.text = status;
             detailCostLabel.text = "下次费用  " + nextDeploymentCost;
+            detailHitPointsLabel.text = "生命  " + displayedHitPoints + " / " + pathfinder.MaxHitPoints;
+            detailHitPointsFill.fillAmount = pathfinder.MaxHitPoints == 0 ? 0f :
+                (float)displayedHitPoints / pathfinder.MaxHitPoints;
+            detailHitPointsFill.color = defeated
+                ? new Color(0.9f, 0.24f, 0.16f, 1f)
+                : new Color(0.32f, 0.84f, 0.88f, 1f);
             cardButton.interactable = running && _interactionEnabled;
             retreatButton.gameObject.SetActive(
                 running && _interactionEnabled && _detailOpen && deployed);

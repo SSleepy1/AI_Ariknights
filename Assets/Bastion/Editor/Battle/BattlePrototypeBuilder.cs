@@ -319,7 +319,8 @@ namespace Bastion.Editor.Battle
             dismiss.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0.001f);
 
             (GameObject detail, Button closeDetail, Button retreat, Text detailName,
-                Text detailStatus, Text detailCost) = CreateOperatorDetail(hudRoot);
+                Text detailStatus, Text detailCost, Text detailHitPoints,
+                Image detailHitPointsFill) = CreateOperatorDetail(hudRoot);
             (Text commandPoints, Text deploymentCost, Text cardStatus, Button card,
                 GameObject cardSelection) = CreateCommandDock(hudRoot);
             (GameObject pauseOverlay, GameObject pauseMenu, GameObject retryConfirmation,
@@ -394,6 +395,8 @@ namespace Bastion.Editor.Battle
             SetObjectReference(hudObject, "detailNameLabel", detailName);
             SetObjectReference(hudObject, "detailStatusLabel", detailStatus);
             SetObjectReference(hudObject, "detailCostLabel", detailCost);
+            SetObjectReference(hudObject, "detailHitPointsLabel", detailHitPoints);
+            SetObjectReference(hudObject, "detailHitPointsFill", detailHitPointsFill);
             hudObject.ApplyModifiedPropertiesWithoutUndo();
 
             var controlsObject = new SerializedObject(controls);
@@ -588,7 +591,8 @@ namespace Bastion.Editor.Battle
         }
 
         private static (GameObject detail, Button close, Button retreat, Text name,
-            Text status, Text cost) CreateOperatorDetail(Transform parent)
+            Text status, Text cost, Text hitPoints, Image hitPointsFill)
+            CreateOperatorDetail(Transform parent)
         {
             GameObject detail = new GameObject("OperatorDetail", typeof(RectTransform),
                 typeof(CanvasRenderer), typeof(Image));
@@ -627,6 +631,35 @@ namespace Bastion.Editor.Battle
             status.color = new Color(0.67f, 0.7f, 0.72f, 1f);
             Text cost = CreateText("Cost", body, "下次费用  8", new Vector2(112f, -100f));
             cost.fontSize = 17;
+            Text hitPoints = CreateText("HitPoints", body, "生命  360 / 360",
+                new Vector2(112f, -132f));
+            hitPoints.fontSize = 17;
+
+            GameObject healthBar = new GameObject("HealthBar", typeof(RectTransform),
+                typeof(CanvasRenderer), typeof(Image));
+            healthBar.transform.SetParent(body, false);
+            RectTransform healthBarRect = healthBar.GetComponent<RectTransform>();
+            healthBarRect.anchorMin = new Vector2(0f, 1f);
+            healthBarRect.anchorMax = new Vector2(0f, 1f);
+            healthBarRect.pivot = new Vector2(0f, 1f);
+            healthBarRect.anchoredPosition = new Vector2(112f, -166f);
+            healthBarRect.sizeDelta = new Vector2(232f, 12f);
+            healthBar.GetComponent<Image>().color = new Color(0.12f, 0.14f, 0.16f, 1f);
+
+            GameObject fillObject = new GameObject("Fill", typeof(RectTransform),
+                typeof(CanvasRenderer), typeof(Image));
+            fillObject.transform.SetParent(healthBarRect, false);
+            RectTransform fillRect = fillObject.GetComponent<RectTransform>();
+            fillRect.anchorMin = Vector2.zero;
+            fillRect.anchorMax = Vector2.one;
+            fillRect.offsetMin = Vector2.zero;
+            fillRect.offsetMax = Vector2.zero;
+            Image hitPointsFill = fillObject.GetComponent<Image>();
+            hitPointsFill.color = new Color(0.32f, 0.84f, 0.88f, 1f);
+            hitPointsFill.type = Image.Type.Filled;
+            hitPointsFill.fillMethod = Image.FillMethod.Horizontal;
+            hitPointsFill.fillOrigin = (int)Image.OriginHorizontal.Left;
+            hitPointsFill.fillAmount = 1f;
 
             RectTransform actions = CreateUiObject("Actions", detail.transform).GetComponent<RectTransform>();
             actions.anchorMin = new Vector2(0f, 0f);
@@ -638,7 +671,7 @@ namespace Bastion.Editor.Battle
                 new Vector2(208f, 48f), "撤退");
             retreat.GetComponent<Image>().color = new Color(1f, 0.55f, 0.2f, 1f);
             retreat.GetComponent<RectTransform>().pivot = new Vector2(0f, 1f);
-            return (detail, close, retreat, name, status, cost);
+            return (detail, close, retreat, name, status, cost, hitPoints, hitPointsFill);
         }
 
         private static (GameObject overlay, GameObject pauseMenu, GameObject retryConfirmation,
