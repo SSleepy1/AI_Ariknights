@@ -110,6 +110,10 @@ namespace Bastion.Tests.PlayMode
             SetField(hud, "detailNameLabel", CreateText("DetailName"));
             SetField(hud, "detailStatusLabel", CreateText("DetailStatus"));
             SetField(hud, "detailCostLabel", CreateText("DetailCost"));
+            Text detailHitPoints = CreateText("DetailHitPoints");
+            Image detailHitPointsFill = CreateImage("DetailHitPointsFill");
+            SetField(hud, "detailHitPointsLabel", detailHitPoints);
+            SetField(hud, "detailHitPointsFill", detailHitPointsFill);
             BattleControlPresenter controls = CreateConfiguredControls(uiObject);
             Camera camera = new GameObject("Camera").AddComponent<Camera>();
             Transform tile = new GameObject("DeploymentTile").transform;
@@ -131,6 +135,8 @@ namespace Bastion.Tests.PlayMode
             yield return null;
 
             Assert.That(runner.IsFaulted, Is.False);
+            Object.Destroy(detailHitPoints.gameObject);
+            Object.Destroy(detailHitPointsFill.gameObject);
             Object.Destroy(runnerObject);
         }
 
@@ -143,6 +149,12 @@ namespace Bastion.Tests.PlayMode
         {
             return new GameObject(name, typeof(RectTransform), typeof(CanvasRenderer), typeof(Text))
                 .GetComponent<Text>();
+        }
+
+        private static Image CreateImage(string name)
+        {
+            return new GameObject(name, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image))
+                .GetComponent<Image>();
         }
 
         private static BattleControlPresenter CreateConfiguredControls(GameObject host)

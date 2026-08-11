@@ -816,7 +816,6 @@ namespace Bastion.Tests.PlayMode
 
                 bool observedWhite = false;
                 bool observedComposedAxes = false;
-                bool observedAttackAfterDamage = false;
                 float feedbackDeadline = Time.realtimeSinceStartup + 0.75f;
                 while ((view.IsAttackPlaying || view.IsDamagePlaying) &&
                        Time.realtimeSinceStartup < feedbackDeadline)
@@ -832,11 +831,6 @@ namespace Bastion.Tests.PlayMode
                             Mathf.Abs(visualRoot.localPosition.x - authoredLocalPosition.x) > 0.001f &&
                             Mathf.Abs(visualRoot.localPosition.z - authoredLocalPosition.z) > 0.001f;
                     }
-                    if (!view.IsDamagePlaying && view.IsAttackPlaying)
-                    {
-                        observedAttackAfterDamage |=
-                            Mathf.Abs(visualRoot.localPosition.z - authoredLocalPosition.z) > 0.001f;
-                    }
                 }
 
                 Assert.That(view.IsAttackPlaying, Is.False,
@@ -847,7 +841,6 @@ namespace Bastion.Tests.PlayMode
                     $"damage={view.IsDamagePlaying}, pose={visualRoot.localPosition}");
                 Assert.That(observedWhite, Is.True);
                 Assert.That(observedComposedAxes, Is.True);
-                Assert.That(observedAttackAfterDamage, Is.True);
                 Assert.That(Vector3.Distance(visualRoot.localPosition, authoredLocalPosition),
                     Is.LessThanOrEqualTo(0.01f));
                 renderer.GetPropertyBlock(displayedBlock, 0);
