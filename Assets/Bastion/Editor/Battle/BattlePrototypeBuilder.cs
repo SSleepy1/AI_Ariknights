@@ -668,7 +668,7 @@ namespace Bastion.Editor.Battle
             actions.anchoredPosition = Vector2.zero;
             actions.sizeDelta = new Vector2(0f, 58f);
             Button retreat = CreateButton("Retreat", actions, new Vector2(160f, 38f),
-                new Vector2(208f, 48f), "撤退");
+                new Vector2(208f, 0f), "撤退");
             retreat.GetComponent<Image>().color = new Color(1f, 0.55f, 0.2f, 1f);
             retreat.GetComponent<RectTransform>().pivot = new Vector2(0f, 1f);
             return (detail, close, retreat, name, status, cost, hitPoints, hitPointsFill);

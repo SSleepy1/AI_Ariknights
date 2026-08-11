@@ -539,6 +539,13 @@ namespace Bastion.Tests.EditMode.Battle
             Assert.That(fill.fillMethod, Is.EqualTo(Image.FillMethod.Horizontal));
             Assert.That(fill.fillOrigin, Is.EqualTo((int)Image.OriginHorizontal.Left));
             Assert.That(fill.fillAmount, Is.EqualTo(1f));
+
+            Transform actions = detail.Find("Actions");
+            Assert.That(actions, Is.Not.Null, "OperatorDetail/Actions");
+            RectTransform retreat = actions.Find("Retreat")?.GetComponent<RectTransform>();
+            Assert.That(retreat, Is.Not.Null, "OperatorDetail/Actions/Retreat");
+            AssertTopLeftRect(retreat, new Vector2(208f, 0f),
+                new Vector2(160f, 38f));
             return (hitPoints, fill);
         }
 
