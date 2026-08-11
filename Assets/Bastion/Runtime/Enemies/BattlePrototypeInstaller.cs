@@ -196,7 +196,16 @@ namespace Bastion.Runtime.Enemies
                         0f,
                         pathfinderCenter.Y - attacker.Position.Y);
                     if (attackDirection.sqrMagnitude > 0.0001f)
+                    {
                         attackDirection.Normalize();
+                    }
+                    else
+                    {
+                        attackDirection = -(
+                            Quaternion.Euler(
+                                0f, (int)_session.State.Pathfinder.Facing * 90f, 0f) *
+                            Vector3.forward);
+                    }
 
                     attackerView.PresentAttack(attackDirection);
                     if (_pathfinderView != null)
