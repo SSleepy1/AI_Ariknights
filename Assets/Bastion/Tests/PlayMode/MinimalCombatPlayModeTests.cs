@@ -1486,7 +1486,7 @@ namespace Bastion.Tests.PlayMode
             SetField(installer, "agentRoot", agentRoot.transform);
             SetField(installer, "drifterPrefab", drifterPrefab);
             SetField(installer, "pathfinderPrefab", pathfinderPrefab);
-            ConfigureInstallerUi(installer);
+            GameObject uiOwner = ConfigureInstallerUi(installer);
 
             try
             {
@@ -1501,6 +1501,7 @@ namespace Bastion.Tests.PlayMode
             }
             finally
             {
+                Object.Destroy(uiOwner);
                 Object.Destroy(installerObject);
                 Object.Destroy(runnerObject);
                 Object.Destroy(enemyRoot);
@@ -1529,7 +1530,7 @@ namespace Bastion.Tests.PlayMode
             SetField(installer, "agentRoot", agentRoot.transform);
             SetField(installer, "drifterPrefab", drifterPrefab);
             SetField(installer, "pathfinderPrefab", pathfinderPrefab);
-            ConfigureInstallerUi(installer);
+            GameObject uiOwner = ConfigureInstallerUi(installer);
 
             try
             {
@@ -1540,6 +1541,7 @@ namespace Bastion.Tests.PlayMode
             }
             finally
             {
+                Object.Destroy(uiOwner);
                 Object.Destroy(installerObject);
                 Object.Destroy(runnerObject);
                 Object.Destroy(enemyRoot);
@@ -1715,6 +1717,16 @@ namespace Bastion.Tests.PlayMode
         [UnityTest]
         public IEnumerator AuthoredBattlePrototype_WestDeploymentReachesVictoryAndBlocksEnemy()
         {
+            const string screenshotPath = "Assets/Screenshots/phase-2f-enemy-counterattack.png";
+            if (!File.Exists(screenshotPath))
+                File.WriteAllBytes(screenshotPath, new byte[] { 0 });
+            File.SetLastWriteTimeUtc(screenshotPath, DateTime.UtcNow.AddMinutes(-5));
+            Assert.That(File.Exists(screenshotPath), Is.True,
+                "The freshness regression must begin with stale screenshot evidence.");
+            File.Delete(screenshotPath);
+            Assert.That(File.Exists(screenshotPath), Is.False,
+                "Stale screenshot evidence must be cleared before the battle starts.");
+
             yield return LoadAuthoredBattle();
             BattlePrototypeInstaller installer = Object.FindObjectOfType<BattlePrototypeInstaller>();
             Assert.That(installer, Is.Not.Null);
@@ -1745,10 +1757,10 @@ namespace Bastion.Tests.PlayMode
             Assert.That(detailHitPoints, Is.Not.Null);
             Assert.That(operatorDetail.gameObject.activeSelf, Is.True);
 
-            const string screenshotPath = "Assets/Screenshots/phase-2f-enemy-counterattack.png";
             bool observedAttack = false;
             bool observedDamage = false;
             bool screenshotRequested = false;
+            DateTime screenshotRequestUtc = DateTime.MinValue;
             float deadline = Time.realtimeSinceStartup + AuthoredOutcomeTestTimeoutSeconds;
             while (installer.Outcome == BattleOutcome.Running)
             {
@@ -1774,6 +1786,9 @@ namespace Bastion.Tests.PlayMode
                     reducedHitPoints && detailHitPoints.text == expectedHitPoints &&
                     !screenshotRequested)
                 {
+                    Assert.That(File.Exists(screenshotPath), Is.False,
+                        "Stale screenshot evidence must be removed before requesting a fresh capture.");
+                    screenshotRequestUtc = DateTime.UtcNow;
                     ScreenCapture.CaptureScreenshot(screenshotPath);
                     screenshotRequested = true;
                 }
@@ -1795,10 +1810,18 @@ namespace Bastion.Tests.PlayMode
             Assert.That(detailHitPoints.text,
                 Is.EqualTo("生命  " + session.State.Pathfinder.HitPoints + " / 360"));
             Assert.That(screenshotRequested, Is.True);
+            Assert.That(screenshotRequestUtc, Is.Not.EqualTo(DateTime.MinValue));
             float screenshotDeadline = Time.realtimeSinceStartup + 2f;
-            while (!File.Exists(screenshotPath) && Time.realtimeSinceStartup < screenshotDeadline)
+            while (Time.realtimeSinceStartup < screenshotDeadline &&
+                   (!File.Exists(screenshotPath) ||
+                    File.GetLastWriteTimeUtc(screenshotPath) < screenshotRequestUtc))
                 yield return null;
-            Assert.That(File.Exists(screenshotPath), Is.True);
+            Assert.That(File.Exists(screenshotPath), Is.True,
+                $"Fresh screenshot was not written before deadline; requested at " +
+                $"{screenshotRequestUtc:O} UTC.");
+            Assert.That(File.GetLastWriteTimeUtc(screenshotPath),
+                Is.GreaterThanOrEqualTo(screenshotRequestUtc),
+                $"Screenshot must be newer than its capture request at {screenshotRequestUtc:O} UTC.");
             yield return CleanupAuthoredBattle(installer);
         }
 
@@ -1970,6 +1993,13 @@ namespace Bastion.Tests.PlayMode
             return text;
         }
 
+        private static Image CreateChildImage(string name, Transform parent)
+        {
+            Image image = CreateImage(name);
+            image.transform.SetParent(parent, false);
+            return image;
+        }
+
         private static GameObject CreateChildObject(string name, Transform parent)
         {
             var child = new GameObject(name);
@@ -1977,34 +2007,46 @@ namespace Bastion.Tests.PlayMode
             return child;
         }
 
-        private static void ConfigureInstallerUi(BattlePrototypeInstaller installer)
+        private static GameObject ConfigureInstallerUi(BattlePrototypeInstaller installer)
         {
             GameObject ui = new GameObject("InstallerUi");
             ui.SetActive(false);
             DeploymentInputController controller = ui.AddComponent<DeploymentInputController>();
             BattleHudPresenter hud = ui.AddComponent<BattleHudPresenter>();
-            ConfigureHud(hud, CreateButton("InstallerCard"), CreateButton("InstallerRetreat"),
-                CreateButton("InstallerCloseDetail"), CreateButton("InstallerDismissDetail"),
-                CreateText("InstallerLife"), CreateText("InstallerProgress"),
-                CreateText("InstallerCommandPoints"), CreateText("InstallerDeploymentCost"),
-                CreateText("InstallerCardStatus"), new GameObject("InstallerOperatorDetail"),
-                new GameObject("InstallerCardSelection"), CreateText("InstallerDetailName"),
-                CreateText("InstallerDetailStatus"), CreateText("InstallerDetailCost"),
-                CreateText("InstallerDetailHitPoints"), CreateImage("InstallerDetailHitPointsFill"));
+            Transform owner = ui.transform;
+            ConfigureHud(hud, CreateChildButton("InstallerCard", owner),
+                CreateChildButton("InstallerRetreat", owner),
+                CreateChildButton("InstallerCloseDetail", owner),
+                CreateChildButton("InstallerDismissDetail", owner),
+                CreateChildText("InstallerLife", owner), CreateChildText("InstallerProgress", owner),
+                CreateChildText("InstallerCommandPoints", owner),
+                CreateChildText("InstallerDeploymentCost", owner),
+                CreateChildText("InstallerCardStatus", owner),
+                CreateChildObject("InstallerOperatorDetail", owner),
+                CreateChildObject("InstallerCardSelection", owner),
+                CreateChildText("InstallerDetailName", owner),
+                CreateChildText("InstallerDetailStatus", owner),
+                CreateChildText("InstallerDetailCost", owner),
+                CreateChildText("InstallerDetailHitPoints", owner),
+                CreateChildImage("InstallerDetailHitPointsFill", owner));
             Camera camera = new GameObject("InstallerCamera").AddComponent<Camera>();
+            camera.transform.SetParent(owner, false);
             Transform tile = new GameObject("InstallerDeploymentTile").transform;
-            SetField(controller, "tileButton", CreateButton("InstallerTile"));
+            tile.SetParent(owner, false);
+            SetField(controller, "tileButton", CreateChildButton("InstallerTile", owner));
             SetField(controller, "directionButtons", new[]
             {
-                CreateButton("InstallerNorth"), CreateButton("InstallerEast"),
-                CreateButton("InstallerSouth"), CreateButton("InstallerWest")
+                CreateChildButton("InstallerNorth", owner), CreateChildButton("InstallerEast", owner),
+                CreateChildButton("InstallerSouth", owner), CreateChildButton("InstallerWest", owner)
             });
             SetField(controller, "battleCamera", camera);
             SetField(controller, "deploymentTile", tile);
-            SetField(controller, "highlight", new GameObject("InstallerHighlight"));
+            SetField(controller, "highlight", CreateChildObject("InstallerHighlight", owner));
             SetField(controller, "rangePreviews", new[]
-                { new GameObject("InstallerRange0"), new GameObject("InstallerRange1") });
+                { CreateChildObject("InstallerRange0", owner),
+                    CreateChildObject("InstallerRange1", owner) });
             ConfigureInstaller(installer, hud, controller, camera, tile);
+            return ui;
         }
 
         private static void ConfigureInstaller(BattlePrototypeInstaller installer, BattleHudPresenter hud,
