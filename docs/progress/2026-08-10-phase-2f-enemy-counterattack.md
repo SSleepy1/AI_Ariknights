@@ -2,27 +2,28 @@
 
 ## Progressive Review Status
 
-- Status: `Not started` - implementation and verification are complete, but owner-facing teaching has not started.
-- Round 1 - behavior and principles: `Not started`.
-- Round 2 - Bastion implementation and key code: `Not started`.
-- Round 3 - real bugs, evidence, and trade-offs: `Not started`.
-- Round 4 - teach-back and career evidence: `Not started`.
-- Final consolidated owner-facing review: `Not started`.
-- Question budget: `0 / 2` scored questions used.
-- Topics to revisit: enemy attack scheduling; same-Tick defeat/release/movement order; logical state versus View feedback; indexed `MaterialPropertyBlock` restoration; retiring View versus active View.
+- Status: `Complete` - implementation, verification, all four owner-facing rounds, and the consolidated review are complete.
+- Round 1 - behavior and principles: `Completed` - owner correctly identified Tick 230 as the first attack and that domain HP changes before animation.
+- Round 2 - Bastion implementation and key code: `Completed` - class responsibilities, one-way result routing, and the key enemy-attack code were explained.
+- Round 3 - real bugs, evidence, and trade-offs: `Completed` - real defect chains, release gates, verification evidence, and intentional scope limits were explained; owner got the outcome of the lethal same-Tick case but initially attributed it to blocking rather than death-resolution order.
+- Round 4 - teach-back and career evidence: `Completed` - owner explained the lethal same-Tick order and both attack eligibility checks; the over-broad statement that Pathfinder attacks only blocked enemies was corrected to blocked-target priority followed by in-range targeting.
+- Final consolidated owner-facing review: `Completed` - delivered after the four separate rounds without adding another scored question.
+- Question budget: `2 / 2` scored questions used.
+- Topics to revisit: Pathfinder target selection prioritizes blocked enemies but may select an unblocked enemy in attack range; retiring View versus active View can be reviewed again if the owner asks.
 
 ### Review Coverage Ledger
 
 | Topic | State | Evidence / next action |
 |---|---|---|
-| Enemy first-hit delay and repeated attack interval | `Not taught` | Explain from block establishment to `NextAttackTick`, then HP reduction. |
-| Same-Tick Pathfinder attack, enemy death, counterattack, defeat release, and movement | `Not taught` | Explain the ordered `BattleSession.Tick()` chain with one concrete enemy example. |
-| BattleState truth versus one-shot presentation results and View animation | `Not taught` | Explain why Views cannot deduct HP or decide defeat. |
-| Root Transform versus child `VisualRoot` | `Not taught` | Connect domain position, attack lunge, recoil, and defeat sink. |
-| Indexed `MaterialPropertyBlock` capture and restoration | `Not taught` | Explain material slots and why renderer-wide clearing loses unrelated state. |
-| Defeated retiring View and immediate full-HP redeployment | `Not taught` | Explain why old and new Pathfinder models may coexist briefly without sharing domain state. |
-| Real bugs, TDD evidence, and completion conditions | `Not taught` | Cover zero attack direction, UI overlap, Chinese text clipping, and state-driven waits. |
-| Interview wording and honest contribution boundary | `Not taught` | Complete during Round 4 after owner teach-back. |
+| Enemy first-hit delay and repeated attack interval | `Confirmed` | Owner calculated Tick 230 from block Tick 200 plus the 30-Tick interval. Do not re-quiz. |
+| Same-Tick Pathfinder attack, enemy death, counterattack, defeat release, and movement | `Confirmed` | Owner restated attack -> death -> block release -> counterattack eligibility; clarified that death is the authoritative state and current code also fails the later blocked check. |
+| Pathfinder target selection priority | `Explained` | Blocked enemies are selected first; when none exist, a living enemy inside the facing-dependent attack range may still be selected. |
+| BattleState truth versus one-shot presentation results and View animation | `Explained` | Owner already confirmed HP changes before animation; Round 2 maps that principle to the concrete classes. |
+| Root Transform versus child `VisualRoot` | `Explained` | Round 3 connects authoritative domain position with attack lunge, recoil, and defeat sink on the visible child only. |
+| Indexed `MaterialPropertyBlock` capture and restoration | `Explained` | Round 3 explains per-material-slot capture/restore and why renderer-wide clearing loses unrelated state. |
+| Defeated retiring View and immediate full-HP redeployment | `Explained` | Round 3 explained that the retiring model is no longer an active battle unit while a new deployment receives fresh domain state and a new View. |
+| Real bugs, TDD evidence, and completion conditions | `Explained` | Round 3 covers zero attack direction, UI overlap, Chinese text clipping, RED/regression evidence, and condition-based completion. `RED test` and `regression test` were defined once for this module; do not repeat them unless the owner requests clarification. |
+| Interview wording and honest contribution boundary | `Explained` | Round 4 and the consolidated review provide the interview version, resume bullet, portfolio evidence, and explicit AI/owner contribution boundary. |
 
 ## Player-Visible Result
 
@@ -102,8 +103,8 @@ No new blocking risk was found. A previously reviewed minor test-isolation debt 
 
 ## Next Smallest Playable Increment
 
-Not selected. The Phase 2F progressive owner review and final consolidated review must finish before another demonstrable module starts.
+Not selected. The Phase 2F review gate is now complete; choose the next demonstrable module separately rather than expanding Phase 2F.
 
 ## Final Consolidated Review
 
-`Not started`. Deliver only after all four owner-facing rounds have occurred separately and the coverage ledger has been updated after each owner response.
+`Completed`. All four owner-facing rounds occurred separately. The consolidated review was delivered afterward as a study and interview reference, using only mechanisms already taught or clarified during those rounds.

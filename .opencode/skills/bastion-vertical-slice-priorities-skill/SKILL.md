@@ -109,7 +109,9 @@ Assume the project owner is a third-year university student preparing for a Unit
 
 Before asking the owner to diagnose, choose, or restate an answer, scan the question for code identifiers and professional terms that have not yet been explained in the current module. Define each one in one plain-Chinese sentence with a concrete Bastion example, then ask the question in player-visible or data-state language.
 
-This gate applies especially to testing and debugging vocabulary. At minimum, define these terms before first use rather than assuming the owner knows them:
+“First use” is scoped to the current module's complete progressive review, not to each round, message, or resumed task. Definitions are demand-driven: explain whichever unfamiliar term is about to appear, rather than mechanically repeating a fixed vocabulary list as a preamble. Record explained terms in the module coverage ledger and do not define them again unless the owner explicitly asks or their response exposes a specific gap.
+
+This gate applies especially to testing and debugging vocabulary. The following are examples that must be defined if and when they first appear; they are not a mandatory repeated list:
 
 | Term | Required beginner meaning |
 |---|---|
@@ -215,6 +217,7 @@ Before committing changed runtime or test code, inspect the diff for fixed waits
 
 | Rationalization | Required response |
 |---|---|
+| "These two terms are important, so I should introduce them at the start of every review round." | Check the module ledger. Explain each term once on first use, then continue from the next unfamiliar concept. |
 | "This operation normally finishes within N seconds." | Normal timing is not completion evidence; wait for its observable terminal state. |
 | "Increasing the delay made the flaky test pass." | Reproduce the missing condition, wait for it directly, and keep a deadline only to diagnose a real hang. |
 
