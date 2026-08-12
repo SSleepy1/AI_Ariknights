@@ -609,6 +609,7 @@ namespace Bastion.Editor.Battle
             header.sizeDelta = new Vector2(0f, 62f);
             Text title = CreateText("Title", header, "寻路者详情", new Vector2(20f, -16f));
             title.fontSize = 22;
+            title.rectTransform.sizeDelta = new Vector2(260f, 34f);
             Button close = CreateButton("Close", header, new Vector2(44f, 44f),
                 new Vector2(-56f, -8f), "×");
             RectTransform closeRect = close.GetComponent<RectTransform>();
@@ -623,9 +624,11 @@ namespace Bastion.Editor.Battle
             body.offsetMax = new Vector2(-20f, -72f);
             Text portrait = CreateText("Portrait", body, "寻", new Vector2(20f, -26f));
             portrait.fontSize = 64;
+            portrait.rectTransform.sizeDelta = new Vector2(260f, 92f);
             portrait.color = new Color(0.32f, 0.84f, 0.88f, 1f);
             Text name = CreateText("Name", body, "干员：寻路者", new Vector2(112f, -32f));
             name.fontSize = 24;
+            name.rectTransform.sizeDelta = new Vector2(260f, 36f);
             Text status = CreateText("Status", body, "可部署", new Vector2(112f, -68f));
             status.fontSize = 17;
             status.color = new Color(0.67f, 0.7f, 0.72f, 1f);

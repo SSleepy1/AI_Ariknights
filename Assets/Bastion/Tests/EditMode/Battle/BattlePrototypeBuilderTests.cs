@@ -502,6 +502,13 @@ namespace Bastion.Tests.EditMode.Battle
             Assert.That(detail, Is.Not.Null, "OperatorDetail");
             Assert.That(detail.sizeDelta, Is.EqualTo(new Vector2(392f, 336f)), "OperatorDetail size");
 
+            Text title = detail.Find("Header/Title")?.GetComponent<Text>();
+            Text portrait = detail.Find("Body/Portrait")?.GetComponent<Text>();
+            Text name = detail.Find("Body/Name")?.GetComponent<Text>();
+            AssertReadableChineseTextHeight(title, "OperatorDetail/Header/Title");
+            AssertReadableChineseTextHeight(portrait, "OperatorDetail/Body/Portrait");
+            AssertReadableChineseTextHeight(name, "OperatorDetail/Body/Name");
+
             Transform body = detail.Find("Body");
             Assert.That(body, Is.Not.Null, "OperatorDetail/Body");
             Assert.That(body.Cast<Transform>().Count(child => child.name == "HitPoints"),
@@ -547,6 +554,14 @@ namespace Bastion.Tests.EditMode.Battle
             AssertTopLeftRect(retreat, new Vector2(208f, 0f),
                 new Vector2(160f, 38f));
             return (hitPoints, fill);
+        }
+
+        private static void AssertReadableChineseTextHeight(Text text, string path)
+        {
+            Assert.That(text, Is.Not.Null, path);
+            Assert.That(text.rectTransform.sizeDelta.y,
+                Is.GreaterThanOrEqualTo(text.preferredHeight),
+                path + " needs enough height for the project Chinese font.");
         }
 
         private static void AssertSerializedReferences(SerializedObject serializedObject, params string[] properties)
