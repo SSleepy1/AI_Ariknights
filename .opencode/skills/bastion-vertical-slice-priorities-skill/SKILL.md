@@ -32,6 +32,32 @@ For a manual handoff, Sol prepares the approved specification and ready-to-paste
 
 Do not ask the owner to switch for a short task, a high-risk reasoning task, or work that can be handled by a bounded Terra subagent inside the current task. A subagent does not change the current task's main model; never describe delegation as switching Sol itself to Terra. If Terra fails twice, test evidence conflicts with runtime behavior, or the work needs a design change, stop delegating that part and return it to Sol.
 
+## Cost Control Trial
+
+The owner has approved a trial cost budget recorded in `docs/progress/project-cost-budget.md`. Treat that file as the project ledger, but never claim it is live billing data: Codex cannot read the owner's RMB invoice. Only an amount explicitly reported by the owner can update actual spend or remaining RMB. Token counts, model estimates, elapsed time, or cached-input assumptions are not substitutes for a reported bill.
+
+Before starting each demonstrable module:
+
+1. Read the ledger and state the module's default RMB cap before implementation.
+2. Classify the work as Sol judgment or bounded Terra execution using the routing table above.
+3. Ask only questions whose answers materially change player-visible behavior, architecture, or acceptance. Choose and disclose conservative defaults for reversible values instead of spending several turns on minor numbers.
+4. Reuse approved specifications, screenshots, coverage ledgers, and prior explanations. Do not recreate evidence or retry optional visual tooling when a text or static-file fallback answers the same decision.
+
+The ordinary-module trial cap is RMB 80 unless the owner approves a different cap before work begins. Use these gates based on owner-reported module spend:
+
+- Below 70%: continue the approved acceptance path.
+- At or above 70% (RMB 56 under the default cap): freeze optional polish, speculative abstraction, extra variants, and non-blocking test expansion. Route bounded routine work to Terra and finish the smallest verified loop.
+- At or above 100%: start no new feature behavior. Preserve or restore a runnable state, fix only blockers introduced by the module, run the minimum truthful verification, record incomplete scope, and make a focused local handoff/commit. Continuing beyond the cap requires explicit owner approval.
+
+At module completion, ask the owner for the current cumulative bill only once. Record the reported cumulative amount, derived module cost, remaining trial budget, and any uncertainty. Do not interrupt coding repeatedly for billing checks, and do not silently consume the next module's allowance.
+
+| Rationalization | Required response |
+|---|---|
+| "I can infer RMB from token count." | Do not. Model mix, caching, plan, and billing route are unknown; only owner-reported billing updates the ledger. |
+| "A detailed question is cheap by itself." | Count interaction overhead across the module. Ask only material questions and select reversible defaults. |
+| "The visual companion failed, so I should keep repairing it." | If visuals are not required for acceptance, use one static fallback and continue. |
+| "The cap is near, so I should skip verification and review." | Cut optional feature scope first. Keep truthful minimum verification, handoff evidence, and the P0 learning gate. |
+
 ## P0 Internship Outcome Gate
 
 Project Bastion's primary success criterion is helping the project owner qualify for a Unity/game-client internship, not merely accumulating finished features.

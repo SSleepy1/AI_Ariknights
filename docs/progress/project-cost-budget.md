@@ -1,0 +1,39 @@
+# Project Bastion Cost Budget Ledger
+
+## Trial Settings
+
+- Trial approved: 2026-08-13.
+- Owner-confirmed cumulative spend at baseline: RMB 156.19.
+- Additional trial budget from baseline: RMB 500.
+- Total ceiling during the trial: RMB 656.19.
+- Default cap for one ordinary demonstrable module: RMB 80.
+- Warning threshold under the default cap: RMB 56 (70%).
+- Billing source: amounts reported by the owner. Codex has no live RMB billing access.
+- Currency values use the owner's confirmed RMB billing display and remain unchanged until the owner supplies a newer cumulative bill.
+
+## Operating Rules
+
+- State the cap before implementing a new module.
+- Sol keeps architecture, Tick ordering, cross-system debugging, final review, and beginner teaching.
+- Approved routine implementation, test expansion, Builder work, and mechanical verification should use Terra when the project routing rules allow it.
+- At 70%, freeze optional polish, speculative abstractions, extra variants, and non-blocking test growth.
+- At 100%, stop adding feature behavior and close the smallest runnable, honestly verified handoff unless the owner explicitly increases the cap.
+- Ask for one cumulative-bill update when a module finishes; do not repeatedly interrupt the owner during implementation.
+
+## Ledger
+
+| Increment | Start cumulative | Module cap | End cumulative | Derived cost | Remaining additional budget | Status / note |
+|---|---:|---:|---:|---:|---:|---|
+| Trial baseline | RMB 156.19 | N/A | RMB 156.19 | N/A | RMB 500 | Owner confirmed the billing display is denominated in RMB; this is still a reported snapshot, not live access. |
+| Phase 2G remaining work | RMB 156.19 | RMB 80 | Pending owner report | Pending | RMB 500 before settlement | Design specification is committed; cap applies from trial activation through implementation, verification, review, and local completion. |
+
+## Update Formula
+
+When the owner reports a new cumulative amount:
+
+```text
+derived module cost = new cumulative amount - module start cumulative amount
+remaining additional budget = RMB 500 - sum of derived post-baseline module costs
+```
+
+If the owner can provide only an approximate number, retain the `~` marker and report a range rather than false precision.
