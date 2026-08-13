@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using Bastion.Runtime.Enemies;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -99,6 +100,60 @@ namespace Bastion.Tests.EditMode.Art
 
             Assert.That(confirmation, Is.Not.Null);
             Assert.That(ReferencesMethod(rebuild, confirmation), Is.True);
+        }
+
+        [Test]
+        public void PathfinderPrefabContainsPersistentRepairEffectContract()
+        {
+            const string PrefabPath =
+                "Assets/Bastion/Art/Prefabs/Prototype/PFB_Agent_Pathfinder.prefab";
+            const string MaterialPath =
+                "Assets/Bastion/Art/Materials/Prototype/MAT_RepairCyan.mat";
+            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
+            Material material = AssetDatabase.LoadAssetAtPath<Material>(MaterialPath);
+
+            Assert.That(prefab, Is.Not.Null);
+            Assert.That(material, Is.Not.Null);
+            Transform effectRoot = prefab.transform.Cast<Transform>()
+                .SingleOrDefault(child => child.name == "RepairEffectRoot");
+            Assert.That(effectRoot, Is.Not.Null,
+                "Pathfinder requires one direct RepairEffectRoot sibling.");
+            Assert.That(prefab.transform.Find("VisualRoot"), Is.Not.Null);
+            Assert.That(effectRoot.parent, Is.SameAs(prefab.transform));
+            Assert.That(prefab.GetComponent<PathfinderView>(), Is.Not.Null);
+            PathfinderRepairEffectView effect =
+                prefab.GetComponent<PathfinderRepairEffectView>();
+            Assert.That(effect, Is.Not.Null);
+            Assert.That(effect.IsConfigured, Is.True);
+
+            LineRenderer[] renderers =
+                effectRoot.GetComponentsInChildren<LineRenderer>(true);
+            Assert.That(renderers, Has.Length.EqualTo(8));
+            Assert.That(renderers.Count(renderer => renderer.loop), Is.EqualTo(2));
+            Assert.That(renderers.Count(renderer => !renderer.loop), Is.EqualTo(6));
+            Assert.That(renderers.All(renderer =>
+                renderer.sharedMaterial == material), Is.True);
+            Assert.That(material.shader.name,
+                Is.EqualTo("Universal Render Pipeline/Particles/Unlit"));
+            Assert.That(material.renderQueue,
+                Is.EqualTo((int)UnityEngine.Rendering.RenderQueue.Transparent));
+
+            Transform[] markers = effectRoot.Cast<Transform>()
+                .Where(child => child.name.StartsWith(
+                    "RepairPlus", StringComparison.Ordinal))
+                .ToArray();
+            Assert.That(markers, Has.Length.EqualTo(3));
+            Assert.That(markers.All(marker =>
+                marker.GetComponentsInChildren<LineRenderer>(true).Length == 2), Is.True);
+        }
+
+        [Test]
+        public void CreateVisualPrefabCallsPersistentRepairEffectAuthoring()
+        {
+            MethodInfo createPrefab = RequireMethod("CreateVisualPrefab");
+            MethodInfo createEffect = RequireMethod("CreatePathfinderRepairEffect");
+
+            Assert.That(Calls(createPrefab, createEffect), Is.True);
         }
 
         [Test]

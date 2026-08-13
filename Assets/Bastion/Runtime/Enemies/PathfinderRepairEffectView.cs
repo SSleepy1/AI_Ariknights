@@ -29,7 +29,7 @@ namespace Bastion.Runtime.Enemies
         private float _animationTime;
         private bool _isVisible;
 
-        internal bool IsConfigured =>
+        public bool IsConfigured =>
             repairEffectRoot != null &&
             outerRing != null &&
             innerRing != null &&
