@@ -25,7 +25,7 @@
 | Increment | Start cumulative | Module cap | End cumulative | Derived cost | Remaining additional budget | Status / note |
 |---|---:|---:|---:|---:|---:|---|
 | Trial baseline | RMB 156.19 | N/A | RMB 156.19 | N/A | RMB 500 | Owner confirmed the billing display is denominated in RMB; this is still a reported snapshot, not live access. |
-| Phase 2G remaining work | RMB 156.19 | RMB 80 | Pending owner report | Pending | RMB 500 before settlement | Design specification is committed; cap applies from trial activation through implementation, verification, review, and local completion. |
+| Phase 2G remaining work | RMB 156.19 | RMB 80 | RMB 172.00 | RMB 15.81 | RMB 484.19 | Settled from the owner's reported cumulative bill after implementation, verification, review, and local completion. Used 19.8% of the module cap. |
 
 ## Update Formula
 
