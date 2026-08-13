@@ -25,6 +25,7 @@ namespace Bastion.Gameplay.Battle
             CommandPointRecoveryIntervalTicks = 30;
             PathfinderBaseDeploymentCost = 8;
             PathfinderMaxHitPoints = 360;
+            PathfinderSkill = SkillDefinition.CreateEmergencyRepair();
             EnemyAttackDamage = 20;
             EnemyAttackIntervalTicks = 30;
             AttackRange = new AttackRange(new[]
@@ -56,6 +57,7 @@ namespace Bastion.Gameplay.Battle
         public int CommandPointRecoveryIntervalTicks { get; }
         public int PathfinderBaseDeploymentCost { get; }
         public int PathfinderMaxHitPoints { get; }
+        public SkillDefinition PathfinderSkill { get; }
         public int EnemyAttackDamage { get; }
         public int EnemyAttackIntervalTicks { get; }
         public AttackRange AttackRange { get; }

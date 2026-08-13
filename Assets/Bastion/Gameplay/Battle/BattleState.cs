@@ -52,6 +52,8 @@ namespace Bastion.Gameplay.Battle
             NextDeploymentCost = nextDeploymentCost;
             MaxHitPoints = maxHitPoints;
             HitPoints = maxHitPoints;
+            Skill = new SkillRuntimeState();
+            Skill.ResetUnavailable();
         }
 
         public bool IsDeployed { get; private set; }
@@ -64,6 +66,7 @@ namespace Bastion.Gameplay.Battle
         public int MaxHitPoints { get; }
         public int HitPoints { get; private set; }
         public bool IsDefeated { get; private set; }
+        public SkillRuntimeState Skill { get; }
 
         internal void Deploy(GridCoord cell, GridDirection facing, long nextAttackTick,
             int paidCost, int nextDeploymentCost)
@@ -77,6 +80,7 @@ namespace Bastion.Gameplay.Battle
             DeploymentCount++;
             NextDeploymentCost = nextDeploymentCost;
             IsDeployed = true;
+            Skill.BeginCharging();
         }
 
         internal void SetNextAttackTick(long nextAttackTick)
@@ -89,6 +93,7 @@ namespace Bastion.Gameplay.Battle
             IsDeployed = false;
             IsDefeated = false;
             HitPoints = MaxHitPoints;
+            Skill.ResetUnavailable();
         }
 
         internal void TakeDamage(int damage)
@@ -106,6 +111,17 @@ namespace Bastion.Gameplay.Battle
             HitPoints = 0;
             IsDeployed = false;
             IsDefeated = true;
+            Skill.ResetUnavailable();
+        }
+
+        internal void Heal(int amount)
+        {
+            if (!IsDeployed || IsDefeated || amount <= 0)
+            {
+                return;
+            }
+
+            HitPoints = System.Math.Min(MaxHitPoints, HitPoints + amount);
         }
     }
 
