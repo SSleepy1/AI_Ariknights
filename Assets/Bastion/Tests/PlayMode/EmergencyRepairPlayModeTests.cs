@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.IO;
 using System.Reflection;
 using Bastion.Core.Grid;
 using Bastion.Core.Math;
@@ -8,17 +9,22 @@ using Bastion.Core.Time;
 using Bastion.Gameplay.Battle;
 using Bastion.Gameplay.Pathing;
 using Bastion.Runtime.Battle;
+using Bastion.Runtime.Bootstrap;
 using Bastion.Runtime.Enemies;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
 using UnityEngine.UI;
+using UnityEngine.SceneManagement;
 using Object = UnityEngine.Object;
 
 namespace Bastion.Tests.PlayMode
 {
     public sealed class EmergencyRepairPlayModeTests
     {
+        private const float AuthoredBattleTimeoutSeconds = 45f;
+        private const string ScreenshotPath = "Assets/Screenshots/phase-2g-emergency-repair.png";
+
         [UnityTest]
         public IEnumerator DetailSkillStrip_ShowsStateAndQueuesHealingForTheNextTick()
         {
@@ -310,6 +316,164 @@ namespace Bastion.Tests.PlayMode
             }
         }
 
+        [UnityTest]
+        public IEnumerator AuthoredBootstrap_EmergencyRepairHealsAndCapturesActiveInjuredEvidence()
+        {
+            yield return LoadAuthoredBattle();
+            BattlePrototypeInstaller installer = Object.FindObjectOfType<BattlePrototypeInstaller>();
+            BattleRunner runner = Object.FindObjectOfType<BattleRunner>();
+            BattleSession session = GetSession(installer);
+            Assert.That(installer, Is.Not.Null);
+            Assert.That(runner, Is.Not.Null);
+            Assert.That(session, Is.Not.Null);
+            Screen.SetResolution(1920, 1080, false);
+            runner.SetScale(BattleTimeScale.Fast);
+            Assert.That(installer.TryDeployForTests(GridDirection.West), Is.True);
+
+            float readinessDeadline = Time.realtimeSinceStartup + AuthoredBattleTimeoutSeconds;
+            while ((!session.State.Pathfinder.IsDeployed ||
+                    session.State.Pathfinder.Skill.Lifecycle != SkillLifecycleState.Ready ||
+                    session.State.Pathfinder.HitPoints >= session.State.Pathfinder.MaxHitPoints) &&
+                   session.State.Outcome == BattleOutcome.Running)
+            {
+                if (Time.realtimeSinceStartup >= readinessDeadline)
+                    Assert.Fail("Emergency repair readiness deadline expired; " +
+                        DescribeBattle(runner, session));
+                yield return null;
+            }
+
+            Assert.That(session.State.Pathfinder.IsDeployed, Is.True);
+            Assert.That(session.State.Pathfinder.Skill.Lifecycle,
+                Is.EqualTo(SkillLifecycleState.Ready));
+            Assert.That(session.State.Pathfinder.HitPoints,
+                Is.LessThan(session.State.Pathfinder.MaxHitPoints));
+
+            BattleHudPresenter hud = Object.FindObjectOfType<BattleHudPresenter>();
+            Transform hudRoot = Object.FindObjectOfType<Canvas>()?.transform.Find("HUD");
+            Button detailCard = hudRoot?.Find("CommandDock/Card")?.GetComponent<Button>();
+            Assert.That(hud, Is.Not.Null);
+            Assert.That(detailCard, Is.Not.Null);
+            detailCard.onClick.Invoke();
+            Assert.That(hudRoot.Find("OperatorDetail").gameObject.activeSelf, Is.True);
+
+            int hitPointsBeforeQueue = session.State.Pathfinder.HitPoints;
+            Assert.That(session.TryQueueSkillActivation(), Is.True);
+            Assert.That(session.State.Pathfinder.HitPoints, Is.EqualTo(hitPointsBeforeQueue));
+
+            bool observedActive = false;
+            bool observedHealing = false;
+            bool screenshotRequested = false;
+            DateTime screenshotRequestUtc = DateTime.MinValue;
+            float activeDeadline = Time.realtimeSinceStartup + AuthoredBattleTimeoutSeconds;
+            while ((!observedActive || !observedHealing || !screenshotRequested) &&
+                   session.State.Outcome == BattleOutcome.Running)
+            {
+                if (Time.realtimeSinceStartup >= activeDeadline)
+                    Assert.Fail("Emergency repair activation deadline expired; " +
+                        DescribeBattle(runner, session) +
+                        $", active={observedActive}, healed={observedHealing}, " +
+                        $"screenshotRequested={screenshotRequested}.");
+
+                PathfinderRuntimeState pathfinder = session.State.Pathfinder;
+                bool active = pathfinder.Skill.Lifecycle == SkillLifecycleState.Active;
+                observedActive |= active;
+                observedHealing |= pathfinder.HitPoints > hitPointsBeforeQueue;
+                if (active && pathfinder.HitPoints < pathfinder.MaxHitPoints && !screenshotRequested)
+                {
+                    screenshotRequestUtc = DateTime.UtcNow;
+                    ScreenCapture.CaptureScreenshot(ScreenshotPath);
+                    screenshotRequested = true;
+                }
+                yield return null;
+            }
+
+            Assert.That(observedActive, Is.True);
+            Assert.That(observedHealing, Is.True);
+            Assert.That(screenshotRequested, Is.True);
+            float screenshotDeadline = Time.realtimeSinceStartup + 2f;
+            while ((!File.Exists(ScreenshotPath) ||
+                    File.GetLastWriteTimeUtc(ScreenshotPath) < screenshotRequestUtc) &&
+                   Time.realtimeSinceStartup < screenshotDeadline)
+                yield return null;
+            Assert.That(File.Exists(ScreenshotPath), Is.True,
+                $"Screenshot write deadline expired; requested={screenshotRequestUtc:O}.");
+            Assert.That(File.GetLastWriteTimeUtc(ScreenshotPath),
+                Is.GreaterThanOrEqualTo(screenshotRequestUtc));
+
+            float outcomeDeadline = Time.realtimeSinceStartup + AuthoredBattleTimeoutSeconds;
+            while (session.State.Outcome == BattleOutcome.Running &&
+                   Time.realtimeSinceStartup < outcomeDeadline)
+                yield return null;
+            Assert.That(session.State.Outcome, Is.EqualTo(BattleOutcome.Victory),
+                "Emergency repair smoke did not reach the existing victory outcome; " +
+                DescribeBattle(runner, session));
+            yield return CleanupAuthoredBattle(installer);
+        }
+
+        [UnityTest]
+        public IEnumerator AuthoredRetry_ClearsPendingEmergencyRepairLifecycle()
+        {
+            yield return LoadAuthoredBattle();
+            BattlePrototypeInstaller oldInstaller = Object.FindObjectOfType<BattlePrototypeInstaller>();
+            BattleRunner runner = Object.FindObjectOfType<BattleRunner>();
+            BattleSession oldSession = GetSession(oldInstaller);
+            runner.SetScale(BattleTimeScale.Fast);
+            Assert.That(oldInstaller.TryDeployForTests(GridDirection.West), Is.True);
+
+            float readinessDeadline = Time.realtimeSinceStartup + AuthoredBattleTimeoutSeconds;
+            while ((!oldSession.State.Pathfinder.IsDeployed ||
+                    oldSession.State.Pathfinder.Skill.Lifecycle != SkillLifecycleState.Ready ||
+                    oldSession.State.Pathfinder.HitPoints >= oldSession.State.Pathfinder.MaxHitPoints) &&
+                   oldSession.State.Outcome == BattleOutcome.Running)
+            {
+                if (Time.realtimeSinceStartup >= readinessDeadline)
+                    Assert.Fail("Retry precondition deadline expired; " +
+                        DescribeBattle(runner, oldSession));
+                yield return null;
+            }
+
+            Assert.That(oldSession.TryQueueSkillActivation(), Is.True);
+            Assert.That(oldSession.HasPendingSkillActivation, Is.True);
+            PathfinderView oldView = Object.FindObjectOfType<PathfinderView>();
+            BattleHudPresenter oldHud = Object.FindObjectOfType<BattleHudPresenter>();
+            Transform canvas = Object.FindObjectOfType<Canvas>().transform;
+            Button pause = canvas.Find("HUD/BattleControls/Pause")?.GetComponent<Button>();
+            Button openRetry = canvas.Find("HUD/PauseOverlay/PauseMenu/Retry")?.GetComponent<Button>();
+            Button confirmRetry = canvas.Find("HUD/PauseOverlay/RetryConfirmation/Confirm")?.GetComponent<Button>();
+            Assert.That(pause, Is.Not.Null);
+            Assert.That(openRetry, Is.Not.Null);
+            Assert.That(confirmRetry, Is.Not.Null);
+            pause.onClick.Invoke();
+            Assert.That(runner.IsPaused, Is.True);
+            Assert.That(oldSession.HasPendingSkillActivation, Is.True);
+            openRetry.onClick.Invoke();
+            confirmRetry.onClick.Invoke();
+
+            float retryDeadline = Time.realtimeSinceStartup + 5f;
+            while ((Object.FindObjectOfType<BattlePrototypeInstaller>() == null ||
+                    Object.FindObjectOfType<BattlePrototypeInstaller>() == oldInstaller) &&
+                   Time.realtimeSinceStartup < retryDeadline)
+                yield return null;
+
+            BattlePrototypeInstaller newInstaller = Object.FindObjectOfType<BattlePrototypeInstaller>();
+            BattleSession newSession = GetSession(newInstaller);
+            Assert.That(newInstaller, Is.Not.Null);
+            Assert.That(newInstaller, Is.Not.SameAs(oldInstaller));
+            Assert.That(newSession, Is.Not.SameAs(oldSession));
+            Assert.That(runner.IsPaused, Is.False);
+            Assert.That(runner.CurrentScale, Is.EqualTo(BattleTimeScale.Normal));
+            Assert.That(newSession.State.Pathfinder.IsDeployed, Is.False);
+            Assert.That(newSession.State.Pathfinder.Skill.Lifecycle,
+                Is.EqualTo(SkillLifecycleState.Unavailable));
+            Assert.That(newSession.HasPendingSkillActivation, Is.False);
+            Assert.That(newSession.State.Pathfinder.Skill.Energy, Is.Zero);
+            Assert.That(newSession.State.Pathfinder.Skill.RemainingActiveTicks, Is.Zero);
+            Assert.That(newSession.State.Pathfinder.Skill.HealingRemainder, Is.Zero);
+            Assert.That(oldView == null, Is.True, "Old Pathfinder View must not survive retry.");
+            Assert.That(oldHud == null, Is.True, "Old HUD and its listeners must not survive retry.");
+            yield return CleanupAuthoredBattle(newInstaller);
+        }
+
         private static HudFixture CreateHudFixture(BattleSession session)
         {
             var root = new GameObject("EmergencyRepairHud");
@@ -441,6 +605,53 @@ namespace Bastion.Tests.PlayMode
                 Mathf.Abs(left.g - right.g),
                 Mathf.Abs(left.b - right.b),
                 Mathf.Abs(left.a - right.a));
+        }
+
+        private static IEnumerator LoadAuthoredBattle()
+        {
+            foreach (BattlePrototypeInstaller installer in Object.FindObjectsOfType<BattlePrototypeInstaller>())
+                Object.Destroy(installer.gameObject);
+            foreach (GameBootstrap bootstrap in Object.FindObjectsOfType<GameBootstrap>())
+                Object.Destroy(bootstrap.gameObject);
+            yield return null;
+
+            SceneManager.LoadScene("Bootstrap", LoadSceneMode.Single);
+            float deadline = Time.realtimeSinceStartup + 5f;
+            while ((SceneManager.GetActiveScene().name != "BattlePrototype" ||
+                    Object.FindObjectOfType<BattlePrototypeInstaller>() == null) &&
+                   Time.realtimeSinceStartup < deadline)
+                yield return null;
+
+            Assert.That(SceneManager.GetActiveScene().name, Is.EqualTo("BattlePrototype"));
+            Assert.That(Object.FindObjectOfType<BattlePrototypeInstaller>(), Is.Not.Null);
+            yield return null;
+        }
+
+        private static IEnumerator CleanupAuthoredBattle(BattlePrototypeInstaller installer)
+        {
+            if (installer != null)
+                Object.Destroy(installer.gameObject);
+            GameBootstrap bootstrap = Object.FindObjectOfType<GameBootstrap>();
+            if (bootstrap != null)
+                Object.Destroy(bootstrap.gameObject);
+            yield return null;
+        }
+
+        private static BattleSession GetSession(BattlePrototypeInstaller installer)
+        {
+            return (BattleSession)typeof(BattlePrototypeInstaller).GetField("_session",
+                BindingFlags.Instance | BindingFlags.NonPublic).GetValue(installer);
+        }
+
+        private static string DescribeBattle(BattleRunner runner, BattleSession session)
+        {
+            PathfinderRuntimeState pathfinder = session.State.Pathfinder;
+            return $"runnerTick={runner?.CurrentTick}, sessionTick={session.State.CurrentTick}, " +
+                $"hp={pathfinder.HitPoints}/{pathfinder.MaxHitPoints}, " +
+                $"skill={pathfinder.Skill.Lifecycle}, energy={pathfinder.Skill.Energy}, " +
+                $"remainingTicks={pathfinder.Skill.RemainingActiveTicks}, " +
+                $"spawned={session.State.SpawnedEnemyCount}, settled={session.State.SettledEnemyCount}, " +
+                $"outcome={session.State.Outcome}";
         }
 
         private static Button CreateButton(string name)
