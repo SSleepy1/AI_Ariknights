@@ -2143,6 +2143,19 @@ namespace Bastion.Tests.PlayMode
             SetField(hud, "detailSkillStatusLabel", CreateChildText("DetailSkillStatus", operatorDetail.transform));
             SetField(hud, "detailSkillProgressFill", CreateChildImage("DetailSkillProgressFill", operatorDetail.transform));
             SetField(hud, "detailSkillButton", CreateChildButton("DetailSkillButton", operatorDetail.transform));
+
+            Transform hudRoot = new GameObject("HUD").transform;
+            hudRoot.SetParent(hud.transform, false);
+            Transform waveRoot = new GameObject("WaveStatus").transform;
+            waveRoot.SetParent(hudRoot, false);
+            SetField(hud, "waveTitleLabel", CreateChildText("WaveTitle", waveRoot));
+            SetField(hud, "waveDetailLabel", CreateChildText("WaveDetail", waveRoot));
+            SetField(hud, "waveSegments", new[]
+            {
+                CreateChildImage("WaveSegment_1", waveRoot),
+                CreateChildImage("WaveSegment_2", waveRoot),
+                CreateChildImage("WaveSegment_3", waveRoot)
+            });
         }
 
         private static BattleSession CreateSession()

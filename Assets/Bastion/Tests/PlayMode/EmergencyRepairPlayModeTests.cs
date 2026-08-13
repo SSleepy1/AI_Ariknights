@@ -718,6 +718,26 @@ namespace Bastion.Tests.PlayMode
             SetField(hud, "detailSkillStatusLabel", skillStatus);
             SetField(hud, "detailSkillProgressFill", skillProgress);
             SetField(hud, "detailSkillButton", skillButton);
+
+            Transform hudRoot = new GameObject("HUD").transform;
+            hudRoot.SetParent(hud.transform, false);
+            Transform waveRoot = new GameObject("WaveStatus").transform;
+            waveRoot.SetParent(hudRoot, false);
+            Text waveTitle = CreateText("WaveTitle");
+            waveTitle.transform.SetParent(waveRoot, false);
+            Text waveDetail = CreateText("WaveDetail");
+            waveDetail.transform.SetParent(waveRoot, false);
+            Image[] waveSegments = new[]
+            {
+                CreateImage("WaveSegment_1"),
+                CreateImage("WaveSegment_2"),
+                CreateImage("WaveSegment_3")
+            };
+            foreach (Image segment in waveSegments)
+                segment.transform.SetParent(waveRoot, false);
+            SetField(hud, "waveTitleLabel", waveTitle);
+            SetField(hud, "waveDetailLabel", waveDetail);
+            SetField(hud, "waveSegments", waveSegments);
         }
 
         private static BattleControlPresenter CreateControls(GameObject host)

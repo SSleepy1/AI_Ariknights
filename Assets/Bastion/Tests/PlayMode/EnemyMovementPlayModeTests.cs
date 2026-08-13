@@ -118,6 +118,27 @@ namespace Bastion.Tests.PlayMode
             SetField(hud, "detailSkillStatusLabel", CreateText("DetailSkillStatus"));
             SetField(hud, "detailSkillProgressFill", CreateImage("DetailSkillProgressFill"));
             SetField(hud, "detailSkillButton", CreateButton("DetailSkillButton"));
+
+            Transform hudRoot = new GameObject("HUD").transform;
+            hudRoot.SetParent(uiObject.transform, false);
+            Transform waveRoot = new GameObject("WaveStatus").transform;
+            waveRoot.SetParent(hudRoot, false);
+            Text waveTitle = CreateText("WaveTitle");
+            waveTitle.transform.SetParent(waveRoot, false);
+            Text waveDetail = CreateText("WaveDetail");
+            waveDetail.transform.SetParent(waveRoot, false);
+            Image[] waveSegments = new[]
+            {
+                CreateImage("WaveSegment_1"),
+                CreateImage("WaveSegment_2"),
+                CreateImage("WaveSegment_3")
+            };
+            foreach (Image segment in waveSegments)
+                segment.transform.SetParent(waveRoot, false);
+            SetField(hud, "waveTitleLabel", waveTitle);
+            SetField(hud, "waveDetailLabel", waveDetail);
+            SetField(hud, "waveSegments", waveSegments);
+
             BattleControlPresenter controls = CreateConfiguredControls(uiObject);
             Camera camera = new GameObject("Camera").AddComponent<Camera>();
             Transform tile = new GameObject("DeploymentTile").transform;

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using Bastion.Gameplay.Battle;
 using UnityEngine;
@@ -28,6 +29,16 @@ namespace Bastion.Runtime.Battle
         [SerializeField] private Text detailSkillStatusLabel;
         [SerializeField] private Image detailSkillProgressFill;
         [SerializeField] private Button detailSkillButton;
+        [SerializeField] private Text waveTitleLabel;
+        [SerializeField] private Text waveDetailLabel;
+        [SerializeField] private Image[] waveSegments;
+
+        private static readonly Color CompletedWaveColor =
+            new Color(0.32f, 0.84f, 0.88f, 1f);
+        private static readonly Color CurrentWaveColor =
+            new Color(1f, 0.55f, 0.2f, 1f);
+        private static readonly Color FutureWaveColor =
+            new Color(0.24f, 0.27f, 0.30f, 1f);
 
         private BattleSession _session;
         private DeploymentInputController _deploymentInput;
@@ -41,7 +52,31 @@ namespace Bastion.Runtime.Battle
             detailNameLabel != null && detailStatusLabel != null && detailCostLabel != null &&
             detailHitPointsLabel != null && detailHitPointsFill != null &&
             detailSkillNameLabel != null && detailSkillStatusLabel != null &&
-            detailSkillProgressFill != null && detailSkillButton != null;
+            detailSkillProgressFill != null && detailSkillButton != null &&
+            HasValidWaveReferences();
+
+        private bool HasValidWaveReferences()
+        {
+            if (waveTitleLabel == null || waveDetailLabel == null ||
+                waveSegments == null || waveSegments.Length != 3)
+                return false;
+            if (waveTitleLabel == waveDetailLabel) return false;
+
+            Transform root = waveTitleLabel.transform.parent;
+            if (root == null || root.name != "WaveStatus" ||
+                root.parent == null || root.parent.name != "HUD" ||
+                waveDetailLabel.transform.parent != root)
+                return false;
+
+            var unique = new HashSet<Image>();
+            for (int index = 0; index < waveSegments.Length; index++)
+            {
+                Image segment = waveSegments[index];
+                if (segment == null || segment.transform.parent != root || !unique.Add(segment))
+                    return false;
+            }
+            return true;
+        }
 
         public void Bind(BattleSession session, DeploymentInputController deploymentInput)
         {
@@ -175,11 +210,41 @@ namespace Bastion.Runtime.Battle
                 ? new Color(0.9f, 0.24f, 0.16f, 1f)
                 : new Color(0.32f, 0.84f, 0.88f, 1f);
             RefreshSkill(pathfinder, running);
+            RefreshWave(state);
             cardButton.interactable = running && _interactionEnabled;
             retreatButton.gameObject.SetActive(
                 running && _interactionEnabled && _detailOpen && deployed);
             retreatButton.interactable = retreatButton.gameObject.activeSelf;
         }
+
+        private void RefreshWave(BattleState state)
+        {
+            int displayIndex = state.CurrentWaveIndex + 1;
+            waveTitleLabel.text = "\u7b2c " + displayIndex + " / " +
+                _session.Rules.Waves.Count + " \u6ce2";
+
+            if (state.WavePhase == WavePhase.Preparing)
+                waveDetailLabel.text = "\u51c6\u5907 " + FormatWaveSeconds(state.RemainingPhaseTicks) + "s";
+            else if (state.WavePhase == WavePhase.Resting)
+                waveDetailLabel.text = "\u4f11\u6574 " + FormatWaveSeconds(state.RemainingPhaseTicks) + "s";
+            else if (state.WavePhase == WavePhase.Completed)
+                waveDetailLabel.text = "\u5168\u90e8\u5b8c\u6210";
+            else
+                waveDetailLabel.text = "\u672c\u6ce2\u5269\u4f59 " +
+                    (_session.Rules.Waves[state.CurrentWaveIndex].EnemyCount -
+                     state.CurrentWaveSettledCount);
+
+            for (int index = 0; index < waveSegments.Length; index++)
+            {
+                bool completed = state.WavePhase == WavePhase.Completed ||
+                    index < state.CurrentWaveIndex;
+                waveSegments[index].color = completed ? CompletedWaveColor :
+                    index == state.CurrentWaveIndex ? CurrentWaveColor : FutureWaveColor;
+            }
+        }
+
+        private static string FormatWaveSeconds(int ticks) =>
+            (ticks / 30.0).ToString("0.0", CultureInfo.InvariantCulture);
 
         private void RefreshSkill(PathfinderRuntimeState pathfinder, bool running)
         {
