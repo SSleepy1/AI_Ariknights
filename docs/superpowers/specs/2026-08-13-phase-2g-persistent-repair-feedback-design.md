@@ -72,8 +72,8 @@ Pathfinder logical root
 - 在禁用、解除绑定或重新绑定时恢复隐藏的初始状态。
 
 `PathfinderView` 负责绑定并驱动该组件，但不把持续表现逻辑塞入
-`BattleSession`。`BattlePrototypeBuilder` 负责为 Pathfinder 原型建立完整层级和
-引用，使场景可重复生成且验证结果稳定。
+`BattleSession`。`VisualPrototypeBuilder` 负责为 Pathfinder 预制体建立完整特效层级和
+引用；`BattlePrototypeBuilder` 只验证并引用这个完整预制体，使场景可重复生成且验证结果稳定。
 
 ## 5. 表现优先级
 
