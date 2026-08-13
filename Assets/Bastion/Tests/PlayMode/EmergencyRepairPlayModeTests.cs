@@ -283,6 +283,56 @@ namespace Bastion.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator Installer_BindsPersistentRepairEffectToBattleRunner()
+        {
+            BattleSession session = CreateSession();
+            DeployAndCharge(session);
+            session.State.Pathfinder.TakeDamage(30);
+            Assert.That(session.TryQueueSkillActivation(), Is.True);
+            session.Tick();
+            using var prefabFixture = CreateRepairEffectFixture(session.State.Pathfinder);
+            GameObject installerObject = new GameObject("RepairEffectInstaller");
+            installerObject.SetActive(false);
+            BattlePrototypeInstaller installer =
+                installerObject.AddComponent<BattlePrototypeInstaller>();
+            Transform agentRoot = new GameObject("AgentRoot").transform;
+            GameObject hudObject = new GameObject("RepairEffectHud");
+            BattleHudPresenter hud = hudObject.AddComponent<BattleHudPresenter>();
+            GameObject runnerObject = new GameObject("RepairEffectInstallerRunner");
+            BattleRunner runner = runnerObject.AddComponent<BattleRunner>();
+            runner.Initialize();
+            runner.SetPaused(true);
+
+            try
+            {
+                SetField(installer, "_session", session);
+                SetField(installer, "_runner", runner);
+                SetField(installer, "pathfinderPrefab", prefabFixture.Root);
+                SetField(installer, "agentRoot", agentRoot);
+                SetField(installer, "hud", hud);
+                Invoke(installer, "SyncPathfinderView");
+                PathfinderRepairEffectView effect =
+                    agentRoot.GetComponentInChildren<PathfinderRepairEffectView>(true);
+                Assert.That(effect, Is.Not.Null);
+                yield return null;
+                Assert.That(effect.IsVisible, Is.True);
+                float pausedTime = effect.AnimationTime;
+                for (int frame = 0; frame < 3; frame++)
+                    yield return null;
+
+                Assert.That(effect.AnimationTime, Is.EqualTo(pausedTime),
+                    "Installer-created repair feedback must use the paused BattleRunner.");
+            }
+            finally
+            {
+                Object.DestroyImmediate(installerObject);
+                Object.DestroyImmediate(agentRoot.gameObject);
+                Object.DestroyImmediate(hudObject);
+                Object.DestroyImmediate(runnerObject);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator PathfinderView_RepairFeedbackUsesVisualRootAndRestoresIndexedBlocks()
         {
             GameObject root = null;
@@ -708,6 +758,12 @@ namespace Bastion.Tests.PlayMode
             typeof(BattlePrototypeInstaller).GetMethod("PresentResults",
                 BindingFlags.Instance | BindingFlags.NonPublic).Invoke(installer,
                 new object[] { results });
+        }
+
+        private static void Invoke(object target, string methodName)
+        {
+            target.GetType().GetMethod(methodName,
+                BindingFlags.Instance | BindingFlags.NonPublic).Invoke(target, null);
         }
 
         private static void SetIndexedBlock(Renderer renderer, int materialIndex, int colorPropertyId,
