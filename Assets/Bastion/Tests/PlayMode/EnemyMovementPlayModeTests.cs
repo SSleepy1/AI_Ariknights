@@ -114,6 +114,10 @@ namespace Bastion.Tests.PlayMode
             Image detailHitPointsFill = CreateImage("DetailHitPointsFill");
             SetField(hud, "detailHitPointsLabel", detailHitPoints);
             SetField(hud, "detailHitPointsFill", detailHitPointsFill);
+            SetField(hud, "detailSkillNameLabel", CreateText("DetailSkillName"));
+            SetField(hud, "detailSkillStatusLabel", CreateText("DetailSkillStatus"));
+            SetField(hud, "detailSkillProgressFill", CreateImage("DetailSkillProgressFill"));
+            SetField(hud, "detailSkillButton", CreateButton("DetailSkillButton"));
             BattleControlPresenter controls = CreateConfiguredControls(uiObject);
             Camera camera = new GameObject("Camera").AddComponent<Camera>();
             Transform tile = new GameObject("DeploymentTile").transform;

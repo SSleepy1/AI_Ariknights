@@ -2087,6 +2087,10 @@ namespace Bastion.Tests.PlayMode
             SetField(hud, "detailCostLabel", detailCost);
             SetField(hud, "detailHitPointsLabel", detailHitPointsLabel);
             SetField(hud, "detailHitPointsFill", detailHitPointsFill);
+            SetField(hud, "detailSkillNameLabel", CreateChildText("DetailSkillName", operatorDetail.transform));
+            SetField(hud, "detailSkillStatusLabel", CreateChildText("DetailSkillStatus", operatorDetail.transform));
+            SetField(hud, "detailSkillProgressFill", CreateChildImage("DetailSkillProgressFill", operatorDetail.transform));
+            SetField(hud, "detailSkillButton", CreateChildButton("DetailSkillButton", operatorDetail.transform));
         }
 
         private static BattleSession CreateSession()

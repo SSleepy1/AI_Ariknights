@@ -156,6 +156,8 @@ namespace Bastion.Tests.EditMode.Battle
                 Button retreat = hudRoot.Find("OperatorDetail/Actions/Retreat").GetComponent<Button>();
                 (Text detailHitPoints, Image detailHitPointsFill) =
                     AssertOperatorHitPointsContract(hudRoot);
+                (Text detailSkillName, Text detailSkillStatus, Image detailSkillProgressFill,
+                    Button detailSkillButton) = AssertEmergencyRepairSkillStrip(hudRoot);
                 Assert.That(battle.GetComponents<BattleControlPresenter>(), Has.Length.EqualTo(1));
 
                 var presenter = new SerializedObject(battle.GetComponent<BattleHudPresenter>());
@@ -279,6 +281,8 @@ namespace Bastion.Tests.EditMode.Battle
                 Assert.That(hudRoot.Find("PauseOverlay").gameObject.activeSelf, Is.False);
                 (Text detailHitPoints, Image detailHitPointsFill) =
                     AssertOperatorHitPointsContract(hudRoot);
+                (Text detailSkillName, Text detailSkillStatus, Image detailSkillProgressFill,
+                    Button detailSkillButton) = AssertEmergencyRepairSkillStrip(hudRoot);
 
                 Assert.That(canvas.transform.Find("DeploymentTileButton"), Is.Not.Null);
                 Assert.That(canvas.transform.Find("North"), Is.Not.Null);
@@ -331,13 +335,22 @@ namespace Bastion.Tests.EditMode.Battle
                 AssertSerializedReferences(hud,
                     "lifeLabel", "progressLabel", "commandPointsLabel", "deploymentCostLabel",
                     "cardStatusLabel", "cardButton", "retreatButton", "closeDetailButton",
-                    "dismissDetailButton", "operatorDetail", "cardSelection", "detailNameLabel",
-                    "detailStatusLabel", "detailCostLabel", "detailHitPointsLabel",
-                    "detailHitPointsFill");
+                     "dismissDetailButton", "operatorDetail", "cardSelection", "detailNameLabel",
+                     "detailStatusLabel", "detailCostLabel", "detailHitPointsLabel",
+                     "detailHitPointsFill", "detailSkillNameLabel", "detailSkillStatusLabel",
+                     "detailSkillProgressFill", "detailSkillButton");
                 Assert.That(hud.FindProperty("detailHitPointsLabel").objectReferenceValue,
                     Is.SameAs(detailHitPoints));
                 Assert.That(hud.FindProperty("detailHitPointsFill").objectReferenceValue,
                     Is.SameAs(detailHitPointsFill));
+                Assert.That(hud.FindProperty("detailSkillNameLabel").objectReferenceValue,
+                    Is.SameAs(detailSkillName));
+                Assert.That(hud.FindProperty("detailSkillStatusLabel").objectReferenceValue,
+                    Is.SameAs(detailSkillStatus));
+                Assert.That(hud.FindProperty("detailSkillProgressFill").objectReferenceValue,
+                    Is.SameAs(detailSkillProgressFill));
+                Assert.That(hud.FindProperty("detailSkillButton").objectReferenceValue,
+                    Is.SameAs(detailSkillButton));
             }
             finally
             {
@@ -393,12 +406,14 @@ namespace Bastion.Tests.EditMode.Battle
                 RectTransform detail = hud.Find("OperatorDetail")?.GetComponent<RectTransform>();
                 Assert.That(detail, Is.Not.Null);
                 Assert.That(detail.anchoredPosition, Is.EqualTo(new Vector2(24f, 24f)));
-                Assert.That(detail.sizeDelta, Is.EqualTo(new Vector2(392f, 336f)));
+                Assert.That(detail.sizeDelta, Is.EqualTo(new Vector2(392f, 432f)));
                 Assert.That(detail.gameObject.activeSelf, Is.False);
                 Assert.That(hud.Find("OperatorDetail/Body/Name").GetComponent<Text>().text,
                     Is.EqualTo("干员：寻路者"));
                 (Text detailHitPoints, Image detailHitPointsFill) =
                     AssertOperatorHitPointsContract(hud);
+                (Text detailSkillName, Text detailSkillStatus, Image detailSkillProgressFill,
+                    Button detailSkillButton) = AssertEmergencyRepairSkillStrip(hud);
                 AssertInactiveFullStretch(hud.Find("PauseOverlay"), "PauseOverlay");
                 Assert.That(hud.Find("PauseOverlay/PauseMenu")?.GetComponent<RectTransform>().sizeDelta,
                     Is.EqualTo(new Vector2(460f, 300f)));
@@ -440,13 +455,22 @@ namespace Bastion.Tests.EditMode.Battle
                 AssertSerializedReferences(hudPresenter,
                     "lifeLabel", "progressLabel", "commandPointsLabel", "deploymentCostLabel",
                     "cardStatusLabel", "cardButton", "retreatButton", "closeDetailButton",
-                    "dismissDetailButton", "operatorDetail", "cardSelection", "detailNameLabel",
-                    "detailStatusLabel", "detailCostLabel", "detailHitPointsLabel",
-                    "detailHitPointsFill");
+                     "dismissDetailButton", "operatorDetail", "cardSelection", "detailNameLabel",
+                     "detailStatusLabel", "detailCostLabel", "detailHitPointsLabel",
+                     "detailHitPointsFill", "detailSkillNameLabel", "detailSkillStatusLabel",
+                     "detailSkillProgressFill", "detailSkillButton");
                 Assert.That(hudPresenter.FindProperty("detailHitPointsLabel").objectReferenceValue,
                     Is.SameAs(detailHitPoints));
                 Assert.That(hudPresenter.FindProperty("detailHitPointsFill").objectReferenceValue,
                     Is.SameAs(detailHitPointsFill));
+                Assert.That(hudPresenter.FindProperty("detailSkillNameLabel").objectReferenceValue,
+                    Is.SameAs(detailSkillName));
+                Assert.That(hudPresenter.FindProperty("detailSkillStatusLabel").objectReferenceValue,
+                    Is.SameAs(detailSkillStatus));
+                Assert.That(hudPresenter.FindProperty("detailSkillProgressFill").objectReferenceValue,
+                    Is.SameAs(detailSkillProgressFill));
+                Assert.That(hudPresenter.FindProperty("detailSkillButton").objectReferenceValue,
+                    Is.SameAs(detailSkillButton));
                 AssertSerializedReferences(new SerializedObject(battle.GetComponent<BattleControlPresenter>()),
                     "pauseButton", "normalButton", "fastButton", "normalSelection", "fastSelection",
                     "pauseOverlay", "pauseMenu", "retryConfirmation", "resumeButton", "openRetryButton",
@@ -500,7 +524,7 @@ namespace Bastion.Tests.EditMode.Battle
         {
             RectTransform detail = hudRoot.Find("OperatorDetail")?.GetComponent<RectTransform>();
             Assert.That(detail, Is.Not.Null, "OperatorDetail");
-            Assert.That(detail.sizeDelta, Is.EqualTo(new Vector2(392f, 336f)), "OperatorDetail size");
+            Assert.That(detail.sizeDelta, Is.EqualTo(new Vector2(392f, 432f)), "OperatorDetail size");
 
             Text title = detail.Find("Header/Title")?.GetComponent<Text>();
             Text portrait = detail.Find("Body/Portrait")?.GetComponent<Text>();
@@ -554,6 +578,58 @@ namespace Bastion.Tests.EditMode.Battle
             AssertTopLeftRect(retreat, new Vector2(208f, 0f),
                 new Vector2(160f, 38f));
             return (hitPoints, fill);
+        }
+
+        private static (Text name, Text status, Image fill, Button activate)
+            AssertEmergencyRepairSkillStrip(Transform hudRoot)
+        {
+            Transform body = hudRoot.Find("OperatorDetail/Body");
+            Transform strip = body?.Find("SkillStrip");
+            Assert.That(strip, Is.Not.Null, "OperatorDetail/Body/SkillStrip");
+            Image stripBackground = strip.GetComponent<Image>();
+            Assert.That(stripBackground, Is.Not.Null);
+            Assert.That(stripBackground.color, Is.EqualTo(new Color(0.12f, 0.14f, 0.16f, 1f)));
+            AssertTopLeftRect(strip.GetComponent<RectTransform>(), new Vector2(0f, -198f),
+                new Vector2(352f, 86f));
+
+            Text icon = strip.Find("Icon")?.GetComponent<Text>();
+            Assert.That(icon, Is.Not.Null);
+            Assert.That(icon.text, Is.EqualTo("+"));
+            AssertTopLeftRect(icon.rectTransform, new Vector2(12f, -12f), new Vector2(44f, 44f));
+
+            Text name = strip.Find("Name")?.GetComponent<Text>();
+            Assert.That(name, Is.Not.Null);
+            Assert.That(name.text, Is.EqualTo("应急修复"));
+            AssertTopLeftRect(name.rectTransform, new Vector2(68f, -10f), new Vector2(164f, 24f));
+
+            Text status = strip.Find("Status")?.GetComponent<Text>();
+            Assert.That(status, Is.Not.Null);
+            Assert.That(status.text, Is.EqualTo("部署后充能"));
+            AssertTopLeftRect(status.rectTransform, new Vector2(68f, -36f), new Vector2(164f, 22f));
+
+            Transform progress = strip.Find("Progress");
+            Assert.That(progress, Is.Not.Null);
+            AssertTopLeftRect(progress.GetComponent<RectTransform>(), new Vector2(68f, -64f),
+                new Vector2(164f, 8f));
+            Image fill = progress.Find("Fill")?.GetComponent<Image>();
+            Assert.That(fill, Is.Not.Null);
+            Assert.That(fill.color, Is.EqualTo(new Color(0.32f, 0.84f, 0.88f, 1f)));
+            Assert.That(fill.type, Is.EqualTo(Image.Type.Filled));
+            Assert.That(fill.fillMethod, Is.EqualTo(Image.FillMethod.Horizontal));
+            Assert.That(fill.fillOrigin, Is.EqualTo((int)Image.OriginHorizontal.Left));
+
+            Button activate = strip.Find("Activate")?.GetComponent<Button>();
+            Assert.That(activate, Is.Not.Null);
+            Assert.That(activate.GetComponent<Image>().color, Is.EqualTo(new Color(1f, 0.55f, 0.2f, 1f)));
+            Assert.That(activate.transform.Find("Label")?.GetComponent<Text>().text, Is.EqualTo("启动"));
+            AssertTopLeftRect(activate.GetComponent<RectTransform>(), new Vector2(244f, -22f),
+                new Vector2(96f, 42f));
+
+            Assert.That(-198f - 86f, Is.LessThanOrEqualTo(-178f),
+                "SkillStrip must stay below the HealthBar.");
+            Assert.That(-198f - 86f, Is.GreaterThan(-298f),
+                "SkillStrip must stay above the Body bottom and detail Actions area.");
+            return (name, status, fill, activate);
         }
 
         private static void AssertReadableChineseTextHeight(Text text, string path)

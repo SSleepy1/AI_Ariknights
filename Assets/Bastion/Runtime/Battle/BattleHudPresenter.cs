@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using Bastion.Gameplay.Battle;
 using UnityEngine;
 using UnityEngine.UI;
@@ -23,6 +24,10 @@ namespace Bastion.Runtime.Battle
         [SerializeField] private Text detailCostLabel;
         [SerializeField] private Text detailHitPointsLabel;
         [SerializeField] private Image detailHitPointsFill;
+        [SerializeField] private Text detailSkillNameLabel;
+        [SerializeField] private Text detailSkillStatusLabel;
+        [SerializeField] private Image detailSkillProgressFill;
+        [SerializeField] private Button detailSkillButton;
 
         private BattleSession _session;
         private DeploymentInputController _deploymentInput;
@@ -34,7 +39,9 @@ namespace Bastion.Runtime.Battle
             cardButton != null && retreatButton != null && closeDetailButton != null &&
             dismissDetailButton != null && operatorDetail != null && cardSelection != null &&
             detailNameLabel != null && detailStatusLabel != null && detailCostLabel != null &&
-            detailHitPointsLabel != null && detailHitPointsFill != null;
+            detailHitPointsLabel != null && detailHitPointsFill != null &&
+            detailSkillNameLabel != null && detailSkillStatusLabel != null &&
+            detailSkillProgressFill != null && detailSkillButton != null;
 
         public void Bind(BattleSession session, DeploymentInputController deploymentInput)
         {
@@ -78,6 +85,7 @@ namespace Bastion.Runtime.Battle
                 retreatButton.onClick.AddListener(Retreat);
                 closeDetailButton.onClick.AddListener(CloseDetail);
                 dismissDetailButton.onClick.AddListener(CloseDetail);
+                detailSkillButton.onClick.AddListener(QueueSkillActivation);
             }
         }
 
@@ -91,6 +99,7 @@ namespace Bastion.Runtime.Battle
                 retreatButton.onClick.RemoveListener(Retreat);
                 closeDetailButton.onClick.RemoveListener(CloseDetail);
                 dismissDetailButton.onClick.RemoveListener(CloseDetail);
+                detailSkillButton.onClick.RemoveListener(QueueSkillActivation);
             }
         }
 
@@ -118,6 +127,14 @@ namespace Bastion.Runtime.Battle
         {
             if (_interactionEnabled && _session != null && _session.TryQueueRetreat())
                 CloseDetail();
+        }
+
+        private void QueueSkillActivation()
+        {
+            if (_interactionEnabled && _session != null)
+            {
+                _session.TryQueueSkillActivation();
+            }
         }
 
         private void RefreshDetailVisibility()
@@ -157,10 +174,62 @@ namespace Bastion.Runtime.Battle
             detailHitPointsFill.color = defeated
                 ? new Color(0.9f, 0.24f, 0.16f, 1f)
                 : new Color(0.32f, 0.84f, 0.88f, 1f);
+            RefreshSkill(pathfinder, running);
             cardButton.interactable = running && _interactionEnabled;
             retreatButton.gameObject.SetActive(
                 running && _interactionEnabled && _detailOpen && deployed);
             retreatButton.interactable = retreatButton.gameObject.activeSelf;
+        }
+
+        private void RefreshSkill(PathfinderRuntimeState pathfinder, bool running)
+        {
+            SkillDefinition skill = _session.Rules.PathfinderSkill;
+            SkillRuntimeState runtime = pathfinder.Skill;
+            bool interactable = false;
+
+            detailSkillNameLabel.text = skill.DisplayName;
+            if (pathfinder.IsDefeated)
+            {
+                detailSkillStatusLabel.text = "技能失效";
+                detailSkillProgressFill.fillAmount = 0f;
+            }
+            else if (!pathfinder.IsDeployed)
+            {
+                detailSkillStatusLabel.text = "部署后充能";
+                detailSkillProgressFill.fillAmount = 0f;
+            }
+            else if (_session.HasPendingSkillActivation)
+            {
+                detailSkillStatusLabel.text = "等待生效 / 已提交";
+                detailSkillProgressFill.fillAmount = 1f;
+            }
+            else if (runtime.Lifecycle == SkillLifecycleState.Active)
+            {
+                double seconds = runtime.RemainingActiveTicks / 30.0;
+                detailSkillStatusLabel.text = "修复中 / " + seconds.ToString("0.0",
+                    CultureInfo.InvariantCulture) + "s";
+                detailSkillProgressFill.fillAmount = (float)runtime.RemainingActiveTicks /
+                    skill.ActiveDurationTicks;
+            }
+            else if (runtime.Lifecycle == SkillLifecycleState.Ready)
+            {
+                bool fullHealth = pathfinder.HitPoints >= pathfinder.MaxHitPoints;
+                detailSkillStatusLabel.text = fullHealth ? "已准备 / 生命已满" : "已准备";
+                detailSkillProgressFill.fillAmount = 1f;
+                interactable = !fullHealth;
+            }
+            else
+            {
+                int percentage = Mathf.CeilToInt((float)runtime.Energy * 100f /
+                    skill.ChargeRequirementTicks);
+                detailSkillStatusLabel.text = "充能中 " + percentage + "%";
+                detailSkillProgressFill.fillAmount = (float)runtime.Energy /
+                    skill.ChargeRequirementTicks;
+            }
+
+            detailSkillButton.interactable = running && _interactionEnabled &&
+                pathfinder.IsDeployed && !pathfinder.IsDefeated && interactable &&
+                !_session.HasPendingSkillActivation;
         }
     }
 }

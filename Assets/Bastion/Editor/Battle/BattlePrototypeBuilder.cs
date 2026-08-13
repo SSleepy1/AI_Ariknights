@@ -320,7 +320,8 @@ namespace Bastion.Editor.Battle
 
             (GameObject detail, Button closeDetail, Button retreat, Text detailName,
                 Text detailStatus, Text detailCost, Text detailHitPoints,
-                Image detailHitPointsFill) = CreateOperatorDetail(hudRoot);
+                Image detailHitPointsFill, Text detailSkillName, Text detailSkillStatus,
+                Image detailSkillProgressFill, Button detailSkillButton) = CreateOperatorDetail(hudRoot);
             (Text commandPoints, Text deploymentCost, Text cardStatus, Button card,
                 GameObject cardSelection) = CreateCommandDock(hudRoot);
             (GameObject pauseOverlay, GameObject pauseMenu, GameObject retryConfirmation,
@@ -397,6 +398,10 @@ namespace Bastion.Editor.Battle
             SetObjectReference(hudObject, "detailCostLabel", detailCost);
             SetObjectReference(hudObject, "detailHitPointsLabel", detailHitPoints);
             SetObjectReference(hudObject, "detailHitPointsFill", detailHitPointsFill);
+            SetObjectReference(hudObject, "detailSkillNameLabel", detailSkillName);
+            SetObjectReference(hudObject, "detailSkillStatusLabel", detailSkillStatus);
+            SetObjectReference(hudObject, "detailSkillProgressFill", detailSkillProgressFill);
+            SetObjectReference(hudObject, "detailSkillButton", detailSkillButton);
             hudObject.ApplyModifiedPropertiesWithoutUndo();
 
             var controlsObject = new SerializedObject(controls);
@@ -591,14 +596,15 @@ namespace Bastion.Editor.Battle
         }
 
         private static (GameObject detail, Button close, Button retreat, Text name,
-            Text status, Text cost, Text hitPoints, Image hitPointsFill)
+            Text status, Text cost, Text hitPoints, Image hitPointsFill, Text skillName,
+            Text skillStatus, Image skillProgressFill, Button skillButton)
             CreateOperatorDetail(Transform parent)
         {
             GameObject detail = new GameObject("OperatorDetail", typeof(RectTransform),
                 typeof(CanvasRenderer), typeof(Image));
             detail.transform.SetParent(parent, false);
             RectTransform detailRect = detail.GetComponent<RectTransform>();
-            ConfigureBottomLeftRect(detailRect, new Vector2(24f, 24f), new Vector2(392f, 336f));
+            ConfigureBottomLeftRect(detailRect, new Vector2(24f, 24f), new Vector2(392f, 432f));
             detail.GetComponent<Image>().color = new Color(0.067f, 0.078f, 0.09f, 0.97f);
 
             RectTransform header = CreateUiObject("Header", detail.transform).GetComponent<RectTransform>();
@@ -664,6 +670,60 @@ namespace Bastion.Editor.Battle
             hitPointsFill.fillOrigin = (int)Image.OriginHorizontal.Left;
             hitPointsFill.fillAmount = 1f;
 
+            GameObject skillStrip = new GameObject("SkillStrip", typeof(RectTransform),
+                typeof(CanvasRenderer), typeof(Image));
+            skillStrip.transform.SetParent(body, false);
+            RectTransform skillStripRect = skillStrip.GetComponent<RectTransform>();
+            skillStripRect.anchorMin = new Vector2(0f, 1f);
+            skillStripRect.anchorMax = new Vector2(0f, 1f);
+            skillStripRect.pivot = new Vector2(0f, 1f);
+            skillStripRect.anchoredPosition = new Vector2(0f, -198f);
+            skillStripRect.sizeDelta = new Vector2(352f, 86f);
+            skillStrip.GetComponent<Image>().color = new Color(0.12f, 0.14f, 0.16f, 1f);
+
+            Text skillIcon = CreateText("Icon", skillStrip.transform, "+", new Vector2(12f, -12f));
+            skillIcon.fontSize = 28;
+            skillIcon.alignment = TextAnchor.MiddleCenter;
+            skillIcon.rectTransform.sizeDelta = new Vector2(44f, 44f);
+            skillIcon.color = new Color(0.32f, 0.84f, 0.88f, 1f);
+            Text skillName = CreateText("Name", skillStrip.transform, "应急修复", new Vector2(68f, -10f));
+            skillName.fontSize = 18;
+            skillName.rectTransform.sizeDelta = new Vector2(164f, 24f);
+            Text skillStatus = CreateText("Status", skillStrip.transform, "部署后充能",
+                new Vector2(68f, -36f));
+            skillStatus.fontSize = 15;
+            skillStatus.color = new Color(0.67f, 0.7f, 0.72f, 1f);
+            skillStatus.rectTransform.sizeDelta = new Vector2(164f, 22f);
+
+            GameObject skillProgress = new GameObject("Progress", typeof(RectTransform),
+                typeof(CanvasRenderer), typeof(Image));
+            skillProgress.transform.SetParent(skillStrip.transform, false);
+            RectTransform skillProgressRect = skillProgress.GetComponent<RectTransform>();
+            skillProgressRect.anchorMin = new Vector2(0f, 1f);
+            skillProgressRect.anchorMax = new Vector2(0f, 1f);
+            skillProgressRect.pivot = new Vector2(0f, 1f);
+            skillProgressRect.anchoredPosition = new Vector2(68f, -64f);
+            skillProgressRect.sizeDelta = new Vector2(164f, 8f);
+            skillProgress.GetComponent<Image>().color = new Color(0.067f, 0.078f, 0.09f, 1f);
+            GameObject skillFillObject = new GameObject("Fill", typeof(RectTransform),
+                typeof(CanvasRenderer), typeof(Image));
+            skillFillObject.transform.SetParent(skillProgress.transform, false);
+            RectTransform skillFillRect = skillFillObject.GetComponent<RectTransform>();
+            skillFillRect.anchorMin = Vector2.zero;
+            skillFillRect.anchorMax = Vector2.one;
+            skillFillRect.offsetMin = Vector2.zero;
+            skillFillRect.offsetMax = Vector2.zero;
+            Image skillProgressFill = skillFillObject.GetComponent<Image>();
+            skillProgressFill.color = new Color(0.32f, 0.84f, 0.88f, 1f);
+            skillProgressFill.type = Image.Type.Filled;
+            skillProgressFill.fillMethod = Image.FillMethod.Horizontal;
+            skillProgressFill.fillOrigin = (int)Image.OriginHorizontal.Left;
+            skillProgressFill.fillAmount = 0f;
+
+            Button skillButton = CreateButton("Activate", skillStrip.transform, new Vector2(96f, 42f),
+                new Vector2(244f, -22f), "启动");
+            skillButton.GetComponent<Image>().color = new Color(1f, 0.55f, 0.2f, 1f);
+
             RectTransform actions = CreateUiObject("Actions", detail.transform).GetComponent<RectTransform>();
             actions.anchorMin = new Vector2(0f, 0f);
             actions.anchorMax = new Vector2(1f, 0f);
@@ -674,7 +734,8 @@ namespace Bastion.Editor.Battle
                 new Vector2(208f, 0f), "撤退");
             retreat.GetComponent<Image>().color = new Color(1f, 0.55f, 0.2f, 1f);
             retreat.GetComponent<RectTransform>().pivot = new Vector2(0f, 1f);
-            return (detail, close, retreat, name, status, cost, hitPoints, hitPointsFill);
+            return (detail, close, retreat, name, status, cost, hitPoints, hitPointsFill,
+                skillName, skillStatus, skillProgressFill, skillButton);
         }
 
         private static (GameObject overlay, GameObject pauseMenu, GameObject retryConfirmation,
