@@ -330,6 +330,7 @@ namespace Bastion.Tests.PlayMode
             Assert.That(session.State.WavePhase, Is.EqualTo(WavePhase.Completed));
             Assert.That(session.State.SpawnedEnemyCount, Is.EqualTo(7));
             Assert.That(session.State.SettledEnemyCount, Is.EqualTo(7));
+            Assert.That(observedPreparing, Is.True);
             Assert.That(observedWave1Active, Is.True);
             Assert.That(observedWave2Resting, Is.True);
             Assert.That(observedWave2Active, Is.True);
