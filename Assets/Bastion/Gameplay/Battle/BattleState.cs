@@ -18,17 +18,30 @@ namespace Bastion.Gameplay.Battle
         Leaked
     }
 
+    public enum WavePhase
+    {
+        Preparing,
+        Active,
+        Resting,
+        Completed
+    }
+
     public sealed class BattleEnemy
     {
-        internal BattleEnemy(int sequence, EnemyRuntimeState runtimeState, int currentHp)
+        internal BattleEnemy(int sequence, int waveIndex, EnemyRuntimeState runtimeState, int currentHp)
         {
+            if (waveIndex < 0)
+                throw new System.ArgumentOutOfRangeException(nameof(waveIndex));
             Sequence = sequence;
-            RuntimeState = runtimeState;
+            WaveIndex = waveIndex;
+            RuntimeState = runtimeState ??
+                throw new System.ArgumentNullException(nameof(runtimeState));
             HP = currentHp;
             Settlement = EnemySettlementState.Alive;
         }
 
         public int Sequence { get; }
+        public int WaveIndex { get; }
         public EnemyRuntimeState RuntimeState { get; }
         public int HP { get; internal set; }
         public EnemySettlementState Settlement { get; internal set; }
@@ -130,7 +143,7 @@ namespace Bastion.Gameplay.Battle
         private readonly List<BattleEnemy> _enemies = new List<BattleEnemy>();
         private readonly IReadOnlyList<BattleEnemy> _readOnlyEnemies;
 
-        internal BattleState(BattleRules rules)
+        internal BattleState(BattleRules rules, bool automaticWaveScheduling)
         {
             Life = rules.InitialLife;
             CommandPoints = rules.InitialCommandPoints;
@@ -139,6 +152,12 @@ namespace Bastion.Gameplay.Battle
                 rules.GetPathfinderDeploymentCost(0),
                 rules.PathfinderMaxHitPoints);
             _readOnlyEnemies = _enemies.AsReadOnly();
+            WavePhase = automaticWaveScheduling ? WavePhase.Preparing : WavePhase.Active;
+            CurrentWaveIndex = 0;
+            RemainingPhaseTicks = automaticWaveScheduling ? rules.InitialPreparationTicks : 0;
+            CurrentWaveSpawnedCount = 0;
+            CurrentWaveSettledCount = 0;
+            NextWaveSpawnTick = null;
         }
 
         public long CurrentTick { get; internal set; }
@@ -147,6 +166,12 @@ namespace Bastion.Gameplay.Battle
         public int SpawnedEnemyCount { get; internal set; }
         public int SettledEnemyCount { get; internal set; }
         public BattleOutcome Outcome { get; internal set; }
+        public WavePhase WavePhase { get; internal set; }
+        public int CurrentWaveIndex { get; internal set; }
+        public int RemainingPhaseTicks { get; internal set; }
+        public int CurrentWaveSpawnedCount { get; internal set; }
+        public int CurrentWaveSettledCount { get; internal set; }
+        public long? NextWaveSpawnTick { get; internal set; }
         public IReadOnlyList<BattleEnemy> Enemies => _readOnlyEnemies;
         public PathfinderRuntimeState Pathfinder { get; }
 

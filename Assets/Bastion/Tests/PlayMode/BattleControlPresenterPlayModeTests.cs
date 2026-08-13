@@ -224,7 +224,7 @@ namespace Bastion.Tests.PlayMode
 
         private static BattleSession CreateSession()
         {
-            return new BattleSession(BattleRules.CreatePrototype(new BattlePath(
+            return BattleSession.CreateWithoutAutomaticWavesForTests(BattleRules.CreatePrototype(new BattlePath(
                 "control-presenter-test", new[]
                 {
                     PathNode.Move(new Float2(-6f, -0.75f)),

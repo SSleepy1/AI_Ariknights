@@ -12,16 +12,23 @@ namespace Bastion.Gameplay.Battle
         private readonly EnemyMovementSystem _movementSystem = new EnemyMovementSystem();
         private readonly List<BattlePresentationResult> _tickResults =
             new List<BattlePresentationResult>();
+        private readonly bool _automaticWaveScheduling;
         private PendingDeployment? _pendingDeployment;
         private bool _pendingRetreat;
         private bool _pendingSkillActivation;
         private int _nextBlockOrder;
 
-        public BattleSession(BattleRules rules)
+        public BattleSession(BattleRules rules) : this(rules, true) { }
+
+        private BattleSession(BattleRules rules, bool automaticWaveScheduling)
         {
             Rules = rules ?? throw new ArgumentNullException(nameof(rules));
-            State = new BattleState(rules);
+            _automaticWaveScheduling = automaticWaveScheduling;
+            State = new BattleState(rules, automaticWaveScheduling);
         }
+
+        internal static BattleSession CreateWithoutAutomaticWavesForTests(BattleRules rules) =>
+            new BattleSession(rules, false);
 
         public BattleRules Rules { get; }
         public BattleState State { get; }
@@ -189,12 +196,15 @@ namespace Bastion.Gameplay.Battle
 
         private void SpawnScheduledEnemy()
         {
+            if (!_automaticWaveScheduling) return;
+
             while (State.SpawnedEnemyCount < Rules.EnemyCount &&
                 State.CurrentTick >= 1L + State.SpawnedEnemyCount * Rules.Waves[0].SpawnIntervalTicks)
             {
                 int sequence = State.SpawnedEnemyCount;
                 var runtimeState = new EnemyRuntimeState(Rules.Path, Rules.EnemyMoveSpeed);
-                State.AddEnemy(new BattleEnemy(sequence, runtimeState, Rules.EnemyHitPoints));
+                State.AddEnemy(new BattleEnemy(
+                    sequence, State.CurrentWaveIndex, runtimeState, Rules.EnemyHitPoints));
                 State.SpawnedEnemyCount++;
             }
         }
@@ -472,8 +482,15 @@ namespace Bastion.Gameplay.Battle
 
         internal BattleEnemy SpawnEnemyForTests()
         {
-            BattleEnemy enemy = new BattleEnemy(State.SpawnedEnemyCount,
-                new EnemyRuntimeState(Rules.Path, Rules.EnemyMoveSpeed), Rules.EnemyHitPoints);
+            if (_automaticWaveScheduling)
+                throw new InvalidOperationException(
+                    "Manual enemy injection requires the isolated test fixture.");
+
+            BattleEnemy enemy = new BattleEnemy(
+                State.SpawnedEnemyCount,
+                State.CurrentWaveIndex,
+                new EnemyRuntimeState(Rules.Path, Rules.EnemyMoveSpeed),
+                Rules.EnemyHitPoints);
             State.AddEnemy(enemy);
             State.SpawnedEnemyCount++;
             return enemy;

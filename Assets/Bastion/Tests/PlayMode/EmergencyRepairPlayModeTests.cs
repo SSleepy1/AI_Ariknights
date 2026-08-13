@@ -755,7 +755,8 @@ namespace Bastion.Tests.PlayMode
 
         private static BattleSession CreateSession()
         {
-            return new BattleSession(BattleRules.CreatePrototype(new BattlePath("emergency-repair-ui", new[]
+            return BattleSession.CreateWithoutAutomaticWavesForTests(
+                BattleRules.CreatePrototype(new BattlePath("emergency-repair-ui", new[]
             {
                 PathNode.Move(new Float2(-6f, -0.75f)),
                 PathNode.Move(new Float2(-1.5f, -0.75f)),

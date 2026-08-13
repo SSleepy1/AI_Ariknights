@@ -54,7 +54,7 @@ namespace Bastion.Tests.PlayMode
                 PathNode.Move(new Float2(3f, 4f))
             });
             var enemy = new Bastion.Gameplay.Battle.BattleEnemy(
-                0, new EnemyRuntimeState(path, 1f), 10);
+                0, 0, new EnemyRuntimeState(path, 1f), 10);
             var gameObject = new GameObject("EnemyViewTest");
             var view = gameObject.AddComponent<EnemyView>();
 

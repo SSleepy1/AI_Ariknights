@@ -95,7 +95,7 @@ namespace Bastion.Tests.PlayMode
                 controller.Bind(session);
                 hud.Bind(session, controller);
                 Assert.That(life.text, Is.EqualTo("3"));
-                Assert.That(progress.text, Is.EqualTo("0 / 5"));
+                Assert.That(progress.text, Is.EqualTo("0 / 7"));
                 Assert.That(commandPoints.text, Is.EqualTo("10"));
                 Assert.That(deploymentCost.text, Is.EqualTo("8"));
                 Assert.That(cardStatus.text, Is.EqualTo("可部署"));
@@ -156,7 +156,7 @@ namespace Bastion.Tests.PlayMode
                 Assert.That(retreat.gameObject.activeSelf, Is.True);
                 Assert.That(retreat.interactable, Is.True);
                 Assert.That(card.interactable, Is.True);
-                Assert.That(progress.text, Is.EqualTo("0 / 5"));
+                Assert.That(progress.text, Is.EqualTo("0 / 7"));
                 Assert.That(tile.gameObject.activeSelf, Is.False);
                 Assert.That(west.gameObject.activeSelf, Is.False);
                 Assert.That(previews[0].activeSelf, Is.False);
@@ -202,13 +202,13 @@ namespace Bastion.Tests.PlayMode
 
                 for (int index = 0; index < session.Rules.EnemyCount; index++)
                 {
-                    if (index > 0) session.SpawnEnemyForTests();
-                    session.ApplyDamageForTests(index, 999);
+                    BattleEnemy enemy = session.SpawnEnemyForTests();
+                    session.ApplyDamageForTests(enemy.Sequence, 999);
                 }
                 session.Tick();
                 yield return null;
 
-                Assert.That(progress.text, Is.EqualTo("5 / 5"));
+                Assert.That(progress.text, Is.EqualTo("7 / 7"));
             }
             finally
             {
@@ -441,7 +441,7 @@ namespace Bastion.Tests.PlayMode
             yield return null;
 
             Assert.That(life.text, Is.EqualTo("0"));
-            Assert.That(progress.text, Is.EqualTo("3 / 5"));
+            Assert.That(progress.text, Is.EqualTo("3 / 7"));
             Object.Destroy(root);
             Object.Destroy(card.gameObject);
             Object.Destroy(retreat.gameObject);
@@ -931,7 +931,7 @@ namespace Bastion.Tests.PlayMode
         public IEnumerator EnemyView_SimultaneousAttackAndDamageOffsetsRestoreAuthoredPose()
         {
             EnemyRuntimeState state = CreateEnemyRuntimeState();
-            var enemy = new BattleEnemy(0, state, 10);
+            var enemy = new BattleEnemy(0, 0, state, 10);
             GameObject root = null;
             Transform visualRoot = null;
             GameObject mesh = null;
@@ -2147,15 +2147,16 @@ namespace Bastion.Tests.PlayMode
 
         private static BattleSession CreateSession()
         {
-            return new BattleSession(BattleRules.CreatePrototype(new BattlePath("ui-test", new[]
-            {
-                PathNode.Move(new Float2(-6f, -0.75f)),
-                PathNode.Move(new Float2(-1.5f, -0.75f)),
-                PathNode.Stop(new Float2(-1.5f, -0.75f), 1f),
-                PathNode.Move(new Float2(-0.75f, -0.75f)),
-                PathNode.Move(new Float2(-0.75f, 0.75f)),
-                PathNode.Move(new Float2(6f, 0.75f))
-            })));
+            return BattleSession.CreateWithoutAutomaticWavesForTests(
+                BattleRules.CreatePrototype(new BattlePath("ui-test", new[]
+                {
+                    PathNode.Move(new Float2(-6f, -0.75f)),
+                    PathNode.Move(new Float2(-1.5f, -0.75f)),
+                    PathNode.Stop(new Float2(-1.5f, -0.75f), 1f),
+                    PathNode.Move(new Float2(-0.75f, -0.75f)),
+                    PathNode.Move(new Float2(-0.75f, 0.75f)),
+                    PathNode.Move(new Float2(6f, 0.75f))
+                })));
         }
 
         private static EnemyRuntimeState CreateEnemyRuntimeState()

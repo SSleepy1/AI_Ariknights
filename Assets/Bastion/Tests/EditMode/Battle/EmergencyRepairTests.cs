@@ -316,7 +316,8 @@ namespace Bastion.Tests.EditMode.Battle
 
         private static BattleSession CreateSession()
         {
-            return new BattleSession(BattleRules.CreatePrototype(new BattlePath("emergency-repair", new[]
+            return BattleSession.CreateWithoutAutomaticWavesForTests(
+                BattleRules.CreatePrototype(new BattlePath("emergency-repair", new[]
             {
                 PathNode.Move(new Float2(-6f, -0.75f)),
                 PathNode.Move(new Float2(-1.5f, -0.75f)),

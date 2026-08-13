@@ -104,7 +104,7 @@ namespace Bastion.Tests.EditMode.Battle
             Assert.That(session.TryQueueDeploy(session.Rules.DeploymentCell, GridDirection.West), Is.True);
             session.Tick();
 
-            BattleEnemy first = session.State.Enemies[0];
+            BattleEnemy first = session.SpawnEnemyForTests();
             BattleEnemy second = session.SpawnEnemyForTests();
             session.SetProgressForTests(first.Sequence, 3, 0.25);
             session.SetProgressForTests(second.Sequence, 3, 0.75);
@@ -231,10 +231,11 @@ namespace Bastion.Tests.EditMode.Battle
         [Test]
         public void Tick_WithoutDeployment_LeaksThreeEnemiesAndEndsInDefeatOnce()
         {
-            BattleSession session = CreateSession();
+            BattleSession session = CreateScheduledSession();
             var battleEndedResults = new List<BattlePresentationResult>();
 
-            for (int tick = 0; tick <= 600; tick++)
+            while (session.State.Outcome == BattleOutcome.Running &&
+                   session.State.CurrentTick < 1200)
             {
                 IReadOnlyList<BattlePresentationResult> results = session.Tick();
                 for (int index = 0; index < results.Count; index++)
@@ -246,7 +247,8 @@ namespace Bastion.Tests.EditMode.Battle
                 }
             }
 
-            Assert.That(session.State.Outcome, Is.EqualTo(BattleOutcome.Defeat));
+            Assert.That(session.State.Outcome, Is.EqualTo(BattleOutcome.Defeat),
+                DescribeWaveState(session));
             Assert.That(session.State.Life, Is.EqualTo(0));
             Assert.That(session.State.SettledEnemyCount, Is.EqualTo(3));
             Assert.That(battleEndedResults, Has.Count.EqualTo(1));
@@ -267,10 +269,11 @@ namespace Bastion.Tests.EditMode.Battle
         [Test]
         public void Tick_ResultSnapshotIsReadOnlyAndSurvivesTheNextTick()
         {
-            BattleSession session = CreateSession();
+            BattleSession session = CreateScheduledSession();
             IReadOnlyList<BattlePresentationResult> first = null;
 
-            for (int tick = 0; tick <= 600; tick++)
+            while (session.State.Outcome == BattleOutcome.Running &&
+                   session.State.CurrentTick < 1200)
             {
                 IReadOnlyList<BattlePresentationResult> results = session.Tick();
                 if (results.Count > 0 &&
@@ -281,7 +284,7 @@ namespace Bastion.Tests.EditMode.Battle
                 }
             }
 
-            Assert.That(first, Is.Not.Null);
+            Assert.That(first, Is.Not.Null, DescribeWaveState(session));
             int firstCount = first.Count;
             BattlePresentationResultKind firstKind = first[0].Kind;
             var mutableResults = first as IList<BattlePresentationResult>;
@@ -312,24 +315,35 @@ namespace Bastion.Tests.EditMode.Battle
         }
 
         [Test]
-        public void Tick_TimelyWestDeployment_BlocksAndWinsByTickSixHundred()
+        public void Tick_TimelyWestDeployment_BlocksAndWinsThreeWaveBattle()
         {
-            BattleSession session = CreateSession();
-            Assert.That(session.TryQueueDeploy(new GridCoord(3, 2), GridDirection.West), Is.True);
+            BattleSession session = CreateScheduledSession();
+            Assert.That(session.TryQueueDeploy(session.Rules.DeploymentCell, GridDirection.West), Is.True);
             bool observedBlockedEnemy = false;
+            bool queuedSkill = false;
 
-            for (int tick = 0; tick < 600 && session.State.Outcome == BattleOutcome.Running; tick++)
+            while (session.State.Outcome == BattleOutcome.Running &&
+                   session.State.CurrentTick < 1200)
             {
                 session.Tick();
                 for (int index = 0; index < session.State.Enemies.Count; index++)
                 {
                     observedBlockedEnemy |= session.State.Enemies[index].IsBlocked;
                 }
+
+                if (!queuedSkill &&
+                    session.State.Pathfinder.IsDeployed &&
+                    session.State.Pathfinder.Skill.Lifecycle == SkillLifecycleState.Ready &&
+                    session.State.Pathfinder.HitPoints < session.State.Pathfinder.MaxHitPoints)
+                {
+                    queuedSkill = session.TryQueueSkillActivation();
+                }
             }
 
             Assert.That(observedBlockedEnemy, Is.True);
-            Assert.That(session.State.Outcome, Is.EqualTo(BattleOutcome.Victory));
-            Assert.That(session.State.SettledEnemyCount, Is.EqualTo(5));
+            Assert.That(session.State.Outcome, Is.EqualTo(BattleOutcome.Victory),
+                DescribeWaveState(session));
+            Assert.That(session.State.SettledEnemyCount, Is.EqualTo(7));
             Assert.That(session.State.Life, Is.GreaterThan(0));
             Assert.That(session.State.Pathfinder.HitPoints, Is.GreaterThan(0));
             Assert.That(session.State.Pathfinder.HitPoints,
@@ -342,7 +356,7 @@ namespace Bastion.Tests.EditMode.Battle
             BattleSession session = CreateSession();
             Assert.That(session.TryQueueDeploy(session.Rules.DeploymentCell, GridDirection.West), Is.True);
             session.Tick();
-            BattleEnemy enemy = session.State.Enemies[0];
+            BattleEnemy enemy = session.SpawnEnemyForTests();
             session.SetProgressForTests(enemy.Sequence, session.Rules.DeploymentNodeIndex, 0.0);
             session.BlockForTests(enemy.Sequence);
             long firstAttackTick = session.State.CurrentTick + session.Rules.EnemyAttackIntervalTicks;
@@ -382,7 +396,7 @@ namespace Bastion.Tests.EditMode.Battle
             BattleSession session = CreateSession();
             Assert.That(session.TryQueueDeploy(session.Rules.DeploymentCell, GridDirection.West), Is.True);
             session.Tick();
-            BattleEnemy enemy = session.State.Enemies[0];
+            BattleEnemy enemy = session.SpawnEnemyForTests();
             enemy.HP = session.Rules.AttackDamage;
             session.SetProgressForTests(enemy.Sequence, session.Rules.DeploymentNodeIndex, 0.0);
             session.BlockForTests(enemy.Sequence);
@@ -404,7 +418,7 @@ namespace Bastion.Tests.EditMode.Battle
             BattleSession session = CreateSession();
             Assert.That(session.TryQueueDeploy(session.Rules.DeploymentCell, GridDirection.West), Is.True);
             session.Tick();
-            BattleEnemy first = session.State.Enemies[0];
+            BattleEnemy first = session.SpawnEnemyForTests();
             BattleEnemy second = session.SpawnEnemyForTests();
             session.SetProgressForTests(first.Sequence, session.Rules.DeploymentNodeIndex, 0.0);
             session.SetProgressForTests(second.Sequence, session.Rules.DeploymentNodeIndex, 0.0);
@@ -570,7 +584,13 @@ namespace Bastion.Tests.EditMode.Battle
             Assert.That(defeat.Outcome, Is.EqualTo(BattleOutcome.Running));
         }
 
-        private static BattleSession CreateSession()
+        private static BattleSession CreateSession() =>
+            BattleSession.CreateWithoutAutomaticWavesForTests(CreatePrototypeRules());
+
+        private static BattleSession CreateScheduledSession() =>
+            new BattleSession(CreatePrototypeRules());
+
+        private static BattleRules CreatePrototypeRules()
         {
             var path = new BattlePath("main", new[]
             {
@@ -582,7 +602,16 @@ namespace Bastion.Tests.EditMode.Battle
                 PathNode.Move(new Float2(6f, 0.75f))
             });
 
-            return new BattleSession(BattleRules.CreatePrototype(path));
+            return BattleRules.CreatePrototype(path);
         }
+
+        private static string DescribeWaveState(BattleSession session) =>
+            $"tick={session.State.CurrentTick}, phase={session.State.WavePhase}, " +
+            $"wave={session.State.CurrentWaveIndex}, remaining={session.State.RemainingPhaseTicks}, " +
+            $"waveSpawned={session.State.CurrentWaveSpawnedCount}, " +
+            $"waveSettled={session.State.CurrentWaveSettledCount}, " +
+            $"spawned={session.State.SpawnedEnemyCount}, " +
+            $"settled={session.State.SettledEnemyCount}, life={session.State.Life}, " +
+            $"outcome={session.State.Outcome}";
     }
 }

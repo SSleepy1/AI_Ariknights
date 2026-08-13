@@ -51,6 +51,39 @@ namespace Bastion.Tests.EditMode.Battle
                 new BattleRules(path, new WaveDefinition[] { null }, 90, 90));
         }
 
+        [Test]
+        public void NewProductionSession_StartsAtFirstWavePreparingForNinetyTicks()
+        {
+            var session = new BattleSession(CreateRules());
+
+            Assert.That(session.State.WavePhase, Is.EqualTo(WavePhase.Preparing));
+            Assert.That(session.State.CurrentWaveIndex, Is.Zero);
+            Assert.That(session.State.RemainingPhaseTicks, Is.EqualTo(90));
+            Assert.That(session.State.CurrentWaveSpawnedCount, Is.Zero);
+            Assert.That(session.State.CurrentWaveSettledCount, Is.Zero);
+            Assert.That(session.State.NextWaveSpawnTick, Is.Null);
+        }
+
+        [Test]
+        public void IsolatedFixture_DoesNotScheduleEnemiesWhileLocalRulesAdvance()
+        {
+            BattleSession session = BattleSession.CreateWithoutAutomaticWavesForTests(CreateRules());
+
+            for (int tick = 0; tick < 200; tick++) session.Tick();
+
+            Assert.That(session.State.SpawnedEnemyCount, Is.Zero);
+            Assert.That(session.State.Outcome, Is.EqualTo(BattleOutcome.Running));
+            Assert.That(session.State.CommandPoints, Is.GreaterThan(10));
+            Assert.That(session.State.WavePhase, Is.EqualTo(WavePhase.Active));
+        }
+
+        [Test]
+        public void ProductionSession_RejectsManualEnemyInjection()
+        {
+            var session = new BattleSession(CreateRules());
+            Assert.Throws<InvalidOperationException>(() => session.SpawnEnemyForTests());
+        }
+
         private static BattlePath CreatePath() => new BattlePath("wave-rhythm", new[]
         {
             PathNode.Move(new Float2(-6f, -0.75f)),
