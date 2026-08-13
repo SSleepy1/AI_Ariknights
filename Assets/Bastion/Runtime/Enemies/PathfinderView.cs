@@ -1,6 +1,7 @@
 using System;
 using Bastion.Core.Grid;
 using Bastion.Gameplay.Battle;
+using Bastion.Runtime.Battle;
 using UnityEngine;
 using UnityEngine.EventSystems;
 
@@ -24,6 +25,7 @@ namespace Bastion.Runtime.Enemies
         private Action _onSelected;
         private float _worldY;
         private Transform _visualRoot;
+        private PathfinderRepairEffectView _repairEffect;
         private BoxCollider _selectionCollider;
         private Vector3 _authoredVisualLocalPosition;
         private IndexedRendererColorState _colorState;
@@ -50,6 +52,12 @@ namespace Bastion.Runtime.Enemies
 
         public void Bind(PathfinderRuntimeState state, float worldY, Action onSelected = null)
         {
+            Bind(state, worldY, null, onSelected);
+        }
+
+        public void Bind(PathfinderRuntimeState state, float worldY,
+            BattleRunner runner, Action onSelected = null)
+        {
             _state = state ?? throw new ArgumentNullException(nameof(state));
             if (float.IsNaN(worldY) || float.IsInfinity(worldY))
                 throw new ArgumentOutOfRangeException(nameof(worldY));
@@ -58,6 +66,7 @@ namespace Bastion.Runtime.Enemies
             _onSelected = onSelected;
             _worldY = worldY;
             ResolveVisualState();
+            _repairEffect?.Bind(_state, runner);
             EnsureSelectionCollider();
             _selectionCollider.enabled = true;
             Refresh();
@@ -132,6 +141,7 @@ namespace Bastion.Runtime.Enemies
             if (_selectionCollider != null)
                 _selectionCollider.enabled = false;
             _onSelected = null;
+            _repairEffect?.ResetAndHide();
             ClearOrdinaryFeedback();
             if (_visualRoot != null)
                 _visualRoot.localPosition = _authoredVisualLocalPosition;
@@ -287,6 +297,7 @@ namespace Bastion.Runtime.Enemies
 
             Transform rendererRoot = _visualRoot != null ? _visualRoot : transform;
             _colorState = new IndexedRendererColorState(rendererRoot);
+            _repairEffect = GetComponent<PathfinderRepairEffectView>();
         }
 
         private void ClearOrdinaryFeedback()
@@ -320,6 +331,7 @@ namespace Bastion.Runtime.Enemies
             if (_visualRoot != null)
                 _visualRoot.localPosition = _authoredVisualLocalPosition;
             _colorState?.Restore();
+            _repairEffect?.ResetAndHide();
             ClearOrdinaryFeedback();
             _defeatElapsed = 0f;
             _isDefeatPlaying = false;

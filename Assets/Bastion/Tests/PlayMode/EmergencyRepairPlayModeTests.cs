@@ -161,6 +161,128 @@ namespace Bastion.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator PersistentRepairEffect_FollowsActiveStateWithoutMovingGameplayRoots()
+        {
+            BattleSession session = CreateSession();
+            DeployAndCharge(session);
+            session.State.Pathfinder.TakeDamage(30);
+            using var fixture = CreateRepairEffectFixture(session.State.Pathfinder);
+            Vector3 logicalPosition = fixture.Root.transform.position;
+            Quaternion logicalRotation = fixture.Root.transform.rotation;
+            Vector3 visualLocalPosition = fixture.VisualRoot.localPosition;
+
+            yield return null;
+            Assert.That(fixture.Effect.IsVisible, Is.False);
+            Assert.That(session.TryQueueSkillActivation(), Is.True);
+            session.Tick();
+            Assert.That(session.State.Pathfinder.Skill.Lifecycle,
+                Is.EqualTo(SkillLifecycleState.Active));
+
+            yield return null;
+            Assert.That(fixture.Effect.IsVisible, Is.True);
+            Assert.That(fixture.EffectRoot.gameObject.activeSelf, Is.True);
+            Assert.That(fixture.Root.transform.position, Is.EqualTo(logicalPosition));
+            Assert.That(fixture.Root.transform.rotation, Is.EqualTo(logicalRotation));
+            Assert.That(fixture.VisualRoot.localPosition, Is.EqualTo(visualLocalPosition));
+
+            while (session.State.Pathfinder.Skill.Lifecycle == SkillLifecycleState.Active)
+                session.Tick();
+            yield return null;
+
+            Assert.That(fixture.Effect.IsVisible, Is.False);
+            Assert.That(fixture.EffectRoot.gameObject.activeSelf, Is.False);
+            Assert.That(fixture.Root.transform.position, Is.EqualTo(logicalPosition));
+            Assert.That(fixture.Root.transform.rotation, Is.EqualTo(logicalRotation));
+            Assert.That(fixture.VisualRoot.localPosition, Is.EqualTo(visualLocalPosition));
+        }
+
+        [UnityTest]
+        public IEnumerator PersistentRepairEffect_SurvivesDamageAndClearsForLifecycleChanges()
+        {
+            BattleSession session = CreateSession();
+            DeployAndCharge(session);
+            session.State.Pathfinder.TakeDamage(30);
+            Assert.That(session.TryQueueSkillActivation(), Is.True);
+            session.Tick();
+            using var fixture = CreateRepairEffectFixture(session.State.Pathfinder);
+            yield return null;
+            Assert.That(fixture.Effect.IsVisible, Is.True);
+
+            fixture.View.PresentDamage(Vector3.right);
+            yield return null;
+            Assert.That(fixture.Effect.IsVisible, Is.True,
+                "A model hit flash must not cancel the separate persistent repair effect.");
+
+            BattleSession replacement = CreateSession();
+            fixture.View.Bind(replacement.State.Pathfinder, 0.2f, fixture.Runner);
+            Assert.That(fixture.Effect.IsVisible, Is.False);
+            yield return null;
+            Assert.That(fixture.Effect.IsVisible, Is.False);
+
+            fixture.View.Bind(session.State.Pathfinder, 0.2f, fixture.Runner);
+            yield return null;
+            Assert.That(fixture.Effect.IsVisible, Is.True);
+            fixture.View.enabled = false;
+            Assert.That(fixture.Effect.IsVisible, Is.False);
+            yield return null;
+            Assert.That(fixture.Effect.IsVisible, Is.False);
+
+            fixture.View.enabled = true;
+            fixture.View.Bind(session.State.Pathfinder, 0.2f, fixture.Runner);
+            yield return null;
+            Assert.That(fixture.Effect.IsVisible, Is.True);
+            fixture.View.PlayDefeat(null);
+            Assert.That(fixture.Effect.IsVisible, Is.False);
+            yield return null;
+            Assert.That(fixture.Effect.IsVisible, Is.False);
+        }
+
+        [TestCase(BattleTimeScale.Tactical, 0.05f)]
+        [TestCase(BattleTimeScale.Normal, 0.1f)]
+        [TestCase(BattleTimeScale.Fast, 0.2f)]
+        public void PersistentRepairEffect_UsesBattleScaleForAnimationDelta(
+            BattleTimeScale scale, float expectedDelta)
+        {
+            Assert.That(
+                PathfinderRepairEffectView.GetAnimationDelta(0.1f, false, scale),
+                Is.EqualTo(expectedDelta).Within(0.0001f));
+            Assert.That(
+                PathfinderRepairEffectView.GetAnimationDelta(0.1f, true, scale),
+                Is.Zero);
+        }
+
+        [UnityTest]
+        public IEnumerator PersistentRepairEffect_PauseFreezesAndResumeContinues()
+        {
+            BattleSession session = CreateSession();
+            DeployAndCharge(session);
+            session.State.Pathfinder.TakeDamage(30);
+            Assert.That(session.TryQueueSkillActivation(), Is.True);
+            session.Tick();
+            using var fixture = CreateRepairEffectFixture(session.State.Pathfinder);
+            yield return null;
+            Assert.That(fixture.Effect.IsVisible, Is.True);
+
+            fixture.Runner.SetPaused(true);
+            float pausedAnimationTime = fixture.Effect.AnimationTime;
+            Vector3 pausedMarkerPosition = fixture.MarkerRoots[0].localPosition;
+            for (int frame = 0; frame < 3; frame++)
+                yield return null;
+            Assert.That(fixture.Effect.AnimationTime, Is.EqualTo(pausedAnimationTime));
+            Assert.That(fixture.MarkerRoots[0].localPosition,
+                Is.EqualTo(pausedMarkerPosition));
+
+            fixture.Runner.SetPaused(false);
+            float resumeDeadline = Time.realtimeSinceStartup + 1f;
+            while (fixture.Effect.AnimationTime == pausedAnimationTime &&
+                   Time.realtimeSinceStartup < resumeDeadline)
+                yield return null;
+            Assert.That(fixture.Effect.AnimationTime, Is.Not.EqualTo(pausedAnimationTime),
+                $"Animation did not resume; paused={fixture.Runner.IsPaused}, " +
+                $"scale={fixture.Runner.CurrentScale}, visible={fixture.Effect.IsVisible}.");
+        }
+
+        [UnityTest]
         public IEnumerator PathfinderView_RepairFeedbackUsesVisualRootAndRestoresIndexedBlocks()
         {
             GameObject root = null;
@@ -617,6 +739,59 @@ namespace Bastion.Tests.PlayMode
                 Mathf.Abs(left.a - right.a));
         }
 
+        private static RepairEffectFixture CreateRepairEffectFixture(PathfinderRuntimeState state)
+        {
+            var root = new GameObject("PersistentRepairPathfinder");
+            root.SetActive(false);
+            Transform visualRoot = new GameObject("VisualRoot").transform;
+            visualRoot.SetParent(root.transform, false);
+            visualRoot.localPosition = new Vector3(0.07f, 0.11f, -0.05f);
+            Transform effectRoot = new GameObject("RepairEffectRoot").transform;
+            effectRoot.SetParent(root.transform, false);
+            LineRenderer outerRing = CreateEffectLine("RepairRingOuter", effectRoot);
+            LineRenderer innerRing = CreateEffectLine("RepairRingInner", effectRoot);
+            var markerRoots = new Transform[3];
+            var markerStrokes = new LineRenderer[6];
+            for (int index = 0; index < markerRoots.Length; index++)
+            {
+                markerRoots[index] = new GameObject("RepairPlus" + index).transform;
+                markerRoots[index].SetParent(effectRoot, false);
+                markerStrokes[index * 2] =
+                    CreateEffectLine("Horizontal", markerRoots[index]);
+                markerStrokes[index * 2 + 1] =
+                    CreateEffectLine("Vertical", markerRoots[index]);
+            }
+
+            PathfinderRepairEffectView effect =
+                root.AddComponent<PathfinderRepairEffectView>();
+            SetField(effect, "repairEffectRoot", effectRoot);
+            SetField(effect, "outerRing", outerRing);
+            SetField(effect, "innerRing", innerRing);
+            SetField(effect, "markerRoots", markerRoots);
+            SetField(effect, "markerStrokes", markerStrokes);
+            PathfinderView view = root.AddComponent<PathfinderView>();
+            var runnerObject = new GameObject("PersistentRepairRunner");
+            BattleRunner runner = runnerObject.AddComponent<BattleRunner>();
+            runner.Initialize();
+            root.SetActive(true);
+            view.Bind(state, 0.2f, runner);
+            return new RepairEffectFixture(
+                root, visualRoot, effectRoot, markerRoots,
+                view, effect, runnerObject, runner);
+        }
+
+        private static LineRenderer CreateEffectLine(string name, Transform parent)
+        {
+            GameObject lineObject = new GameObject(name);
+            lineObject.transform.SetParent(parent, false);
+            LineRenderer line = lineObject.AddComponent<LineRenderer>();
+            line.useWorldSpace = false;
+            line.positionCount = 2;
+            line.SetPosition(0, Vector3.zero);
+            line.SetPosition(1, Vector3.right * 0.1f);
+            return line;
+        }
+
         private static IEnumerator LoadAuthoredBattle()
         {
             foreach (BattlePrototypeInstaller installer in Object.FindObjectsOfType<BattlePrototypeInstaller>())
@@ -723,6 +898,39 @@ namespace Bastion.Tests.PlayMode
                 Object.DestroyImmediate(SkillStatus.gameObject);
                 Object.DestroyImmediate(SkillProgress.gameObject);
                 Object.DestroyImmediate(SkillButton.gameObject);
+            }
+        }
+
+        private sealed class RepairEffectFixture : IDisposable
+        {
+            public RepairEffectFixture(GameObject root, Transform visualRoot,
+                Transform effectRoot, Transform[] markerRoots, PathfinderView view,
+                PathfinderRepairEffectView effect, GameObject runnerObject,
+                BattleRunner runner)
+            {
+                Root = root;
+                VisualRoot = visualRoot;
+                EffectRoot = effectRoot;
+                MarkerRoots = markerRoots;
+                View = view;
+                Effect = effect;
+                RunnerObject = runnerObject;
+                Runner = runner;
+            }
+
+            public GameObject Root { get; }
+            public Transform VisualRoot { get; }
+            public Transform EffectRoot { get; }
+            public Transform[] MarkerRoots { get; }
+            public PathfinderView View { get; }
+            public PathfinderRepairEffectView Effect { get; }
+            public GameObject RunnerObject { get; }
+            public BattleRunner Runner { get; }
+
+            public void Dispose()
+            {
+                Object.DestroyImmediate(Root);
+                Object.DestroyImmediate(RunnerObject);
             }
         }
     }
