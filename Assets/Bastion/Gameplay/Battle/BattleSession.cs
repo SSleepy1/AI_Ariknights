@@ -92,12 +92,12 @@ namespace Bastion.Gameplay.Battle
 
             State.CurrentTick++;
             _tickResults.Clear();
+            AdvanceWaveScheduleAtTickStart();
             RecoverCommandPoints();
             ApplyRetreat();
             ApplyDeployment();
             ApplySkillActivation();
             AdvancePathfinderSkill();
-            SpawnScheduledEnemy();
             ClearInvalidRelationships();
             EstablishBlocksForEnemiesAtDeploymentNode();
             ResolvePathfinderAttack();
@@ -106,7 +106,7 @@ namespace Bastion.Gameplay.Battle
             ResolvePathfinderDefeat();
             AdvanceAliveUnblockedEnemies();
             ResolveLeaks();
-            ResolveOutcome();
+            ResolveOutcomeAndWaveTransition();
             return _tickResults.Count == 0
                 ? Array.Empty<BattlePresentationResult>()
                 : Array.AsReadOnly(_tickResults.ToArray());
@@ -194,19 +194,41 @@ namespace Bastion.Gameplay.Battle
             _pendingRetreat = false;
         }
 
-        private void SpawnScheduledEnemy()
+        private void AdvanceWaveScheduleAtTickStart()
         {
             if (!_automaticWaveScheduling) return;
 
-            while (State.SpawnedEnemyCount < Rules.EnemyCount &&
-                State.CurrentTick >= 1L + State.SpawnedEnemyCount * Rules.Waves[0].SpawnIntervalTicks)
+            if (State.WavePhase == WavePhase.Preparing || State.WavePhase == WavePhase.Resting)
             {
-                int sequence = State.SpawnedEnemyCount;
-                var runtimeState = new EnemyRuntimeState(Rules.Path, Rules.EnemyMoveSpeed);
-                State.AddEnemy(new BattleEnemy(
-                    sequence, State.CurrentWaveIndex, runtimeState, Rules.EnemyHitPoints));
-                State.SpawnedEnemyCount++;
+                State.RemainingPhaseTicks--;
+                if (State.RemainingPhaseTicks == 0)
+                {
+                    State.WavePhase = WavePhase.Active;
+                    SpawnCurrentWaveEnemy();
+                }
+                return;
             }
+
+            if (State.WavePhase == WavePhase.Active &&
+                State.NextWaveSpawnTick.HasValue &&
+                State.CurrentTick >= State.NextWaveSpawnTick.Value)
+            {
+                SpawnCurrentWaveEnemy();
+            }
+        }
+
+        private void SpawnCurrentWaveEnemy()
+        {
+            WaveDefinition wave = Rules.Waves[State.CurrentWaveIndex];
+            int sequence = State.SpawnedEnemyCount;
+            var runtime = new EnemyRuntimeState(Rules.Path, Rules.EnemyMoveSpeed);
+            State.AddEnemy(new BattleEnemy(
+                sequence, State.CurrentWaveIndex, runtime, Rules.EnemyHitPoints));
+            State.SpawnedEnemyCount++;
+            State.CurrentWaveSpawnedCount++;
+            State.NextWaveSpawnTick = State.CurrentWaveSpawnedCount < wave.EnemyCount
+                ? State.CurrentTick + wave.SpawnIntervalTicks
+                : (long?)null;
         }
 
         private void ClearInvalidRelationships()
@@ -272,6 +294,7 @@ namespace Bastion.Gameplay.Battle
                 enemy.Settlement = EnemySettlementState.Dead;
                 ReleaseBlock(enemy);
                 State.SettledEnemyCount++;
+                RecordWaveSettlement(enemy);
                 _tickResults.Add(BattlePresentationResult.EnemyDied(enemy.Sequence));
             }
         }
@@ -457,27 +480,66 @@ namespace Bastion.Gameplay.Battle
                 ReleaseBlock(enemy);
                 State.Life--;
                 State.SettledEnemyCount++;
+                RecordWaveSettlement(enemy);
                 _tickResults.Add(BattlePresentationResult.EnemyLeaked(enemy.Sequence, 1));
             }
         }
 
-        private void ResolveOutcome()
+        private void RecordWaveSettlement(BattleEnemy enemy)
+        {
+            if (_automaticWaveScheduling && enemy.WaveIndex == State.CurrentWaveIndex)
+                State.CurrentWaveSettledCount++;
+        }
+
+        private void ResolveOutcomeAndWaveTransition()
         {
             if (State.Life <= 0)
             {
                 State.Life = 0;
-                State.Outcome = BattleOutcome.Defeat;
-            }
-            else if (State.SpawnedEnemyCount == Rules.EnemyCount &&
-                State.SettledEnemyCount == Rules.EnemyCount)
-            {
-                State.Outcome = BattleOutcome.Victory;
+                CompleteBattle(BattleOutcome.Defeat);
+                return;
             }
 
-            if (State.Outcome != BattleOutcome.Running)
+            if (!_automaticWaveScheduling)
             {
-                _tickResults.Add(BattlePresentationResult.BattleEnded(State.Outcome));
+                if (State.SpawnedEnemyCount == Rules.EnemyCount &&
+                    State.SettledEnemyCount == Rules.EnemyCount)
+                    CompleteBattle(BattleOutcome.Victory);
+                return;
             }
+
+            if (State.WavePhase != WavePhase.Active)
+                return;
+
+            WaveDefinition wave = Rules.Waves[State.CurrentWaveIndex];
+            if (State.CurrentWaveSpawnedCount != wave.EnemyCount ||
+                State.CurrentWaveSettledCount != wave.EnemyCount)
+                return;
+
+            if (State.CurrentWaveIndex == Rules.Waves.Count - 1)
+            {
+                State.WavePhase = WavePhase.Completed;
+                State.RemainingPhaseTicks = 0;
+                State.NextWaveSpawnTick = null;
+                CompleteBattle(BattleOutcome.Victory);
+                return;
+            }
+
+            State.CurrentWaveIndex++;
+            State.WavePhase = WavePhase.Resting;
+            State.RemainingPhaseTicks = Rules.InterWaveRestTicks;
+            State.CurrentWaveSpawnedCount = 0;
+            State.CurrentWaveSettledCount = 0;
+            State.NextWaveSpawnTick = null;
+        }
+
+        private void CompleteBattle(BattleOutcome outcome)
+        {
+            if (State.Outcome != BattleOutcome.Running)
+                return;
+
+            State.Outcome = outcome;
+            _tickResults.Add(BattlePresentationResult.BattleEnded(outcome));
         }
 
         internal BattleEnemy SpawnEnemyForTests()
