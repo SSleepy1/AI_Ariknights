@@ -14,6 +14,7 @@ namespace Bastion.Gameplay.Battle
             new List<BattlePresentationResult>();
         private PendingDeployment? _pendingDeployment;
         private bool _pendingRetreat;
+        private bool _pendingSkillActivation;
         private int _nextBlockOrder;
 
         public BattleSession(BattleRules rules)
@@ -24,6 +25,7 @@ namespace Bastion.Gameplay.Battle
 
         public BattleRules Rules { get; }
         public BattleState State { get; }
+        public bool HasPendingSkillActivation => _pendingSkillActivation;
 
         public bool TryQueueDeploy(GridCoord cell, GridDirection direction)
         {
@@ -32,6 +34,7 @@ namespace Bastion.Gameplay.Battle
                 State.Pathfinder.IsDeployed ||
                 _pendingDeployment.HasValue ||
                 _pendingRetreat ||
+                _pendingSkillActivation ||
                 State.CommandPoints < deploymentCost ||
                 cell != Rules.DeploymentCell ||
                 !Enum.IsDefined(typeof(GridDirection), direction))
@@ -48,12 +51,28 @@ namespace Bastion.Gameplay.Battle
             if (State.Outcome != BattleOutcome.Running ||
                 !State.Pathfinder.IsDeployed ||
                 _pendingRetreat ||
-                _pendingDeployment.HasValue)
+                _pendingDeployment.HasValue ||
+                _pendingSkillActivation)
             {
                 return false;
             }
 
             _pendingRetreat = true;
+            return true;
+        }
+
+        public bool TryQueueSkillActivation()
+        {
+            if (State.Outcome != BattleOutcome.Running ||
+                !State.Pathfinder.IsDeployed || State.Pathfinder.IsDefeated ||
+                State.Pathfinder.HitPoints >= State.Pathfinder.MaxHitPoints ||
+                State.Pathfinder.Skill.Lifecycle != SkillLifecycleState.Ready ||
+                _pendingDeployment.HasValue || _pendingRetreat || _pendingSkillActivation)
+            {
+                return false;
+            }
+
+            _pendingSkillActivation = true;
             return true;
         }
 
@@ -69,6 +88,8 @@ namespace Bastion.Gameplay.Battle
             RecoverCommandPoints();
             ApplyRetreat();
             ApplyDeployment();
+            ApplySkillActivation();
+            AdvancePathfinderSkill();
             SpawnScheduledEnemy();
             ClearInvalidRelationships();
             EstablishBlocksForEnemiesAtDeploymentNode();
@@ -107,6 +128,46 @@ namespace Bastion.Gameplay.Battle
             State.Pathfinder.Deploy(deployment.Cell, deployment.Direction, State.CurrentTick,
                 deployment.Cost, nextDeploymentCost);
             _pendingDeployment = null;
+        }
+
+        private void ApplySkillActivation()
+        {
+            if (!_pendingSkillActivation)
+            {
+                return;
+            }
+
+            _pendingSkillActivation = false;
+            if (State.Outcome != BattleOutcome.Running ||
+                !State.Pathfinder.IsDeployed || State.Pathfinder.IsDefeated ||
+                State.Pathfinder.HitPoints >= State.Pathfinder.MaxHitPoints ||
+                State.Pathfinder.Skill.Lifecycle != SkillLifecycleState.Ready)
+            {
+                return;
+            }
+
+            State.Pathfinder.Skill.Activate(Rules.PathfinderSkill);
+            _tickResults.Add(BattlePresentationResult.PathfinderSkillActivated());
+        }
+
+        private void AdvancePathfinderSkill()
+        {
+            SkillRuntimeState skill = State.Pathfinder.Skill;
+            if (skill.Lifecycle == SkillLifecycleState.Charging)
+            {
+                skill.AdvanceCharging(Rules.PathfinderSkill);
+                return;
+            }
+
+            if (skill.Lifecycle != SkillLifecycleState.Active)
+            {
+                return;
+            }
+
+            int healing = EmergencyRepairEffect.CalculateTickHealing(
+                Rules.PathfinderSkill, skill.HealingRemainder, out int nextRemainder);
+            State.Pathfinder.Heal(healing);
+            skill.CompleteActiveTick(Rules.PathfinderSkill, nextRemainder);
         }
 
         private void ApplyRetreat()

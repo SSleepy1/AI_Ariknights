@@ -1,4 +1,6 @@
 using System;
+using System.Linq;
+using Bastion.Core.Grid;
 using Bastion.Core.Math;
 using Bastion.Gameplay.Battle;
 using Bastion.Gameplay.Pathing;
@@ -78,6 +80,145 @@ namespace Bastion.Tests.EditMode.Battle
 
             Assert.Throws<InvalidOperationException>(() =>
                 state.Activate(SkillDefinition.CreateEmergencyRepair()));
+        }
+
+        [Test]
+        public void DeploymentTickStartsChargingAndOneHundredFiftyTicksReachReady()
+        {
+            BattleSession session = DeployAndCharge(1);
+
+            Assert.That(session.State.Pathfinder.Skill.Lifecycle,
+                Is.EqualTo(SkillLifecycleState.Charging));
+            Assert.That(session.State.Pathfinder.Skill.Energy, Is.EqualTo(1));
+
+            for (int tick = 0; tick < 149; tick++)
+            {
+                session.Tick();
+            }
+
+            Assert.That(session.State.Pathfinder.Skill.Lifecycle,
+                Is.EqualTo(SkillLifecycleState.Ready));
+            Assert.That(session.State.Pathfinder.Skill.Energy, Is.EqualTo(150));
+        }
+
+        [Test]
+        public void FullLifeReadyRejectsActivationUntilDamage()
+        {
+            BattleSession session = DeployAndCharge(150);
+
+            Assert.That(session.TryQueueSkillActivation(), Is.False);
+            Assert.That(session.State.Pathfinder.Skill.Energy, Is.EqualTo(150));
+
+            session.State.Pathfinder.TakeDamage(1);
+
+            Assert.That(session.TryQueueSkillActivation(), Is.True);
+        }
+
+        [Test]
+        public void AcceptedActivationWaitsForNextTickAndEmitsOnePresentationResult()
+        {
+            BattleSession session = DeployAndCharge(150);
+            session.State.Pathfinder.TakeDamage(40);
+            int hpBefore = session.State.Pathfinder.HitPoints;
+
+            Assert.That(session.TryQueueSkillActivation(), Is.True);
+            Assert.That(session.HasPendingSkillActivation, Is.True);
+            Assert.That(session.TryQueueSkillActivation(), Is.False);
+            Assert.That(session.TryQueueRetreat(), Is.False);
+            Assert.That(session.TryQueueDeploy(session.Rules.DeploymentCell, GridDirection.West), Is.False);
+            Assert.That(session.State.Pathfinder.HitPoints, Is.EqualTo(hpBefore));
+
+            var results = session.Tick();
+
+            Assert.That(session.HasPendingSkillActivation, Is.False);
+            Assert.That(session.State.Pathfinder.Skill.Lifecycle,
+                Is.EqualTo(SkillLifecycleState.Active));
+            Assert.That(session.State.Pathfinder.HitPoints, Is.GreaterThan(hpBefore));
+            Assert.That(results.Count(result =>
+                result.Kind == BattlePresentationResultKind.PathfinderSkillActivated), Is.EqualTo(1));
+        }
+
+        [TestCase(20, true, 1)]
+        [TestCase(19, false, 0)]
+        public void SkillHealingHappensBeforeDueEnemyCounterattack(int startingHp, bool survives, int expectedHp)
+        {
+            BattleSession session = DeployAndCharge(150);
+            session.State.Pathfinder.TakeDamage(session.State.Pathfinder.HitPoints - startingHp);
+            BattleEnemy enemy = session.SpawnEnemyForTests();
+            session.SetProgressForTests(enemy.Sequence, session.Rules.DeploymentNodeIndex, 0.0);
+            session.BlockForTests(enemy.Sequence);
+            enemy.NextAttackTick = session.State.CurrentTick + 1;
+
+            Assert.That(session.TryQueueSkillActivation(), Is.True);
+            session.Tick();
+
+            Assert.That(session.State.Pathfinder.IsDeployed, Is.EqualTo(survives));
+            Assert.That(session.State.Pathfinder.HitPoints, Is.EqualTo(expectedHp));
+        }
+
+        [Test]
+        public void ActiveTicksDoNotChargeAndReturnToZeroEnergyCharging()
+        {
+            BattleSession session = DeployAndCharge(150);
+            session.State.Pathfinder.TakeDamage(1);
+            Assert.That(session.TryQueueSkillActivation(), Is.True);
+            session.Tick();
+
+            for (int tick = 0; tick < 89; tick++)
+            {
+                session.Tick();
+                Assert.That(session.State.Pathfinder.Skill.Energy, Is.Zero);
+            }
+
+            Assert.That(session.State.Pathfinder.Skill.Lifecycle,
+                Is.EqualTo(SkillLifecycleState.Charging));
+            Assert.That(session.State.Pathfinder.Skill.Energy, Is.Zero);
+            Assert.That(session.State.Pathfinder.Skill.RemainingActiveTicks, Is.Zero);
+        }
+
+        [Test]
+        public void RetreatAndDefeatResetSkillStateAndTerminalTickDoesNotAdvanceIt()
+        {
+            BattleSession session = DeployAndCharge(150);
+            session.State.Pathfinder.TakeDamage(1);
+            Assert.That(session.TryQueueSkillActivation(), Is.True);
+            Assert.That(session.TryQueueRetreat(), Is.False);
+            session.Tick();
+
+            Assert.That(session.TryQueueRetreat(), Is.True);
+            session.Tick();
+            Assert.That(session.State.Pathfinder.Skill.Lifecycle,
+                Is.EqualTo(SkillLifecycleState.Unavailable));
+            Assert.That(session.HasPendingSkillActivation, Is.False);
+
+            session.State.CommandPoints = session.State.Pathfinder.NextDeploymentCost;
+            Assert.That(session.TryQueueDeploy(session.Rules.DeploymentCell, GridDirection.West), Is.True);
+            session.Tick();
+            session.State.Pathfinder.TakeDamage(session.State.Pathfinder.HitPoints);
+            session.Tick();
+            Assert.That(session.State.Pathfinder.IsDefeated, Is.True);
+            session.State.Life = 0;
+            session.Tick();
+
+            long terminalTick = session.State.CurrentTick;
+            SkillLifecycleState terminalLifecycle = session.State.Pathfinder.Skill.Lifecycle;
+            session.Tick();
+
+            Assert.That(session.State.CurrentTick, Is.EqualTo(terminalTick));
+            Assert.That(session.State.Pathfinder.Skill.Lifecycle, Is.EqualTo(terminalLifecycle));
+        }
+
+        private static BattleSession DeployAndCharge(int ticks)
+        {
+            BattleSession session = CreateSession();
+            Assert.That(session.TryQueueDeploy(session.Rules.DeploymentCell, GridDirection.West), Is.True);
+            session.Tick();
+            for (int tick = 1; tick < ticks; tick++)
+            {
+                session.Tick();
+            }
+
+            return session;
         }
 
         private static SkillDefinition CreateDefinition(

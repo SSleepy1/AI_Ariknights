@@ -6,6 +6,7 @@ namespace Bastion.Gameplay.Battle
         EnemyDamageResolved,
         EnemyDied,
         EnemyLeaked,
+        PathfinderSkillActivated,
         PathfinderDefeated,
         BattleEnded
     }
@@ -69,6 +70,15 @@ namespace Bastion.Gameplay.Battle
         {
             return new BattlePresentationResult(
                 BattlePresentationResultKind.PathfinderDefeated,
+                0,
+                0,
+                BattleOutcome.Running);
+        }
+
+        public static BattlePresentationResult PathfinderSkillActivated()
+        {
+            return new BattlePresentationResult(
+                BattlePresentationResultKind.PathfinderSkillActivated,
                 0,
                 0,
                 BattleOutcome.Running);
