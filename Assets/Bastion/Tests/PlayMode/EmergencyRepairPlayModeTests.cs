@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Reflection;
 using Bastion.Core.Grid;
 using Bastion.Core.Math;
@@ -7,6 +8,7 @@ using Bastion.Core.Time;
 using Bastion.Gameplay.Battle;
 using Bastion.Gameplay.Pathing;
 using Bastion.Runtime.Battle;
+using Bastion.Runtime.Enemies;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
@@ -142,6 +144,172 @@ namespace Bastion.Tests.PlayMode
             }
         }
 
+        [UnityTest]
+        public IEnumerator PathfinderView_RepairFeedbackUsesVisualRootAndRestoresIndexedBlocks()
+        {
+            GameObject root = null;
+            Material firstMaterial = null;
+            Material secondMaterial = null;
+
+            try
+            {
+                var state = new PathfinderRuntimeState(8, 360);
+                state.Deploy(new GridCoord(3, 2), GridDirection.West, 0, 8, 12);
+                root = new GameObject("EmergencyRepairPathfinderView");
+                Transform visualRoot = new GameObject("VisualRoot").transform;
+                visualRoot.SetParent(root.transform, false);
+                Vector3 authoredLocalPosition = new Vector3(0.07f, 0.11f, -0.05f);
+                visualRoot.localPosition = authoredLocalPosition;
+                GameObject mesh = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                mesh.transform.SetParent(visualRoot, false);
+                Renderer renderer = mesh.GetComponent<Renderer>();
+                Shader shader = Shader.Find("Universal Render Pipeline/Lit");
+                Assert.That(shader, Is.Not.Null);
+                firstMaterial = new Material(shader);
+                secondMaterial = new Material(shader);
+                renderer.sharedMaterials = new[] { firstMaterial, secondMaterial };
+
+                int baseColorId = Shader.PropertyToID("_BaseColor");
+                int smoothnessId = Shader.PropertyToID("_Smoothness");
+                Color firstColor = new Color(0.18f, 0.42f, 0.67f, 0.9f);
+                Color secondColor = new Color(0.72f, 0.26f, 0.16f, 0.8f);
+                SetIndexedBlock(renderer, 0, baseColorId, firstColor, smoothnessId, 0.37f);
+                SetIndexedBlock(renderer, 1, baseColorId, secondColor, smoothnessId, 0.61f);
+
+                PathfinderView view = root.AddComponent<PathfinderView>();
+                view.Bind(state, 0.2f);
+                Vector3 logicalPosition = root.transform.position;
+                Quaternion logicalRotation = root.transform.rotation;
+
+                view.PresentRepair();
+                Assert.That(view.IsRepairPlaying, Is.True);
+                bool observedTeal = false;
+                float repairDeadline = Time.realtimeSinceStartup + 0.75f;
+                while (view.IsRepairPlaying && Time.realtimeSinceStartup < repairDeadline)
+                {
+                    yield return null;
+                    Assert.That(root.transform.position, Is.EqualTo(logicalPosition));
+                    Assert.That(root.transform.rotation, Is.EqualTo(logicalRotation));
+                    Assert.That(visualRoot.localPosition, Is.EqualTo(authoredLocalPosition));
+                    var displayed = new MaterialPropertyBlock();
+                    renderer.GetPropertyBlock(displayed, 0);
+                    Color color = displayed.GetColor(baseColorId);
+                    observedTeal |= color.g > color.r + 0.2f && color.g > color.b + 0.1f;
+                }
+
+                Assert.That(view.IsRepairPlaying, Is.False,
+                    $"Repair feedback exceeded its diagnostic deadline; repair={view.IsRepairPlaying}, " +
+                    $"damage={view.IsDamagePlaying}, defeat={view.IsDefeatPlaying}.");
+                Assert.That(observedTeal, Is.True);
+                AssertIndexedBlock(renderer, 0, baseColorId, firstColor, smoothnessId, 0.37f);
+                AssertIndexedBlock(renderer, 1, baseColorId, secondColor, smoothnessId, 0.61f);
+
+                view.PresentRepair();
+                view.PresentDamage(Vector3.right);
+                Assert.That(view.IsRepairPlaying, Is.False);
+                Assert.That(view.IsDamagePlaying, Is.True);
+                bool observedWhite = false;
+                float damageDeadline = Time.realtimeSinceStartup + 0.75f;
+                while (view.IsDamagePlaying && Time.realtimeSinceStartup < damageDeadline)
+                {
+                    yield return null;
+                    var displayed = new MaterialPropertyBlock();
+                    renderer.GetPropertyBlock(displayed, 0);
+                    observedWhite |= MaximumColorChannelDistance(
+                        displayed.GetColor(baseColorId), Color.white) <= 0.02f;
+                }
+                Assert.That(view.IsDamagePlaying, Is.False,
+                    $"Damage feedback exceeded its diagnostic deadline; repair={view.IsRepairPlaying}, " +
+                    $"damage={view.IsDamagePlaying}, defeat={view.IsDefeatPlaying}.");
+                Assert.That(observedWhite, Is.True);
+                Assert.That(root.transform.position, Is.EqualTo(logicalPosition));
+                Assert.That(root.transform.rotation, Is.EqualTo(logicalRotation));
+                Assert.That(visualRoot.localPosition, Is.EqualTo(authoredLocalPosition));
+                AssertIndexedBlock(renderer, 0, baseColorId, firstColor, smoothnessId, 0.37f);
+                AssertIndexedBlock(renderer, 1, baseColorId, secondColor, smoothnessId, 0.61f);
+
+                view.PresentRepair();
+                view.PlayDefeat(null);
+                view.PresentDamage(Vector3.right);
+                Assert.That(view.IsRepairPlaying, Is.False);
+                Assert.That(view.IsDamagePlaying, Is.False);
+                Assert.That(view.IsDefeatPlaying, Is.True);
+                float defeatDeadline = Time.realtimeSinceStartup + 1f;
+                while (view.IsDefeatPlaying && Time.realtimeSinceStartup < defeatDeadline)
+                    yield return null;
+                Assert.That(view.IsDefeatPlaying, Is.False,
+                    $"Defeat feedback exceeded its diagnostic deadline; repair={view.IsRepairPlaying}, " +
+                    $"damage={view.IsDamagePlaying}, defeat={view.IsDefeatPlaying}.");
+                Assert.That(root.transform.position, Is.EqualTo(logicalPosition));
+                Assert.That(root.transform.rotation, Is.EqualTo(logicalRotation));
+                Assert.That(visualRoot.localPosition, Is.EqualTo(authoredLocalPosition));
+                AssertIndexedBlock(renderer, 0, baseColorId, firstColor, smoothnessId, 0.37f);
+                AssertIndexedBlock(renderer, 1, baseColorId, secondColor, smoothnessId, 0.61f);
+
+                view.PresentRepair();
+                Assert.That(view.IsRepairPlaying, Is.True);
+                view.enabled = false;
+                Assert.That(view.IsRepairPlaying, Is.False);
+                Assert.That(root.transform.position, Is.EqualTo(logicalPosition));
+                Assert.That(root.transform.rotation, Is.EqualTo(logicalRotation));
+                Assert.That(visualRoot.localPosition, Is.EqualTo(authoredLocalPosition));
+                AssertIndexedBlock(renderer, 0, baseColorId, firstColor, smoothnessId, 0.37f);
+                AssertIndexedBlock(renderer, 1, baseColorId, secondColor, smoothnessId, 0.61f);
+            }
+            finally
+            {
+                if (root != null)
+                    Object.Destroy(root);
+                if (firstMaterial != null)
+                    Object.Destroy(firstMaterial);
+                if (secondMaterial != null)
+                    Object.Destroy(secondMaterial);
+            }
+        }
+
+        [Test]
+        public void Installer_RoutesSkillActivationToRepairWithoutMutatingDomainState()
+        {
+            BattleSession session = CreateSession();
+            DeployAndCharge(session);
+            session.State.Pathfinder.TakeDamage(10);
+            Assert.That(session.TryQueueSkillActivation(), Is.True);
+            IReadOnlyList<BattlePresentationResult> results = session.Tick();
+            Assert.That(results, Has.Exactly(1).Matches<BattlePresentationResult>(
+                result => result.Kind == BattlePresentationResultKind.PathfinderSkillActivated));
+
+            GameObject installerObject = new GameObject("EmergencyRepairPresentationInstaller");
+            installerObject.SetActive(false);
+            BattlePrototypeInstaller installer = installerObject.AddComponent<BattlePrototypeInstaller>();
+            GameObject pathfinderObject = new GameObject("EmergencyRepairPathfinderView");
+            new GameObject("VisualRoot").transform.SetParent(pathfinderObject.transform, false);
+            PathfinderView view = pathfinderObject.AddComponent<PathfinderView>();
+            view.Bind(session.State.Pathfinder, 0.2f);
+
+            try
+            {
+                SetField(installer, "_session", session);
+                SetField(installer, "_pathfinderView", view);
+                int hitPoints = session.State.Pathfinder.HitPoints;
+                SkillLifecycleState lifecycle = session.State.Pathfinder.Skill.Lifecycle;
+                int energy = session.State.Pathfinder.Skill.Energy;
+                int remainingTicks = session.State.Pathfinder.Skill.RemainingActiveTicks;
+
+                InvokePresentationResults(installer, results);
+
+                Assert.That(view.IsRepairPlaying, Is.True);
+                Assert.That(session.State.Pathfinder.HitPoints, Is.EqualTo(hitPoints));
+                Assert.That(session.State.Pathfinder.Skill.Lifecycle, Is.EqualTo(lifecycle));
+                Assert.That(session.State.Pathfinder.Skill.Energy, Is.EqualTo(energy));
+                Assert.That(session.State.Pathfinder.Skill.RemainingActiveTicks, Is.EqualTo(remainingTicks));
+            }
+            finally
+            {
+                Object.DestroyImmediate(installerObject);
+                Object.DestroyImmediate(pathfinderObject);
+            }
+        }
+
         private static HudFixture CreateHudFixture(BattleSession session)
         {
             var root = new GameObject("EmergencyRepairHud");
@@ -235,6 +403,44 @@ namespace Bastion.Tests.PlayMode
         {
             typeof(BattleHudPresenter).GetMethod("Refresh",
                 BindingFlags.Instance | BindingFlags.NonPublic).Invoke(hud, null);
+        }
+
+        private static void InvokePresentationResults(
+            BattlePrototypeInstaller installer,
+            IReadOnlyList<BattlePresentationResult> results)
+        {
+            typeof(BattlePrototypeInstaller).GetMethod("PresentResults",
+                BindingFlags.Instance | BindingFlags.NonPublic).Invoke(installer,
+                new object[] { results });
+        }
+
+        private static void SetIndexedBlock(Renderer renderer, int materialIndex, int colorPropertyId,
+            Color color, int smoothnessPropertyId, float smoothness)
+        {
+            var block = new MaterialPropertyBlock();
+            block.SetColor(colorPropertyId, color);
+            block.SetFloat(smoothnessPropertyId, smoothness);
+            renderer.SetPropertyBlock(block, materialIndex);
+        }
+
+        private static void AssertIndexedBlock(Renderer renderer, int materialIndex,
+            int colorPropertyId, Color color, int smoothnessPropertyId, float smoothness)
+        {
+            var block = new MaterialPropertyBlock();
+            renderer.GetPropertyBlock(block, materialIndex);
+            Assert.That(MaximumColorChannelDistance(block.GetColor(colorPropertyId), color),
+                Is.LessThanOrEqualTo(0.01f), $"materialIndex={materialIndex}");
+            Assert.That(block.GetFloat(smoothnessPropertyId), Is.EqualTo(smoothness).Within(0.001f),
+                $"materialIndex={materialIndex}");
+        }
+
+        private static float MaximumColorChannelDistance(Color left, Color right)
+        {
+            return Mathf.Max(
+                Mathf.Abs(left.r - right.r),
+                Mathf.Abs(left.g - right.g),
+                Mathf.Abs(left.b - right.b),
+                Mathf.Abs(left.a - right.a));
         }
 
         private static Button CreateButton(string name)

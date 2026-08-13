@@ -12,11 +12,13 @@ namespace Bastion.Runtime.Enemies
         private const float AttackDistance = 0.18f;
         private const float HitDuration = 0.14f;
         private const float HitDistance = 0.12f;
+        private const float RepairDuration = 0.24f;
         private const float DefeatDuration = 0.36f;
         private const float DefeatSinkDistance = 0.35f;
         private static readonly Vector3 SelectionCenter = new Vector3(0f, 0.75f, 0f);
         private static readonly Vector3 SelectionSize = new Vector3(1.1f, 1.5f, 1.1f);
         private static readonly Color DefeatColor = new Color(1f, 0.18f, 0.12f, 1f);
+        private static readonly Color RepairColor = new Color(0.25f, 1f, 0.72f, 1f);
 
         private PathfinderRuntimeState _state;
         private Action _onSelected;
@@ -35,12 +37,15 @@ namespace Bastion.Runtime.Enemies
         private Vector3 _damagePeakOffset;
         private float _damageElapsed;
         private bool _isDamagePlaying;
+        private float _repairElapsed;
+        private bool _isRepairPlaying;
         private float _defeatElapsed;
         private bool _isDefeatPlaying;
         private Action _defeatCompleted;
 
         internal bool IsAttackPlaying => _isAttackPlaying;
         internal bool IsDamagePlaying => _isDamagePlaying;
+        internal bool IsRepairPlaying => _isRepairPlaying;
         internal bool IsDefeatPlaying => _isDefeatPlaying;
 
         public void Bind(PathfinderRuntimeState state, float worldY, Action onSelected = null)
@@ -93,6 +98,7 @@ namespace Bastion.Runtime.Enemies
             if (_isDefeatPlaying)
                 return;
 
+            CancelRepairFeedback();
             Vector3 direction = new Vector3(
                 worldRecoilDirection.x, 0f, worldRecoilDirection.z);
             if (direction.sqrMagnitude > 0f)
@@ -105,6 +111,17 @@ namespace Bastion.Runtime.Enemies
 
             _damageElapsed = 0f;
             _isDamagePlaying = true;
+        }
+
+        public void PresentRepair()
+        {
+            if (_visualRoot == null || _isDefeatPlaying || _isDamagePlaying)
+                return;
+
+            _colorState?.Restore();
+            _colorState?.CaptureRestartState();
+            _repairElapsed = 0f;
+            _isRepairPlaying = true;
         }
 
         public void PlayDefeat(Action onCompleted)
@@ -135,6 +152,7 @@ namespace Bastion.Runtime.Enemies
 
             UpdateAttackOffset();
             UpdateDamageOffset();
+            UpdateRepairFeedback();
 
             if (_visualRoot != null)
                 _visualRoot.localPosition =
@@ -199,6 +217,32 @@ namespace Bastion.Runtime.Enemies
             }
         }
 
+        private void UpdateRepairFeedback()
+        {
+            if (!_isRepairPlaying)
+                return;
+
+            _repairElapsed += Time.unscaledDeltaTime;
+            float halfDuration = RepairDuration * 0.5f;
+            if (_repairElapsed >= RepairDuration)
+            {
+                _repairElapsed = 0f;
+                _isRepairPlaying = false;
+                _colorState?.Restore();
+                return;
+            }
+
+            if (_repairElapsed <= halfDuration)
+            {
+                _colorState?.LerpRestartTo(RepairColor, _repairElapsed / halfDuration);
+            }
+            else
+            {
+                _colorState?.LerpTargetToOriginal(RepairColor,
+                    (_repairElapsed - halfDuration) / halfDuration);
+            }
+        }
+
         private void UpdateDefeat()
         {
             _defeatElapsed += Time.unscaledDeltaTime;
@@ -257,6 +301,18 @@ namespace Bastion.Runtime.Enemies
             _damagePeakOffset = Vector3.zero;
             _damageElapsed = 0f;
             _isDamagePlaying = false;
+            _repairElapsed = 0f;
+            _isRepairPlaying = false;
+        }
+
+        private void CancelRepairFeedback()
+        {
+            if (!_isRepairPlaying)
+                return;
+
+            _colorState?.Restore();
+            _repairElapsed = 0f;
+            _isRepairPlaying = false;
         }
 
         private void RestoreVisualState()

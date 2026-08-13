@@ -153,7 +153,11 @@ namespace Bastion.Runtime.Enemies
             for (int index = 0; index < results.Count; index++)
             {
                 BattlePresentationResult result = results[index];
-                if (result.Kind == BattlePresentationResultKind.DamageResolved)
+                if (result.Kind == BattlePresentationResultKind.PathfinderSkillActivated)
+                {
+                    _pathfinderView?.PresentRepair();
+                }
+                else if (result.Kind == BattlePresentationResultKind.DamageResolved)
                 {
                     if (_pathfinderView != null)
                         _pathfinderView.PlayAttack();
