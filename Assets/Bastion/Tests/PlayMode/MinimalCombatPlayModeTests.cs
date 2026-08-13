@@ -1761,7 +1761,7 @@ namespace Bastion.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator AuthoredBattlePrototype_WestDeploymentReachesVictoryAndBlocksEnemy()
+        public IEnumerator AuthoredBattlePrototype_WestDeploymentAndRepairReachThreeWaveVictory()
         {
             const string screenshotPath = "Assets/Screenshots/phase-2f-enemy-counterattack.png";
             if (!File.Exists(screenshotPath))
@@ -1806,6 +1806,7 @@ namespace Bastion.Tests.PlayMode
             bool observedAttack = false;
             bool observedDamage = false;
             bool screenshotRequested = false;
+            bool queuedSkill = false;
             DateTime screenshotRequestUtc = DateTime.MinValue;
             float deadline = Time.realtimeSinceStartup + AuthoredOutcomeTestTimeoutSeconds;
             while (installer.Outcome == BattleOutcome.Running)
@@ -1826,6 +1827,13 @@ namespace Bastion.Tests.PlayMode
                 int currentHitPoints = session.State.Pathfinder.HitPoints;
                 bool reducedHitPoints = currentHitPoints > 0 &&
                     currentHitPoints < session.State.Pathfinder.MaxHitPoints;
+                if (!queuedSkill &&
+                    session.State.Pathfinder.IsDeployed &&
+                    session.State.Pathfinder.Skill.Lifecycle == SkillLifecycleState.Ready &&
+                    session.State.Pathfinder.HitPoints < session.State.Pathfinder.MaxHitPoints)
+                {
+                    queuedSkill = session.TryQueueSkillActivation();
+                }
                 string expectedHitPoints = "生命  " + currentHitPoints + " / " +
                     session.State.Pathfinder.MaxHitPoints;
                 if (observedAttack && observedDamage && operatorDetail.gameObject.activeSelf &&
@@ -1848,6 +1856,8 @@ namespace Bastion.Tests.PlayMode
                 $"spawned {session?.State.SpawnedEnemyCount}, settled {session?.State.SettledEnemyCount}.");
             Assert.That(installer.ObservedBlockedEnemy, Is.True);
             Assert.That(installer.Life, Is.GreaterThan(0));
+            Assert.That(session.State.SettledEnemyCount, Is.EqualTo(7));
+            Assert.That(session.State.SpawnedEnemyCount, Is.EqualTo(7));
             Assert.That(observedAttack, Is.True);
             Assert.That(observedDamage, Is.True);
             Assert.That(session.State.Pathfinder.HitPoints, Is.GreaterThan(0));
@@ -1920,6 +1930,17 @@ namespace Bastion.Tests.PlayMode
             Assert.That(Object.FindObjectOfType<BattleRunner>(), Is.SameAs(runner));
             Assert.That(runner.IsPaused, Is.False);
             Assert.That(runner.CurrentScale, Is.EqualTo(BattleTimeScale.Normal));
+
+            BattleSession newSession = GetField<BattleSession>(
+                Object.FindObjectOfType<BattlePrototypeInstaller>(), "_session");
+            Assert.That(newSession.State.WavePhase, Is.EqualTo(WavePhase.Preparing));
+            Assert.That(newSession.State.CurrentWaveIndex, Is.Zero);
+            Assert.That(newSession.State.RemainingPhaseTicks, Is.InRange(1, 90));
+            Assert.That(newSession.State.CurrentWaveSpawnedCount, Is.Zero);
+            Assert.That(newSession.State.CurrentWaveSettledCount, Is.Zero);
+            Assert.That(newSession.State.SpawnedEnemyCount, Is.Zero);
+            Assert.That(newSession.State.SettledEnemyCount, Is.Zero);
+
             foreach (EnemyView oldView in oldEnemyViews)
                 Assert.That(oldView == null, Is.True, "Old enemy View must be destroyed.");
             if (oldPathfinder != null)
@@ -1972,6 +1993,11 @@ namespace Bastion.Tests.PlayMode
             Assert.That(installer.Outcome, Is.EqualTo(expected),
                 $"Runner tick {runner?.CurrentTick}, session tick {session?.State.CurrentTick}, " +
                 $"paused {runner?.IsPaused}, scale {runner?.CurrentScale}, life {session?.State.Life}, " +
+                $"phase {session?.State.WavePhase}, wave {session?.State.CurrentWaveIndex}, " +
+                $"remaining {session?.State.RemainingPhaseTicks}, " +
+                $"waveSpawned {session?.State.CurrentWaveSpawnedCount}, " +
+                $"waveSettled {session?.State.CurrentWaveSettledCount}, " +
+                $"nextSpawn {session?.State.NextWaveSpawnTick?.ToString() ?? "none"}, " +
                 $"spawned {session?.State.SpawnedEnemyCount}, settled {session?.State.SettledEnemyCount}.");
         }
 

@@ -933,6 +933,11 @@ namespace Bastion.Tests.PlayMode
                 $"hp={pathfinder.HitPoints}/{pathfinder.MaxHitPoints}, " +
                 $"skill={pathfinder.Skill.Lifecycle}, energy={pathfinder.Skill.Energy}, " +
                 $"remainingTicks={pathfinder.Skill.RemainingActiveTicks}, " +
+                $"phase={session.State.WavePhase}, wave={session.State.CurrentWaveIndex}, " +
+                $"remaining={session.State.RemainingPhaseTicks}, " +
+                $"waveSpawned={session.State.CurrentWaveSpawnedCount}, " +
+                $"waveSettled={session.State.CurrentWaveSettledCount}, " +
+                $"nextSpawn={session.State.NextWaveSpawnTick?.ToString() ?? "none"}, " +
                 $"spawned={session.State.SpawnedEnemyCount}, settled={session.State.SettledEnemyCount}, " +
                 $"outcome={session.State.Outcome}";
         }

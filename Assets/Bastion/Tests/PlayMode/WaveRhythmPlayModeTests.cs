@@ -1,12 +1,22 @@
 using System;
+using System.Collections;
+using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Reflection;
+using Bastion.Core.Grid;
 using Bastion.Core.Math;
+using Bastion.Core.Time;
 using Bastion.Gameplay.Battle;
+using Bastion.Gameplay.Enemies;
 using Bastion.Gameplay.Pathing;
 using Bastion.Runtime.Battle;
+using Bastion.Runtime.Bootstrap;
+using Bastion.Runtime.Enemies;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
 using UnityEngine.UI;
 using Object = UnityEngine.Object;
 
@@ -132,6 +142,221 @@ namespace Bastion.Tests.PlayMode
             }
         }
 
+        [UnityTest]
+        public IEnumerator Pause_FreezesWaveTickCountdownCpAndSkillThenResumeContinues()
+        {
+            using (RunnerFixture fixture = CreateRunnerFixture())
+            {
+                Assert.That(fixture.Session.TryQueueDeploy(
+                    fixture.Session.Rules.DeploymentCell, GridDirection.West), Is.True);
+                yield return fixture.WaitUntil(() => fixture.Session.State.CurrentTick >= 5);
+                Assert.That(fixture.Session.State.Pathfinder.IsDeployed, Is.True);
+                Assert.That(fixture.Session.State.Pathfinder.Skill.Energy, Is.GreaterThan(0));
+                fixture.Runner.SetPaused(true);
+                long pausedTick = fixture.Session.State.CurrentTick;
+                int pausedCountdown = fixture.Session.State.RemainingPhaseTicks;
+                int pausedCp = fixture.Session.State.CommandPoints;
+                SkillLifecycleState pausedSkill = fixture.Session.State.Pathfinder.Skill.Lifecycle;
+                int pausedEnergy = fixture.Session.State.Pathfinder.Skill.Energy;
+                int pausedDuration = fixture.Session.State.Pathfinder.Skill.RemainingActiveTicks;
+                yield return new WaitForSecondsRealtime(0.1f);
+                Assert.That(fixture.Session.State.CurrentTick, Is.EqualTo(pausedTick));
+                Assert.That(fixture.Session.State.RemainingPhaseTicks, Is.EqualTo(pausedCountdown));
+                Assert.That(fixture.Session.State.CommandPoints, Is.EqualTo(pausedCp));
+                Assert.That(fixture.Session.State.Pathfinder.Skill.Lifecycle, Is.EqualTo(pausedSkill));
+                Assert.That(fixture.Session.State.Pathfinder.Skill.Energy, Is.EqualTo(pausedEnergy));
+                Assert.That(fixture.Session.State.Pathfinder.Skill.RemainingActiveTicks,
+                    Is.EqualTo(pausedDuration));
+
+                fixture.Runner.SetPaused(false);
+                yield return fixture.WaitUntil(() => fixture.Session.State.CurrentTick > pausedTick);
+                Assert.That(fixture.Session.State.RemainingPhaseTicks,
+                    Is.LessThan(pausedCountdown));
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator Normal_StartsFirstWaveOnTheNinetiethBattleTick() =>
+            AssertFirstWaveStartsOnTickNinety(BattleTimeScale.Normal);
+
+        [UnityTest]
+        public IEnumerator Fast_StartsFirstWaveOnTheNinetiethBattleTick() =>
+            AssertFirstWaveStartsOnTickNinety(BattleTimeScale.Fast);
+
+        private static RunnerFixture CreateRunnerFixture()
+        {
+            var root = new GameObject("WaveRunnerFixture");
+            BattleRunner runner = root.AddComponent<BattleRunner>();
+            runner.Initialize(30);
+            return new RunnerFixture(root, runner, new BattleSession(CreateRules()));
+        }
+
+        private static IEnumerator AssertFirstWaveStartsOnTickNinety(BattleTimeScale scale)
+        {
+            GameObject root = new GameObject("WaveScaleFixture");
+            BattleRunner runner = root.AddComponent<BattleRunner>();
+            runner.Initialize(30);
+            BattleSession session = new BattleSession(CreateRules());
+            long activeAtTick = -1;
+            Action<long, double> handler = (_, __) =>
+            {
+                session.Tick();
+                if (activeAtTick < 0 && session.State.WavePhase == WavePhase.Active)
+                    activeAtTick = session.State.CurrentTick;
+            };
+            runner.Tick += handler;
+            try
+            {
+                runner.SetScale(scale);
+                float deadline = Time.realtimeSinceStartup + 6f;
+                while (activeAtTick < 0 && Time.realtimeSinceStartup < deadline)
+                    yield return null;
+
+                Assert.That(activeAtTick, Is.EqualTo(90), DescribeBattle(runner, session));
+                Assert.That(session.State.CurrentWaveSpawnedCount, Is.GreaterThanOrEqualTo(1));
+            }
+            finally
+            {
+                runner.Tick -= handler;
+                Object.DestroyImmediate(root);
+            }
+        }
+
+        private static string DescribeBattle(BattleRunner runner, BattleSession session) =>
+            $"runnerTick={runner.CurrentTick}, sessionTick={session.State.CurrentTick}, " +
+            $"phase={session.State.WavePhase}, wave={session.State.CurrentWaveIndex}, " +
+            $"remaining={session.State.RemainingPhaseTicks}, " +
+            $"waveSpawned={session.State.CurrentWaveSpawnedCount}, " +
+            $"waveSettled={session.State.CurrentWaveSettledCount}, " +
+            $"nextSpawn={session.State.NextWaveSpawnTick?.ToString() ?? "none"}, " +
+            $"spawned={session.State.SpawnedEnemyCount}, " +
+            $"settled={session.State.SettledEnemyCount}, life={session.State.Life}, " +
+            $"outcome={session.State.Outcome}";
+
+        [UnityTest]
+        public IEnumerator AuthoredBootstrap_ObservesThreeWaveRhythmAndReachesVictory()
+        {
+            const string screenshotPath = "Assets/Screenshots/phase-2h-wave-rhythm.png";
+            foreach (BattlePrototypeInstaller installer in Object.FindObjectsOfType<BattlePrototypeInstaller>())
+                Object.Destroy(installer.gameObject);
+            foreach (GameBootstrap bootstrap in Object.FindObjectsOfType<GameBootstrap>())
+                Object.Destroy(bootstrap.gameObject);
+            yield return null;
+
+            SceneManager.LoadScene("Bootstrap", LoadSceneMode.Single);
+            float loadDeadline = Time.realtimeSinceStartup + 5f;
+            while ((SceneManager.GetActiveScene().name != "BattlePrototype" ||
+                    Object.FindObjectOfType<BattlePrototypeInstaller>() == null) &&
+                   Time.realtimeSinceStartup < loadDeadline)
+                yield return null;
+
+            BattlePrototypeInstaller authoredInstaller =
+                Object.FindObjectOfType<BattlePrototypeInstaller>();
+            BattleRunner runner = Object.FindObjectOfType<BattleRunner>();
+            Assert.That(SceneManager.GetActiveScene().name, Is.EqualTo("BattlePrototype"));
+            Assert.That(authoredInstaller, Is.Not.Null);
+            Assert.That(authoredInstaller.enabled, Is.True);
+            Assert.That(runner, Is.Not.Null);
+
+            BattleSession session = GetField<BattleSession>(authoredInstaller, "_session");
+            Assert.That(session, Is.Not.Null);
+            Assert.That(session.State.WavePhase, Is.EqualTo(WavePhase.Preparing));
+            bool observedPreparing = true;
+            runner.SetScale(BattleTimeScale.Fast);
+            Assert.That(authoredInstaller.TryDeployForTests(GridDirection.West), Is.True);
+
+            bool observedWave1Active = false;
+            bool observedWave2Resting = false;
+            bool observedWave2Active = false;
+            bool observedWave3Resting = false;
+            bool observedWave3Active = false;
+            bool observedCompleted = false;
+            bool queuedSkill = false;
+            bool screenshotRequested = false;
+            DateTime screenshotRequestUtc = DateTime.MinValue;
+
+            Canvas canvas = Object.FindObjectOfType<Canvas>();
+            Assert.That(canvas, Is.Not.Null);
+            Text waveTitle = canvas.transform.Find("HUD/WaveStatus/WaveTitle")?.GetComponent<Text>();
+            Text waveDetail = canvas.transform.Find("HUD/WaveStatus/WaveDetail")?.GetComponent<Text>();
+            Assert.That(waveTitle, Is.Not.Null);
+            Assert.That(waveDetail, Is.Not.Null);
+
+            float deadline = Time.realtimeSinceStartup + 45f;
+            while (session.State.Outcome == BattleOutcome.Running &&
+                   Time.realtimeSinceStartup < deadline)
+            {
+                observedWave1Active |= session.State.WavePhase == WavePhase.Active &&
+                    session.State.CurrentWaveIndex == 0;
+                observedWave2Resting |= session.State.WavePhase == WavePhase.Resting &&
+                    session.State.CurrentWaveIndex == 1;
+                observedWave2Active |= session.State.WavePhase == WavePhase.Active &&
+                    session.State.CurrentWaveIndex == 1;
+                observedWave3Resting |= session.State.WavePhase == WavePhase.Resting &&
+                    session.State.CurrentWaveIndex == 2;
+                observedWave3Active |= session.State.WavePhase == WavePhase.Active &&
+                    session.State.CurrentWaveIndex == 2;
+                observedCompleted |= session.State.WavePhase == WavePhase.Completed;
+
+                if (!queuedSkill &&
+                    session.State.Pathfinder.IsDeployed &&
+                    session.State.Pathfinder.Skill.Lifecycle == SkillLifecycleState.Ready &&
+                    session.State.Pathfinder.HitPoints < session.State.Pathfinder.MaxHitPoints)
+                {
+                    queuedSkill = session.TryQueueSkillActivation();
+                }
+
+                if (!screenshotRequested &&
+                    session.State.WavePhase == WavePhase.Resting &&
+                    session.State.CurrentWaveIndex == 1)
+                {
+                    double expectedSeconds = session.State.RemainingPhaseTicks / 30.0;
+                    string expectedTitle = "\u7b2c 2 / 3 \u6ce2";
+                    string expectedDetail = "\u4f11\u6574 " +
+                        expectedSeconds.ToString("0.0", CultureInfo.InvariantCulture) + "s";
+                    Assert.That(waveTitle.text, Is.EqualTo(expectedTitle));
+                    Assert.That(waveDetail.text, Is.EqualTo(expectedDetail));
+                    screenshotRequestUtc = DateTime.UtcNow;
+                    ScreenCapture.CaptureScreenshot(screenshotPath);
+                    screenshotRequested = true;
+                }
+
+                yield return null;
+            }
+
+            observedCompleted |= session.State.WavePhase == WavePhase.Completed;
+            Assert.That(session.State.Outcome, Is.EqualTo(BattleOutcome.Victory),
+                DescribeBattle(runner, session));
+            Assert.That(session.State.WavePhase, Is.EqualTo(WavePhase.Completed));
+            Assert.That(session.State.SpawnedEnemyCount, Is.EqualTo(7));
+            Assert.That(session.State.SettledEnemyCount, Is.EqualTo(7));
+            Assert.That(observedWave1Active, Is.True);
+            Assert.That(observedWave2Resting, Is.True);
+            Assert.That(observedWave2Active, Is.True);
+            Assert.That(observedWave3Resting, Is.True);
+            Assert.That(observedWave3Active, Is.True);
+            Assert.That(observedCompleted, Is.True);
+            Assert.That(screenshotRequested, Is.True);
+
+            float screenshotDeadline = Time.realtimeSinceStartup + 3f;
+            while ((!File.Exists(screenshotPath) ||
+                    File.GetLastWriteTimeUtc(screenshotPath) < screenshotRequestUtc) &&
+                   Time.realtimeSinceStartup < screenshotDeadline)
+                yield return null;
+            Assert.That(File.Exists(screenshotPath), Is.True);
+            Assert.That(File.GetLastWriteTimeUtc(screenshotPath),
+                Is.GreaterThanOrEqualTo(screenshotRequestUtc));
+
+            Object.Destroy(authoredInstaller.gameObject);
+            GameBootstrap cleanupBootstrap = Object.FindObjectOfType<GameBootstrap>();
+            if (cleanupBootstrap != null) Object.Destroy(cleanupBootstrap.gameObject);
+            yield return null;
+        }
+
+        private static T GetField<T>(BattlePrototypeInstaller installer, string name) =>
+            (T)typeof(BattlePrototypeInstaller).GetField(name,
+                BindingFlags.Instance | BindingFlags.NonPublic).GetValue(installer);
+
         private static HudFixture CreateHudFixture()
         {
             GameObject root = new GameObject("WaveHudFixture");
@@ -253,6 +478,39 @@ namespace Bastion.Tests.PlayMode
                 "Refresh", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(Hud, null);
 
             public void Dispose() => Object.DestroyImmediate(Root);
+        }
+
+        private sealed class RunnerFixture : IDisposable
+        {
+            private readonly Action<long, double> _tickHandler;
+
+            public RunnerFixture(GameObject root, BattleRunner runner, BattleSession session)
+            {
+                Root = root;
+                Runner = runner;
+                Session = session;
+                _tickHandler = (_, __) => Session.Tick();
+                Runner.Tick += _tickHandler;
+            }
+
+            public GameObject Root { get; }
+            public BattleRunner Runner { get; }
+            public BattleSession Session { get; }
+
+            public IEnumerator WaitUntil(Func<bool> condition)
+            {
+                float deadline = Time.realtimeSinceStartup + 5f;
+                while (!condition() && Time.realtimeSinceStartup < deadline)
+                    yield return null;
+
+                Assert.That(condition(), Is.True, DescribeBattle(Runner, Session));
+            }
+
+            public void Dispose()
+            {
+                Runner.Tick -= _tickHandler;
+                Object.DestroyImmediate(Root);
+            }
         }
     }
 }
