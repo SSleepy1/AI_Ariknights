@@ -99,8 +99,6 @@ namespace Bastion.Tests.PlayMode
                 session.State.Pathfinder.TakeDamage(10);
                 fixture.Hud.ToggleOperatorDetail();
                 Refresh(fixture.Hud);
-                fixture.SkillButton.onClick.Invoke();
-                Assert.That(session.HasPendingSkillActivation, Is.True);
 
                 controls.Bind(runner, session, fixture.Hud.SetInteractionEnabled, () => false);
                 GetField<Button>(controls, "pauseButton").onClick.Invoke();
@@ -108,6 +106,18 @@ namespace Bastion.Tests.PlayMode
                 Assert.That(runner.IsPaused, Is.True);
                 Assert.That(fixture.OperatorDetail.activeSelf, Is.False);
                 Assert.That(fixture.SkillButton.interactable, Is.False);
+                fixture.SkillButton.onClick.Invoke();
+                Assert.That(session.HasPendingSkillActivation, Is.False);
+
+                GetField<Button>(controls, "resumeButton").onClick.Invoke();
+                Assert.That(runner.IsPaused, Is.False);
+                fixture.Hud.ToggleOperatorDetail();
+                Refresh(fixture.Hud);
+                fixture.SkillButton.onClick.Invoke();
+                Assert.That(session.HasPendingSkillActivation, Is.True);
+
+                GetField<Button>(controls, "pauseButton").onClick.Invoke();
+                Assert.That(runner.IsPaused, Is.True);
                 int hpBeforeResume = session.State.Pathfinder.HitPoints;
                 Assert.That(session.HasPendingSkillActivation, Is.True);
                 Assert.That(session.State.Pathfinder.HitPoints, Is.EqualTo(hpBeforeResume));

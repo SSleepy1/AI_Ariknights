@@ -177,6 +177,26 @@ namespace Bastion.Tests.EditMode.Battle
         }
 
         [Test]
+        public void OverhealingIsDiscardedAndLaterDamageReceivesOnlyTheNextTickAmount()
+        {
+            BattleSession session = DeployAndCharge(150);
+            session.State.Pathfinder.TakeDamage(1);
+            Assert.That(session.TryQueueSkillActivation(), Is.True);
+
+            session.Tick();
+            Assert.That(session.State.Pathfinder.HitPoints,
+                Is.EqualTo(session.State.Pathfinder.MaxHitPoints));
+
+            session.State.Pathfinder.TakeDamage(10);
+            int hitPointsBeforeNextTick = session.State.Pathfinder.HitPoints;
+            session.Tick();
+
+            Assert.That(session.State.Pathfinder.HitPoints - hitPointsBeforeNextTick,
+                Is.EqualTo(2));
+            Assert.That(session.State.Pathfinder.Skill.RemainingActiveTicks, Is.EqualTo(88));
+        }
+
+        [Test]
         public void RetreatAndDefeatResetSkillStateAndTerminalTickDoesNotAdvanceIt()
         {
             BattleSession session = DeployAndCharge(150);
@@ -208,6 +228,55 @@ namespace Bastion.Tests.EditMode.Battle
             Assert.That(session.State.Pathfinder.Skill.Lifecycle, Is.EqualTo(terminalLifecycle));
         }
 
+        [Test]
+        public void RetreatDefeatRedeployAndNewSessionClearAllSkillRuntimeState()
+        {
+            BattleSession retreatSession = DeployAndCharge(150);
+            retreatSession.State.Pathfinder.TakeDamage(20);
+            Assert.That(retreatSession.TryQueueSkillActivation(), Is.True);
+            retreatSession.Tick();
+            Assert.That(retreatSession.State.Pathfinder.Skill.RemainingActiveTicks,
+                Is.GreaterThan(0));
+            Assert.That(retreatSession.State.Pathfinder.Skill.HealingRemainder,
+                Is.GreaterThan(0));
+
+            Assert.That(retreatSession.TryQueueRetreat(), Is.True);
+            retreatSession.Tick();
+            AssertSkillUnavailableAndCleared(retreatSession);
+
+            retreatSession.State.CommandPoints = retreatSession.State.Pathfinder.NextDeploymentCost;
+            Assert.That(retreatSession.TryQueueDeploy(
+                retreatSession.Rules.DeploymentCell, GridDirection.West), Is.True);
+            retreatSession.Tick();
+            Assert.That(retreatSession.State.Pathfinder.Skill.Lifecycle,
+                Is.EqualTo(SkillLifecycleState.Charging));
+            Assert.That(retreatSession.State.Pathfinder.Skill.Energy, Is.EqualTo(1));
+            Assert.That(retreatSession.State.Pathfinder.Skill.RemainingActiveTicks, Is.Zero);
+            Assert.That(retreatSession.State.Pathfinder.Skill.HealingRemainder, Is.Zero);
+
+            BattleSession defeatSession = DeployAndCharge(150);
+            defeatSession.State.Pathfinder.TakeDamage(20);
+            Assert.That(defeatSession.TryQueueSkillActivation(), Is.True);
+            defeatSession.Tick();
+            Assert.That(defeatSession.State.Pathfinder.Skill.RemainingActiveTicks,
+                Is.GreaterThan(0));
+            Assert.That(defeatSession.State.Pathfinder.Skill.HealingRemainder,
+                Is.GreaterThan(0));
+            BattleEnemy enemy = defeatSession.SpawnEnemyForTests();
+            defeatSession.SetProgressForTests(
+                enemy.Sequence, defeatSession.Rules.DeploymentNodeIndex, 0.0);
+            defeatSession.BlockForTests(enemy.Sequence);
+            enemy.NextAttackTick = defeatSession.State.CurrentTick + 1;
+            defeatSession.State.Pathfinder.TakeDamage(
+                defeatSession.State.Pathfinder.HitPoints - 1);
+            defeatSession.Tick();
+            Assert.That(defeatSession.State.Pathfinder.IsDefeated, Is.True);
+            AssertSkillUnavailableAndCleared(defeatSession);
+
+            BattleSession newSession = CreateSession();
+            AssertSkillUnavailableAndCleared(newSession);
+        }
+
         private static BattleSession DeployAndCharge(int ticks)
         {
             BattleSession session = CreateSession();
@@ -233,6 +302,16 @@ namespace Bastion.Tests.EditMode.Battle
         {
             return new SkillDefinition(id, displayName, chargeMode, triggerMode, effectType,
                 chargeTicks, activeTicks, totalHealing);
+        }
+
+        private static void AssertSkillUnavailableAndCleared(BattleSession session)
+        {
+            Assert.That(session.HasPendingSkillActivation, Is.False);
+            Assert.That(session.State.Pathfinder.Skill.Lifecycle,
+                Is.EqualTo(SkillLifecycleState.Unavailable));
+            Assert.That(session.State.Pathfinder.Skill.Energy, Is.Zero);
+            Assert.That(session.State.Pathfinder.Skill.RemainingActiveTicks, Is.Zero);
+            Assert.That(session.State.Pathfinder.Skill.HealingRemainder, Is.Zero);
         }
 
         private static BattleSession CreateSession()

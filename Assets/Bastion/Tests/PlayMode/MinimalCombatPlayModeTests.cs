@@ -1405,6 +1405,58 @@ namespace Bastion.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator Installer_DisablesItselfWhenAnyEmergencyRepairHudReferenceIsMissing()
+        {
+            string[] requiredSkillReferences =
+            {
+                "detailSkillNameLabel",
+                "detailSkillStatusLabel",
+                "detailSkillProgressFill",
+                "detailSkillButton"
+            };
+
+            foreach (string missingReference in requiredSkillReferences)
+            {
+                LogAssert.Expect(LogType.Error,
+                    "BattlePrototypeInstaller requires configured deployment input and HUD references.");
+                GameObject runnerObject = new GameObject("Runner_" + missingReference);
+                runnerObject.AddComponent<BattleRunner>().Initialize();
+                GameObject installerObject = new GameObject("Installer_" + missingReference);
+                installerObject.SetActive(false);
+                BattlePrototypeInstaller installer =
+                    installerObject.AddComponent<BattlePrototypeInstaller>();
+                Transform enemyRoot = new GameObject("EnemyRoot").transform;
+                enemyRoot.SetParent(installerObject.transform, false);
+                Transform agentRoot = new GameObject("AgentRoot").transform;
+                agentRoot.SetParent(installerObject.transform, false);
+                GameObject drifterPrefab = new GameObject("DrifterPrefab");
+                drifterPrefab.transform.SetParent(installerObject.transform, false);
+                GameObject pathfinderPrefab = new GameObject("PathfinderPrefab");
+                pathfinderPrefab.transform.SetParent(installerObject.transform, false);
+                SetField(installer, "enemyRoot", enemyRoot);
+                SetField(installer, "agentRoot", agentRoot);
+                SetField(installer, "drifterPrefab", drifterPrefab);
+                SetField(installer, "pathfinderPrefab", pathfinderPrefab);
+                GameObject ui = ConfigureInstallerUi(installer);
+                BattleHudPresenter hud = ui.GetComponent<BattleHudPresenter>();
+                Assert.That(hud.IsConfigured, Is.True,
+                    $"Fixture must start configured before removing {missingReference}.");
+                SetField<UnityEngine.Object>(hud, missingReference, null);
+                Assert.That(hud.IsConfigured, Is.False, missingReference);
+
+                ui.SetActive(true);
+                installerObject.SetActive(true);
+                yield return null;
+
+                Assert.That(installer.enabled, Is.False, missingReference);
+                Object.Destroy(installerObject);
+                Object.Destroy(runnerObject);
+                Object.Destroy(ui);
+                yield return null;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator UnconfiguredCombatUiComponentsRemainSafeWhenEnabled()
         {
             GameObject inputObject = new GameObject("UnconfiguredInput");
