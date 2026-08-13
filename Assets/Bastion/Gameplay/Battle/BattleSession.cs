@@ -190,7 +190,7 @@ namespace Bastion.Gameplay.Battle
         private void SpawnScheduledEnemy()
         {
             while (State.SpawnedEnemyCount < Rules.EnemyCount &&
-                State.CurrentTick >= 1L + State.SpawnedEnemyCount * Rules.SpawnIntervalTicks)
+                State.CurrentTick >= 1L + State.SpawnedEnemyCount * Rules.Waves[0].SpawnIntervalTicks)
             {
                 int sequence = State.SpawnedEnemyCount;
                 var runtimeState = new EnemyRuntimeState(Rules.Path, Rules.EnemyMoveSpeed);
