@@ -53,6 +53,43 @@ namespace Bastion.Tests.EditMode.Battle
         }
 
         [Test]
+        public void ValidatePathfinderPrefabRejectsMissingPersistentRepairEffect()
+        {
+            var incompletePrefab = new GameObject("IncompletePathfinder");
+            new GameObject("VisualRoot").transform.SetParent(
+                incompletePrefab.transform, false);
+            incompletePrefab.AddComponent<PathfinderView>();
+            try
+            {
+                TargetInvocationException exception =
+                    Assert.Throws<TargetInvocationException>(() =>
+                        InvokeBuilderMethod(
+                            "ValidatePathfinderPrefab", incompletePrefab));
+
+                Assert.That(exception.InnerException,
+                    Is.TypeOf<InvalidOperationException>());
+                StringAssert.Contains(
+                    "persistent repair effect",
+                    exception.InnerException.Message.ToLowerInvariant());
+            }
+            finally
+            {
+                Object.DestroyImmediate(incompletePrefab);
+            }
+        }
+
+        [Test]
+        public void ValidatePathfinderPrefabAcceptsGeneratedContract()
+        {
+            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(
+                "Assets/Bastion/Art/Prefabs/Prototype/PFB_Agent_Pathfinder.prefab");
+            Assert.That(prefab, Is.Not.Null);
+
+            Assert.DoesNotThrow(() =>
+                InvokeBuilderMethod("ValidatePathfinderPrefab", prefab));
+        }
+
+        [Test]
         public void PopulateBattlePrototype_Twice_PreservesUniqueBattleHudContract()
         {
             Scene originalActiveScene = SceneManager.GetActiveScene();

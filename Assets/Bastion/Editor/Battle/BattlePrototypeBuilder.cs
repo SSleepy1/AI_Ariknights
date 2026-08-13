@@ -126,11 +126,45 @@ namespace Bastion.Editor.Battle
             RequireAsset<SceneAsset>(BootstrapPath);
             GameObject drifterPrefab = RequireAsset<GameObject>(DrifterPrefabPath);
             GameObject pathfinderPrefab = RequireAsset<GameObject>(PathfinderPrefabPath);
+            ValidatePathfinderPrefab(pathfinderPrefab);
 
             ValidateArtReview();
             ValidateBootstrap();
             ValidateInstallerProperties();
             return (drifterPrefab, pathfinderPrefab);
+        }
+
+        private static void ValidatePathfinderPrefab(GameObject prefab)
+        {
+            if (prefab == null)
+                throw new ArgumentNullException(nameof(prefab));
+
+            PathfinderView pathfinderView = prefab.GetComponent<PathfinderView>();
+            PathfinderRepairEffectView repairEffect =
+                prefab.GetComponent<PathfinderRepairEffectView>();
+            Transform visualRoot = FindDirectChild(prefab.transform, "VisualRoot");
+            Transform repairEffectRoot =
+                FindDirectChild(prefab.transform, "RepairEffectRoot");
+            if (pathfinderView == null ||
+                repairEffect == null ||
+                visualRoot == null ||
+                repairEffectRoot == null ||
+                !repairEffect.IsConfigured)
+            {
+                throw new InvalidOperationException(
+                    "Pathfinder prefab requires a complete persistent repair effect contract.");
+            }
+        }
+
+        private static Transform FindDirectChild(Transform parent, string name)
+        {
+            foreach (Transform child in parent)
+            {
+                if (child.name == name)
+                    return child;
+            }
+
+            return null;
         }
 
         private static void ValidateArtReview()
