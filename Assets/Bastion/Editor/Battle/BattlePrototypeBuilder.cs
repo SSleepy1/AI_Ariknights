@@ -351,8 +351,48 @@ namespace Bastion.Editor.Battle
             statusBar.sizeDelta = new Vector2(396f, 84f);
             Text life = CreateStatusCell("Life", statusBar, 0f, 136f, "生命", "3",
                 new Color(0.32f, 0.84f, 0.88f, 1f));
-            Text progress = CreateStatusCell("Enemies", statusBar, 138f, 258f, "敌人", "0 / 5",
+            Text progress = CreateStatusCell("Enemies", statusBar, 138f, 258f, "敌人", "0 / 7",
                 new Color(1f, 0.55f, 0.2f, 1f));
+
+            GameObject waveStatusObject = new GameObject(
+                "WaveStatus", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            waveStatusObject.transform.SetParent(hudRoot, false);
+            RectTransform waveStatus = waveStatusObject.GetComponent<RectTransform>();
+            waveStatus.anchorMin = new Vector2(0.5f, 1f);
+            waveStatus.anchorMax = new Vector2(0.5f, 1f);
+            waveStatus.pivot = new Vector2(0.5f, 1f);
+            waveStatus.anchoredPosition = new Vector2(0f, -24f);
+            waveStatus.sizeDelta = new Vector2(440f, 80f);
+            waveStatusObject.GetComponent<Image>().color = new Color(0.067f, 0.078f, 0.09f, 0.94f);
+
+            Text waveTitle = CreateText(
+                "WaveTitle", waveStatus, "\u7b2c 1 / 3 \u6ce2", new Vector2(18f, -10f));
+            waveTitle.fontSize = 20;
+            waveTitle.rectTransform.sizeDelta = new Vector2(180f, 28f);
+
+            Text waveDetail = CreateText(
+                "WaveDetail", waveStatus, "\u51c6\u5907 3.0s", new Vector2(242f, -10f));
+            waveDetail.fontSize = 17;
+            waveDetail.alignment = TextAnchor.UpperRight;
+            waveDetail.rectTransform.sizeDelta = new Vector2(180f, 28f);
+
+            Image[] waveSegments = new Image[3];
+            for (int index = 0; index < waveSegments.Length; index++)
+            {
+                GameObject segment = new GameObject("WaveSegment_" + (index + 1),
+                    typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+                segment.transform.SetParent(waveStatus, false);
+                RectTransform segmentRect = segment.GetComponent<RectTransform>();
+                segmentRect.anchorMin = new Vector2(0f, 1f);
+                segmentRect.anchorMax = new Vector2(0f, 1f);
+                segmentRect.pivot = new Vector2(0f, 1f);
+                segmentRect.anchoredPosition = new Vector2(18f + index * 136f, -56f);
+                segmentRect.sizeDelta = new Vector2(132f, 8f);
+                waveSegments[index] = segment.GetComponent<Image>();
+                waveSegments[index].color = index == 0
+                    ? new Color(1f, 0.55f, 0.2f, 1f)
+                    : new Color(0.24f, 0.27f, 0.30f, 1f);
+            }
 
             Button dismiss = CreateButton("DetailDismissLayer", hudRoot, Vector2.zero,
                 Vector2.zero, string.Empty);
@@ -447,6 +487,9 @@ namespace Bastion.Editor.Battle
             SetObjectReference(hudObject, "detailSkillStatusLabel", detailSkillStatus);
             SetObjectReference(hudObject, "detailSkillProgressFill", detailSkillProgressFill);
             SetObjectReference(hudObject, "detailSkillButton", detailSkillButton);
+            SetObjectReference(hudObject, "waveTitleLabel", waveTitle);
+            SetObjectReference(hudObject, "waveDetailLabel", waveDetail);
+            SetObjectReferenceArray(hudObject, "waveSegments", waveSegments);
             hudObject.ApplyModifiedPropertiesWithoutUndo();
 
             var controlsObject = new SerializedObject(controls);

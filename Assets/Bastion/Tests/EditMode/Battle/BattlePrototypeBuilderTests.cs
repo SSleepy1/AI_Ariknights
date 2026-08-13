@@ -265,6 +265,47 @@ namespace Bastion.Tests.EditMode.Battle
                     Is.SameAs(detailHitPoints));
                 Assert.That(presenter.FindProperty("detailHitPointsFill").objectReferenceValue,
                     Is.SameAs(detailHitPointsFill));
+
+                Transform waveStatus = hudRoot.Find("WaveStatus");
+                Assert.That(waveStatus, Is.Not.Null);
+                Assert.That(hudRoot.Cast<Transform>().Count(child => child.name == "WaveStatus"),
+                    Is.EqualTo(1));
+
+                RectTransform waveRect = waveStatus.GetComponent<RectTransform>();
+                Assert.That(waveRect.anchorMin, Is.EqualTo(new Vector2(0.5f, 1f)));
+                Assert.That(waveRect.anchorMax, Is.EqualTo(new Vector2(0.5f, 1f)));
+                Assert.That(waveRect.pivot, Is.EqualTo(new Vector2(0.5f, 1f)));
+                Assert.That(waveRect.anchoredPosition, Is.EqualTo(new Vector2(0f, -24f)));
+                Assert.That(waveRect.sizeDelta, Is.EqualTo(new Vector2(440f, 80f)));
+
+                Text waveTitle = waveStatus.Find("WaveTitle").GetComponent<Text>();
+                Text waveDetail = waveStatus.Find("WaveDetail").GetComponent<Text>();
+                Image[] waveSegments = Enumerable.Range(1, 3)
+                    .Select(index => waveStatus.Find("WaveSegment_" + index).GetComponent<Image>())
+                    .ToArray();
+                Assert.That(waveTitle.text, Is.EqualTo("\u7b2c 1 / 3 \u6ce2"));
+                Assert.That(waveDetail.text, Is.EqualTo("\u51c6\u5907 3.0s"));
+                Assert.That(waveSegments.Distinct().Count(), Is.EqualTo(3));
+
+                Assert.That(presenter.FindProperty("waveTitleLabel").objectReferenceValue,
+                    Is.SameAs(waveTitle));
+                Assert.That(presenter.FindProperty("waveDetailLabel").objectReferenceValue,
+                    Is.SameAs(waveDetail));
+                SerializedProperty waveSegmentsProperty = presenter.FindProperty("waveSegments");
+                Assert.That(waveSegmentsProperty.arraySize, Is.EqualTo(3));
+                for (int index = 0; index < 3; index++)
+                    Assert.That(waveSegmentsProperty.GetArrayElementAtIndex(index).objectReferenceValue,
+                        Is.SameAs(waveSegments[index]));
+
+                string fontPath = "Assets/Bastion/UI/Fonts/SourceHanSansCN-Medium.otf";
+                Assert.That(AssetDatabase.GetAssetPath(waveTitle.font), Is.EqualTo(fontPath));
+                Assert.That(AssetDatabase.GetAssetPath(waveDetail.font), Is.EqualTo(fontPath));
+
+                Assert.That(GetWorldRect(waveRect).Overlaps(GetWorldRect(
+                    hudRoot.Find("BattleControls").GetComponent<RectTransform>())), Is.False);
+                Assert.That(GetWorldRect(waveRect).Overlaps(GetWorldRect(
+                    hudRoot.Find("StatusBar").GetComponent<RectTransform>())), Is.False);
+
                 Assert.That(SceneManager.GetActiveScene(), Is.EqualTo(originalActiveScene));
                 Assert.That(originalActiveScene.GetRootGameObjects(), Is.EqualTo(originalRootObjects));
                 Assert.That(originalActiveScene.isDirty, Is.EqualTo(originalSceneWasDirty));
@@ -438,6 +479,26 @@ namespace Bastion.Tests.EditMode.Battle
                     Is.SameAs(detailSkillProgressFill));
                 Assert.That(hud.FindProperty("detailSkillButton").objectReferenceValue,
                     Is.SameAs(detailSkillButton));
+
+                Transform waveStatus = hudRoot.Find("WaveStatus");
+                Assert.That(waveStatus, Is.Not.Null);
+                Text waveTitle = waveStatus.Find("WaveTitle").GetComponent<Text>();
+                Text waveDetail = waveStatus.Find("WaveDetail").GetComponent<Text>();
+                Image[] waveSegments = Enumerable.Range(1, 3)
+                    .Select(index => waveStatus.Find("WaveSegment_" + index).GetComponent<Image>())
+                    .ToArray();
+                Assert.That(waveTitle.text, Is.EqualTo("\u7b2c 1 / 3 \u6ce2"));
+                Assert.That(waveDetail.text, Is.EqualTo("\u51c6\u5907 3.0s"));
+                Assert.That(waveSegments.Distinct().Count(), Is.EqualTo(3));
+                Assert.That(hud.FindProperty("waveTitleLabel").objectReferenceValue,
+                    Is.SameAs(waveTitle));
+                Assert.That(hud.FindProperty("waveDetailLabel").objectReferenceValue,
+                    Is.SameAs(waveDetail));
+                SerializedProperty waveSegmentsProperty = hud.FindProperty("waveSegments");
+                Assert.That(waveSegmentsProperty.arraySize, Is.EqualTo(3));
+                for (int index = 0; index < 3; index++)
+                    Assert.That(waveSegmentsProperty.GetArrayElementAtIndex(index).objectReferenceValue,
+                        Is.SameAs(waveSegments[index]));
             }
             finally
             {
@@ -735,6 +796,13 @@ namespace Bastion.Tests.EditMode.Battle
                 Assert.That(property, Is.Not.Null, propertyName);
                 Assert.That(property.objectReferenceValue, Is.Not.Null, propertyName);
             }
+        }
+
+        private static Rect GetWorldRect(RectTransform rect)
+        {
+            var corners = new Vector3[4];
+            rect.GetWorldCorners(corners);
+            return Rect.MinMaxRect(corners[0].x, corners[0].y, corners[2].x, corners[2].y);
         }
 
         private static void AssertCornerAndModalBounds(

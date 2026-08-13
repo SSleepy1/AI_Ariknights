@@ -1156,7 +1156,7 @@ namespace Bastion.Tests.PlayMode
             BattleSession session = CreateSession();
             Assert.That(session.TryQueueDeploy(session.Rules.DeploymentCell, GridDirection.West), Is.True);
             session.Tick();
-            BattleEnemy target = session.State.Enemies[0];
+            BattleEnemy target = session.SpawnEnemyForTests();
             session.SetProgressForTests(target.Sequence, session.Rules.DeploymentNodeIndex, 0.0);
             session.BlockForTests(target.Sequence);
 
@@ -1209,7 +1209,7 @@ namespace Bastion.Tests.PlayMode
             Assert.That(session.TryQueueDeploy(
                 session.Rules.DeploymentCell, GridDirection.West), Is.True);
             session.Tick();
-            BattleEnemy attacker = session.State.Enemies[0];
+            BattleEnemy attacker = session.SpawnEnemyForTests();
             session.SetProgressForTests(attacker.Sequence, session.Rules.DeploymentNodeIndex, 0.0);
             session.BlockForTests(attacker.Sequence);
             session.State.Pathfinder.TakeDamage(session.State.Pathfinder.HitPoints - 20);
@@ -1281,7 +1281,7 @@ namespace Bastion.Tests.PlayMode
             Assert.That(session.TryQueueDeploy(
                 session.Rules.DeploymentCell, GridDirection.West), Is.True);
             session.Tick();
-            BattleEnemy attacker = session.State.Enemies[0];
+            BattleEnemy attacker = session.SpawnEnemyForTests();
             session.SetProgressForTests(attacker.Sequence, session.Rules.DeploymentNodeIndex, 0.0);
             session.BlockForTests(attacker.Sequence);
             session.State.Pathfinder.TakeDamage(session.State.Pathfinder.HitPoints - 20);
@@ -1537,7 +1537,8 @@ namespace Bastion.Tests.PlayMode
             {
                 installerObject.SetActive(true);
                 Assert.That(installer.enabled, Is.True);
-                BattleSession session = GetField<BattleSession>(installer, "_session");
+                BattleSession session = CreateSession();
+                SetField(installer, "_session", session);
                 session.SpawnEnemyForTests();
                 session.ApplyDamageForTests(0, 999);
                 Invoke(installer, "SyncEnemyViews");
