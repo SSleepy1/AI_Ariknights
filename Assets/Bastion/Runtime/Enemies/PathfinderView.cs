@@ -84,11 +84,15 @@ namespace Bastion.Runtime.Enemies
         public void Refresh()
         {
             if (_state == null || !_state.IsDeployed)
+            {
+                _repairEffect?.Refresh();
                 return;
+            }
 
             var center = BattleGrid.GetWorldCenter(_state.Cell);
             transform.position = new Vector3(center.X, _worldY, center.Y);
             transform.rotation = Quaternion.Euler(0f, (int)_state.Facing * 90f, 0f);
+            _repairEffect?.Refresh();
         }
 
         public void PlayAttack()

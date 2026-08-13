@@ -22,6 +22,8 @@ namespace Bastion.Editor.Battle
             "Assets/Bastion/Art/Prefabs/Prototype/PFB_Enemy_Drifter.prefab";
         private const string PathfinderPrefabPath =
             "Assets/Bastion/Art/Prefabs/Prototype/PFB_Agent_Pathfinder.prefab";
+        private const string RepairEffectMaterialPath =
+            "Assets/Bastion/Art/Materials/Prototype/MAT_RepairCyan.mat";
         private const string HudFontPath =
             "Assets/Bastion/UI/Fonts/SourceHanSansCN-Medium.otf";
 
@@ -145,11 +147,20 @@ namespace Bastion.Editor.Battle
             Transform visualRoot = FindDirectChild(prefab.transform, "VisualRoot");
             Transform repairEffectRoot =
                 FindDirectChild(prefab.transform, "RepairEffectRoot");
+            Material repairEffectMaterial =
+                AssetDatabase.LoadAssetAtPath<Material>(RepairEffectMaterialPath);
+            LineRenderer[] repairRenderers = repairEffectRoot != null
+                ? repairEffectRoot.GetComponentsInChildren<LineRenderer>(true)
+                : Array.Empty<LineRenderer>();
             if (pathfinderView == null ||
                 repairEffect == null ||
                 visualRoot == null ||
                 repairEffectRoot == null ||
-                !repairEffect.IsConfigured)
+                !repairEffect.IsConfigured ||
+                repairEffectMaterial == null ||
+                repairRenderers.Length != 8 ||
+                repairRenderers.Any(renderer =>
+                    renderer.sharedMaterial != repairEffectMaterial))
             {
                 throw new InvalidOperationException(
                     "Pathfinder prefab requires a complete persistent repair effect contract.");

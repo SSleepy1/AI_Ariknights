@@ -177,6 +177,9 @@ namespace Bastion.Tests.PlayMode
             session.Tick();
             Assert.That(session.State.Pathfinder.Skill.Lifecycle,
                 Is.EqualTo(SkillLifecycleState.Active));
+            fixture.View.Refresh();
+            Assert.That(fixture.Effect.IsVisible, Is.True,
+                "The battle presentation refresh must show Active in the same cycle.");
 
             yield return null;
             Assert.That(fixture.Effect.IsVisible, Is.True);
@@ -187,6 +190,9 @@ namespace Bastion.Tests.PlayMode
 
             while (session.State.Pathfinder.Skill.Lifecycle == SkillLifecycleState.Active)
                 session.Tick();
+            fixture.View.Refresh();
+            Assert.That(fixture.Effect.IsVisible, Is.False,
+                "The battle presentation refresh must hide an ended skill in the same cycle.");
             yield return null;
 
             Assert.That(fixture.Effect.IsVisible, Is.False);
@@ -544,23 +550,33 @@ namespace Bastion.Tests.PlayMode
 
             bool observedActive = false;
             bool observedHealing = false;
+            bool observedPersistentEffect = false;
             bool screenshotRequested = false;
             DateTime screenshotRequestUtc = DateTime.MinValue;
             float activeDeadline = Time.realtimeSinceStartup + AuthoredBattleTimeoutSeconds;
-            while ((!observedActive || !observedHealing || !screenshotRequested) &&
+            while ((!observedActive || !observedHealing ||
+                    !observedPersistentEffect || !screenshotRequested) &&
                    session.State.Outcome == BattleOutcome.Running)
             {
                 if (Time.realtimeSinceStartup >= activeDeadline)
                     Assert.Fail("Emergency repair activation deadline expired; " +
                         DescribeBattle(runner, session) +
                         $", active={observedActive}, healed={observedHealing}, " +
+                        $"effect={observedPersistentEffect}, " +
                         $"screenshotRequested={screenshotRequested}.");
 
                 PathfinderRuntimeState pathfinder = session.State.Pathfinder;
                 bool active = pathfinder.Skill.Lifecycle == SkillLifecycleState.Active;
+                PathfinderRepairEffectView effect =
+                    Object.FindObjectOfType<PathfinderRepairEffectView>();
                 observedActive |= active;
                 observedHealing |= pathfinder.HitPoints > hitPointsBeforeQueue;
-                if (active && pathfinder.HitPoints < pathfinder.MaxHitPoints && !screenshotRequested)
+                observedPersistentEffect |= effect != null && effect.IsVisible;
+                if (active &&
+                    pathfinder.HitPoints < pathfinder.MaxHitPoints &&
+                    effect != null &&
+                    effect.IsVisible &&
+                    !screenshotRequested)
                 {
                     screenshotRequestUtc = DateTime.UtcNow;
                     ScreenCapture.CaptureScreenshot(ScreenshotPath);
@@ -571,6 +587,7 @@ namespace Bastion.Tests.PlayMode
 
             Assert.That(observedActive, Is.True);
             Assert.That(observedHealing, Is.True);
+            Assert.That(observedPersistentEffect, Is.True);
             Assert.That(screenshotRequested, Is.True);
             float screenshotDeadline = Time.realtimeSinceStartup + 2f;
             while ((!File.Exists(ScreenshotPath) ||
@@ -617,6 +634,8 @@ namespace Bastion.Tests.PlayMode
             Assert.That(oldSession.TryQueueSkillActivation(), Is.True);
             Assert.That(oldSession.HasPendingSkillActivation, Is.True);
             PathfinderView oldView = Object.FindObjectOfType<PathfinderView>();
+            PathfinderRepairEffectView oldEffect =
+                Object.FindObjectOfType<PathfinderRepairEffectView>();
             BattleHudPresenter oldHud = Object.FindObjectOfType<BattleHudPresenter>();
             Transform canvas = Object.FindObjectOfType<Canvas>().transform;
             Button pause = canvas.Find("HUD/BattleControls/Pause")?.GetComponent<Button>();
@@ -652,6 +671,8 @@ namespace Bastion.Tests.PlayMode
             Assert.That(newSession.State.Pathfinder.Skill.RemainingActiveTicks, Is.Zero);
             Assert.That(newSession.State.Pathfinder.Skill.HealingRemainder, Is.Zero);
             Assert.That(oldView == null, Is.True, "Old Pathfinder View must not survive retry.");
+            Assert.That(oldEffect == null, Is.True,
+                "Old persistent repair effect must not survive retry.");
             Assert.That(oldHud == null, Is.True, "Old HUD and its listeners must not survive retry.");
             yield return CleanupAuthoredBattle(newInstaller);
         }

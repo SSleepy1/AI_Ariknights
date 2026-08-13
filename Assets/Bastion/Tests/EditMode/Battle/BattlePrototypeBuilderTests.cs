@@ -90,6 +90,56 @@ namespace Bastion.Tests.EditMode.Battle
         }
 
         [Test]
+        public void ValidatePathfinderPrefabRejectsRepairReferencesUnderVisualRoot()
+        {
+            var malformedPrefab = new GameObject("MalformedPathfinder");
+            Transform visualRoot = new GameObject("VisualRoot").transform;
+            visualRoot.SetParent(malformedPrefab.transform, false);
+            Transform repairEffectRoot = new GameObject("RepairEffectRoot").transform;
+            repairEffectRoot.SetParent(malformedPrefab.transform, false);
+            malformedPrefab.AddComponent<PathfinderView>();
+            PathfinderRepairEffectView effect =
+                malformedPrefab.AddComponent<PathfinderRepairEffectView>();
+
+            LineRenderer outerRing = CreateRepairLine("RepairRingOuter", visualRoot);
+            LineRenderer innerRing = CreateRepairLine("RepairRingInner", visualRoot);
+            var markerRoots = new Transform[3];
+            var markerStrokes = new LineRenderer[6];
+            for (int index = 0; index < markerRoots.Length; index++)
+            {
+                markerRoots[index] = new GameObject("RepairPlus" + index).transform;
+                markerRoots[index].SetParent(visualRoot, false);
+                markerStrokes[index * 2] =
+                    CreateRepairLine("Horizontal", markerRoots[index]);
+                markerStrokes[index * 2 + 1] =
+                    CreateRepairLine("Vertical", markerRoots[index]);
+            }
+
+            SetPrivateField(effect, "repairEffectRoot", repairEffectRoot);
+            SetPrivateField(effect, "outerRing", outerRing);
+            SetPrivateField(effect, "innerRing", innerRing);
+            SetPrivateField(effect, "markerRoots", markerRoots);
+            SetPrivateField(effect, "markerStrokes", markerStrokes);
+
+            try
+            {
+                TargetInvocationException exception =
+                    Assert.Throws<TargetInvocationException>(() =>
+                        InvokeBuilderMethod("ValidatePathfinderPrefab", malformedPrefab));
+
+                Assert.That(exception.InnerException,
+                    Is.TypeOf<InvalidOperationException>());
+                StringAssert.Contains(
+                    "persistent repair effect",
+                    exception.InnerException.Message.ToLowerInvariant());
+            }
+            finally
+            {
+                Object.DestroyImmediate(malformedPrefab);
+            }
+        }
+
+        [Test]
         public void PopulateBattlePrototype_Twice_PreservesUniqueBattleHudContract()
         {
             Scene originalActiveScene = SceneManager.GetActiveScene();
@@ -1169,6 +1219,21 @@ namespace Bastion.Tests.EditMode.Battle
                 Assert.That(actual[index].guid, Is.EqualTo(expected[index].guid));
                 Assert.That(actual[index].enabled, Is.EqualTo(expected[index].enabled));
             }
+        }
+
+        private static LineRenderer CreateRepairLine(string name, Transform parent)
+        {
+            GameObject lineObject = new GameObject(name);
+            lineObject.transform.SetParent(parent, false);
+            return lineObject.AddComponent<LineRenderer>();
+        }
+
+        private static void SetPrivateField<T>(object target, string name, T value)
+        {
+            FieldInfo field = target.GetType().GetField(
+                name, BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(field, Is.Not.Null, $"Expected private field {name}.");
+            field.SetValue(target, value);
         }
 
         private static object InvokeBuilderMethod(string name, params object[] arguments)

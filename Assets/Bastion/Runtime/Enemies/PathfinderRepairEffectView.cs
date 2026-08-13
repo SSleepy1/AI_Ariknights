@@ -31,16 +31,24 @@ namespace Bastion.Runtime.Enemies
 
         public bool IsConfigured =>
             repairEffectRoot != null &&
+            repairEffectRoot.parent == transform &&
             outerRing != null &&
+            outerRing.transform.parent == repairEffectRoot &&
             innerRing != null &&
+            innerRing.transform.parent == repairEffectRoot &&
+            outerRing != innerRing &&
             markerRoots != null &&
             markerRoots.Length == MarkerCount &&
             markerStrokes != null &&
             markerStrokes.Length == MarkerCount * StrokesPerMarker &&
-            AllReferencesAssigned();
+            AllReferencesAssigned() &&
+            AllReferencesHaveExpectedHierarchy() &&
+            AllReferencesAreUnique();
 
         internal bool IsVisible => _isVisible;
         internal float AnimationTime => _animationTime;
+
+        internal void Refresh() => RefreshVisibility();
 
         internal void Bind(PathfinderRuntimeState state, BattleRunner runner)
         {
@@ -178,6 +186,58 @@ namespace Bastion.Runtime.Enemies
             {
                 if (markerStrokes[index] == null)
                     return false;
+            }
+
+            return true;
+        }
+
+        private bool AllReferencesHaveExpectedHierarchy()
+        {
+            for (int markerIndex = 0; markerIndex < markerRoots.Length; markerIndex++)
+            {
+                Transform markerRoot = markerRoots[markerIndex];
+                if (markerRoot.parent != repairEffectRoot)
+                    return false;
+
+                int firstStroke = markerIndex * StrokesPerMarker;
+                for (int strokeOffset = 0;
+                     strokeOffset < StrokesPerMarker;
+                     strokeOffset++)
+                {
+                    if (markerStrokes[firstStroke + strokeOffset].transform.parent != markerRoot)
+                        return false;
+                }
+            }
+
+            return true;
+        }
+
+        private bool AllReferencesAreUnique()
+        {
+            for (int markerIndex = 0; markerIndex < markerRoots.Length; markerIndex++)
+            {
+                for (int otherIndex = markerIndex + 1;
+                     otherIndex < markerRoots.Length;
+                     otherIndex++)
+                {
+                    if (markerRoots[markerIndex] == markerRoots[otherIndex])
+                        return false;
+                }
+            }
+
+            for (int strokeIndex = 0; strokeIndex < markerStrokes.Length; strokeIndex++)
+            {
+                LineRenderer stroke = markerStrokes[strokeIndex];
+                if (stroke == outerRing || stroke == innerRing)
+                    return false;
+
+                for (int otherIndex = strokeIndex + 1;
+                     otherIndex < markerStrokes.Length;
+                     otherIndex++)
+                {
+                    if (stroke == markerStrokes[otherIndex])
+                        return false;
+                }
             }
 
             return true;
