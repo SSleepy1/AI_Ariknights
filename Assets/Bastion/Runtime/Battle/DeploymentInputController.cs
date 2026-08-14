@@ -1,5 +1,6 @@
 using System;
 using Bastion.Core.Grid;
+using Bastion.Core.Math;
 using Bastion.Gameplay.Battle;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -11,21 +12,23 @@ namespace Bastion.Runtime.Battle
     {
         private const float ArrowOffset = 64f;
 
-        [SerializeField] private Button tileButton;
+        [SerializeField] private BattlefieldInputSurface battlefieldInputSurface;
+        [SerializeField] private GameObject[] legalCellHints;
+        [SerializeField] private Transform selectionRoot;
         [SerializeField] private Button[] directionButtons;
         [SerializeField] private Camera battleCamera;
-        [SerializeField] private Transform deploymentTile;
         [SerializeField] private GameObject highlight;
         [SerializeField] private GameObject[] rangePreviews;
+        [SerializeField] private Button tileButton;
+        [SerializeField] private Transform deploymentTile;
 
         private BattleSession _session;
         private bool _interactionEnabled;
+        private GridCoord? _selectedCell;
+        private bool _placementActive;
 
-        public bool IsConfigured => tileButton != null && battleCamera != null && deploymentTile != null &&
-            highlight != null && directionButtons != null && directionButtons.Length == 4 &&
-            Array.TrueForAll(directionButtons, button => button != null) &&
-            rangePreviews != null && rangePreviews.Length == 2 &&
-            Array.TrueForAll(rangePreviews, preview => preview != null);
+        public bool IsConfigured => IsNewInputConfigured() || IsLegacyInputConfigured();
+
         public bool IsInteractionEnabled => _interactionEnabled;
 
         public void Bind(BattleSession session, Camera camera = null, Transform tile = null)
@@ -62,9 +65,19 @@ namespace Bastion.Runtime.Battle
             }
 
             HideAll();
-            ProjectPlacement();
-            tileButton.gameObject.SetActive(true);
-            highlight.SetActive(true);
+            if (battlefieldInputSurface != null)
+            {
+                _placementActive = true;
+                battlefieldInputSurface.gameObject.SetActive(true);
+                for (int index = 0; index < legalCellHints.Length; index++)
+                    legalCellHints[index].SetActive(true);
+            }
+            else
+            {
+                ProjectPlacement();
+                tileButton.gameObject.SetActive(true);
+                highlight.SetActive(true);
+            }
         }
 
         private void OnEnable()
@@ -72,7 +85,10 @@ namespace Bastion.Runtime.Battle
             if (!IsConfigured)
                 return;
 
-            tileButton.onClick.AddListener(ShowDirections);
+            if (battlefieldInputSurface != null)
+                battlefieldInputSurface.Bind(this);
+            if (tileButton != null)
+                tileButton.onClick.AddListener(ShowDirections);
             for (int index = 0; index < directionButtons.Length; index++)
                 (directionButtons[index].GetComponent<DirectionHover>() ??
                     directionButtons[index].gameObject.AddComponent<DirectionHover>())
@@ -88,8 +104,11 @@ namespace Bastion.Runtime.Battle
             if (!IsConfigured)
                 return;
 
-            if (!CanBeginPlacement()) HideAll();
-            else if (tileButton.gameObject.activeSelf)
+            if (!CanBeginPlacement())
+                HideAll();
+            else if (battlefieldInputSurface != null && _placementActive && _selectedCell.HasValue)
+                ProjectSelectionControls();
+            else if (tileButton != null && tileButton.gameObject.activeSelf)
                 ProjectPlacement();
         }
 
@@ -98,7 +117,10 @@ namespace Bastion.Runtime.Battle
             if (!IsConfigured)
                 return;
 
-            tileButton.onClick.RemoveListener(ShowDirections);
+            if (battlefieldInputSurface != null)
+                battlefieldInputSurface.Unbind();
+            if (tileButton != null)
+                tileButton.onClick.RemoveListener(ShowDirections);
             directionButtons[(int)GridDirection.North].onClick.RemoveListener(ChooseNorth);
             directionButtons[(int)GridDirection.East].onClick.RemoveListener(ChooseEast);
             directionButtons[(int)GridDirection.South].onClick.RemoveListener(ChooseSouth);
@@ -106,6 +128,56 @@ namespace Bastion.Runtime.Battle
             for (int index = 0; index < directionButtons.Length; index++)
                 directionButtons[index].GetComponent<DirectionHover>()?.Unbind();
             HideAll();
+        }
+
+        internal bool TrySelectScreenPosition(Vector2 screenPosition)
+        {
+            if (!_placementActive || !CanBeginPlacement()) return false;
+            Ray ray = battleCamera.ScreenPointToRay(screenPosition);
+            var plane = new Plane(Vector3.up, Vector3.zero);
+            if (!plane.Raycast(ray, out float distance)) return false;
+            Vector3 world = ray.GetPoint(distance);
+            if (!BattleGrid.TryGetCell(new Float2(world.x, world.z), out GridCoord cell) ||
+                !_session.Rules.Map.IsPathfinderLegal(cell))
+                return false;
+
+            _selectedCell = cell;
+            Float2 center = BattleGrid.GetWorldCenter(cell);
+            selectionRoot.position = new Vector3(center.X, selectionRoot.position.y, center.Y);
+            highlight.transform.position = selectionRoot.position;
+            highlight.SetActive(true);
+            for (int index = 0; index < directionButtons.Length; index++)
+                directionButtons[index].gameObject.SetActive(true);
+            ProjectSelectionControls();
+            return true;
+        }
+
+        private void ProjectSelectionControls()
+        {
+            Vector3 center = battleCamera.WorldToScreenPoint(selectionRoot.position);
+            directionButtons[(int)GridDirection.North].transform.position =
+                center + Vector3.up * ArrowOffset;
+            directionButtons[(int)GridDirection.East].transform.position =
+                center + Vector3.right * ArrowOffset;
+            directionButtons[(int)GridDirection.South].transform.position =
+                center + Vector3.down * ArrowOffset;
+            directionButtons[(int)GridDirection.West].transform.position =
+                center + Vector3.left * ArrowOffset;
+        }
+
+        private void ProjectPlacement()
+        {
+            Vector3 center = battleCamera.WorldToScreenPoint(deploymentTile.position);
+            tileButton.transform.position = center;
+            highlight.transform.position = deploymentTile.position;
+            directionButtons[(int)GridDirection.North].transform.position =
+                center + Vector3.up * ArrowOffset;
+            directionButtons[(int)GridDirection.East].transform.position =
+                center + Vector3.right * ArrowOffset;
+            directionButtons[(int)GridDirection.South].transform.position =
+                center + Vector3.down * ArrowOffset;
+            directionButtons[(int)GridDirection.West].transform.position =
+                center + Vector3.left * ArrowOffset;
         }
 
         private void ShowDirections()
@@ -120,17 +192,6 @@ namespace Bastion.Runtime.Battle
                 directionButtons[index].gameObject.SetActive(true);
         }
 
-        private void ProjectPlacement()
-        {
-            Vector3 center = battleCamera.WorldToScreenPoint(deploymentTile.position);
-            tileButton.transform.position = center;
-            highlight.transform.position = deploymentTile.position;
-            directionButtons[(int)GridDirection.North].transform.position = center + Vector3.up * ArrowOffset;
-            directionButtons[(int)GridDirection.East].transform.position = center + Vector3.right * ArrowOffset;
-            directionButtons[(int)GridDirection.South].transform.position = center + Vector3.down * ArrowOffset;
-            directionButtons[(int)GridDirection.West].transform.position = center + Vector3.left * ArrowOffset;
-        }
-
         private void ChooseNorth() => ChooseDirection(GridDirection.North);
         private void ChooseEast() => ChooseDirection(GridDirection.East);
         private void ChooseSouth() => ChooseDirection(GridDirection.South);
@@ -138,8 +199,9 @@ namespace Bastion.Runtime.Battle
 
         private void ChooseDirection(GridDirection direction)
         {
+            GridCoord cell = _selectedCell ?? new GridCoord(3, 2);
             if (!_interactionEnabled || _session == null ||
-                !_session.TryQueueDeploy(_session.Rules.DeploymentCell, direction))
+                !_session.TryQueueDeploy(cell, direction))
                 return;
 
             ShowRange(direction);
@@ -147,18 +209,22 @@ namespace Bastion.Runtime.Battle
 
         internal void ShowRange(GridDirection direction)
         {
-            if (!CanBeginPlacement())
+            if (!CanBeginPlacement() || (_placementActive && !_selectedCell.HasValue))
             {
                 HideRange();
                 return;
             }
 
-            GridCoord[] cells = _session.Rules.AttackRange.GetCells(_session.Rules.DeploymentCell, direction);
+            GridCoord cell = _selectedCell ?? new GridCoord(3, 2);
+            float worldY = selectionRoot != null
+                ? selectionRoot.position.y
+                : deploymentTile.position.y;
+            GridCoord[] cells = _session.Rules.AttackRange.GetCells(cell, direction);
             for (int index = 0; index < rangePreviews.Length; index++)
             {
                 var center = BattleGrid.GetWorldCenter(cells[index]);
                 rangePreviews[index].transform.position =
-                    new Vector3(center.X, deploymentTile.position.y, center.Y);
+                    new Vector3(center.X, worldY, center.Y);
                 rangePreviews[index].SetActive(true);
             }
         }
@@ -167,16 +233,41 @@ namespace Bastion.Runtime.Battle
             _interactionEnabled && _session != null &&
             _session.State.Outcome == BattleOutcome.Running &&
             !_session.State.Pathfinder.IsDeployed &&
-            _session.State.Pathfinder.RemainingRedeployTicks == 0;
+            _session.State.Pathfinder.RemainingRedeployTicks == 0 &&
+            _session.State.CommandPoints >= _session.State.Pathfinder.NextDeploymentCost;
+
+        private bool IsNewInputConfigured() =>
+            battlefieldInputSurface != null &&
+            legalCellHints != null && legalCellHints.Length == 42 &&
+            Array.TrueForAll(legalCellHints, hint => hint != null) &&
+            selectionRoot != null && highlight != null && battleCamera != null &&
+            directionButtons != null && directionButtons.Length == 4 &&
+            Array.TrueForAll(directionButtons, button => button != null) &&
+            rangePreviews != null && rangePreviews.Length == 2 &&
+            Array.TrueForAll(rangePreviews, preview => preview != null);
+
+        private bool IsLegacyInputConfigured() =>
+            tileButton != null && battleCamera != null && deploymentTile != null &&
+            highlight != null && directionButtons != null && directionButtons.Length == 4 &&
+            Array.TrueForAll(directionButtons, button => button != null) &&
+            rangePreviews != null && rangePreviews.Length == 2 &&
+            Array.TrueForAll(rangePreviews, preview => preview != null);
 
         internal void HideRange()
         {
+            if (rangePreviews == null)
+                return;
             for (int index = 0; index < rangePreviews.Length; index++)
                 rangePreviews[index].SetActive(false);
         }
 
         private void HideAll()
         {
+            if (battlefieldInputSurface != null)
+                battlefieldInputSurface.gameObject.SetActive(false);
+            if (legalCellHints != null)
+                for (int index = 0; index < legalCellHints.Length; index++)
+                    if (legalCellHints[index] != null) legalCellHints[index].SetActive(false);
             if (tileButton != null) tileButton.gameObject.SetActive(false);
             if (highlight != null) highlight.SetActive(false);
             if (directionButtons != null)
@@ -185,6 +276,8 @@ namespace Bastion.Runtime.Battle
             if (rangePreviews != null)
                 for (int index = 0; index < rangePreviews.Length; index++)
                     if (rangePreviews[index] != null) rangePreviews[index].SetActive(false);
+            _selectedCell = null;
+            _placementActive = false;
         }
     }
 
