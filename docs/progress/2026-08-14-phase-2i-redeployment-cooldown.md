@@ -7,12 +7,12 @@
 - Round 3 (real bugs, evidence, trade-offs): In progress
 - Round 4 (teach-back and career evidence): Pending Sol review
 - Final consolidated owner-facing review: Pending Sol review
-- Question budget: 1 / 2 asked
+- Question budget: 2 / 2 asked
 - Topic ledger:
   - Visible retreat/defeat/cooldown behavior: `Explained`
   - Tick, fixed 360-Tick duration, pause, and speed: `Explained` - current-Tick versus following-Tick ordering was clarified with a concrete Tick timeline.
   - Domain-to-HUD/input implementation flow: `Explained`
-  - Real bugs, evidence, and trade-offs: `Not taught`
+  - Real bugs, evidence, and trade-offs: `Revisit requested` - Round 3 was delivered, but the owner asked whether frame catch-up Ticks consumed extra cooldown time. Clarify that the cooldown ended at the exact `1 -> 0` Tick; only the frame-polled test observed that already-finished state several Ticks late.
   - Interview wording and owner contribution boundary: `Not taught`
 
 ## Player-Visible Result
