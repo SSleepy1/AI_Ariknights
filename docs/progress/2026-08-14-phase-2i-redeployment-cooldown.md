@@ -3,15 +3,15 @@
 ## Progressive Review Status
 - Status: `In progress`
 - Round 1 (behavior and principles): Complete. Sol redelivered the full player-visible and causal walkthrough in the approved Phase 2B style: 360 Ticks at 30 Hz, current-Tick retreat ending at 360, first decrement on the following Tick, pause versus speed, and the refund difference between retreat and defeat. The owner reported no remaining question and asked to continue.
-- Round 2 (Bastion implementation and key code): In progress
-- Round 3 (real bugs, evidence, trade-offs): Pending Sol review
+- Round 2 (Bastion implementation and key code): Complete. Sol mapped the approved behavior through `BattleRules -> BattleSession -> BattleState -> BattleHudPresenter / DeploymentInputController`, explained queued commands, the Tick-start cooldown snapshot, the `1 -> 0` deployment boundary, and the difference between authoritative state and read-only presentation. The owner reported no remaining question and asked to continue.
+- Round 3 (real bugs, evidence, trade-offs): In progress
 - Round 4 (teach-back and career evidence): Pending Sol review
 - Final consolidated owner-facing review: Pending Sol review
 - Question budget: 1 / 2 asked
 - Topic ledger:
   - Visible retreat/defeat/cooldown behavior: `Explained`
   - Tick, fixed 360-Tick duration, pause, and speed: `Explained` - current-Tick versus following-Tick ordering was clarified with a concrete Tick timeline.
-  - Domain-to-HUD/input implementation flow: `Not taught`
+  - Domain-to-HUD/input implementation flow: `Explained`
   - Real bugs, evidence, and trade-offs: `Not taught`
   - Interview wording and owner contribution boundary: `Not taught`
 
