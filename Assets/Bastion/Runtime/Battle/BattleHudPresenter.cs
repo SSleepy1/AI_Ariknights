@@ -154,6 +154,7 @@ namespace Bastion.Runtime.Battle
             RefreshDetailVisibility();
             BattleState state = _session.State;
             if (!state.Pathfinder.IsDeployed &&
+                state.Pathfinder.RemainingRedeployTicks == 0 &&
                 state.CommandPoints >= state.Pathfinder.NextDeploymentCost)
                 _deploymentInput.BeginPlacement();
         }
@@ -191,17 +192,24 @@ namespace Bastion.Runtime.Battle
             bool deployed = pathfinder.IsDeployed;
             bool affordable = state.CommandPoints >= pathfinder.NextDeploymentCost;
             int nextDeploymentCost = pathfinder.NextDeploymentCost;
-            string status = deployed ? "已部署" : defeated ? "已击倒" :
+            bool coolingDown = pathfinder.RemainingRedeployTicks > 0;
+            string redeployStatus = "再部署 " +
+                FormatRedeploySeconds(pathfinder.RemainingRedeployTicks) + "s";
+            string cardStatus = deployed ? "已部署" :
+                coolingDown ? redeployStatus :
                 affordable ? "可部署" : "部署点不足";
+            string detailStatus = defeated && coolingDown
+                ? "已击倒 / " + redeployStatus
+                : cardStatus;
             int displayedHitPoints = deployed ? pathfinder.HitPoints :
                 defeated ? 0 : pathfinder.MaxHitPoints;
             lifeLabel.text = state.Life.ToString();
             progressLabel.text = state.SettledEnemyCount + " / " + _session.Rules.EnemyCount;
             commandPointsLabel.text = state.CommandPoints.ToString();
             deploymentCostLabel.text = nextDeploymentCost.ToString();
-            cardStatusLabel.text = status;
+            cardStatusLabel.text = cardStatus;
             detailNameLabel.text = "干员：寻路者";
-            detailStatusLabel.text = status;
+            detailStatusLabel.text = detailStatus;
             detailCostLabel.text = "下次费用  " + nextDeploymentCost;
             detailHitPointsLabel.text = "生命  " + displayedHitPoints + " / " + pathfinder.MaxHitPoints;
             detailHitPointsFill.fillAmount = pathfinder.MaxHitPoints == 0 ? 0f :
@@ -244,6 +252,9 @@ namespace Bastion.Runtime.Battle
         }
 
         private static string FormatWaveSeconds(int ticks) =>
+            (ticks / 30.0).ToString("0.0", CultureInfo.InvariantCulture);
+
+        private static string FormatRedeploySeconds(int ticks) =>
             (ticks / 30.0).ToString("0.0", CultureInfo.InvariantCulture);
 
         private void RefreshSkill(PathfinderRuntimeState pathfinder, bool running)

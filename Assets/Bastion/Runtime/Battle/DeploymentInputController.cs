@@ -55,8 +55,7 @@ namespace Bastion.Runtime.Battle
 
         public void BeginPlacement()
         {
-            if (!_interactionEnabled || _session == null || _session.State.Outcome != BattleOutcome.Running ||
-                _session.State.Pathfinder.IsDeployed)
+            if (!CanBeginPlacement())
             {
                 HideAll();
                 return;
@@ -89,9 +88,7 @@ namespace Bastion.Runtime.Battle
             if (!IsConfigured)
                 return;
 
-            if (!_interactionEnabled || _session == null || _session.State.Outcome != BattleOutcome.Running ||
-                _session.State.Pathfinder.IsDeployed)
-                HideAll();
+            if (!CanBeginPlacement()) HideAll();
             else if (tileButton.gameObject.activeSelf)
                 ProjectPlacement();
         }
@@ -113,9 +110,7 @@ namespace Bastion.Runtime.Battle
 
         private void ShowDirections()
         {
-            if (!_interactionEnabled || _session == null ||
-                _session.State.Outcome != BattleOutcome.Running ||
-                _session.State.Pathfinder.IsDeployed)
+            if (!CanBeginPlacement())
             {
                 HideAll();
                 return;
@@ -152,9 +147,11 @@ namespace Bastion.Runtime.Battle
 
         internal void ShowRange(GridDirection direction)
         {
-            if (!_interactionEnabled || _session == null ||
-                _session.State.Outcome != BattleOutcome.Running)
+            if (!CanBeginPlacement())
+            {
+                HideRange();
                 return;
+            }
 
             GridCoord[] cells = _session.Rules.AttackRange.GetCells(_session.Rules.DeploymentCell, direction);
             for (int index = 0; index < rangePreviews.Length; index++)
@@ -165,6 +162,12 @@ namespace Bastion.Runtime.Battle
                 rangePreviews[index].SetActive(true);
             }
         }
+
+        private bool CanBeginPlacement() =>
+            _interactionEnabled && _session != null &&
+            _session.State.Outcome == BattleOutcome.Running &&
+            !_session.State.Pathfinder.IsDeployed &&
+            _session.State.Pathfinder.RemainingRedeployTicks == 0;
 
         internal void HideRange()
         {
