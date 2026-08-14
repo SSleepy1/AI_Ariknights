@@ -1,13 +1,19 @@
 # Phase 2I Redeployment Cooldown - Verification Evidence
 
 ## Progressive Review Status
-- Status: `Not started`
-- Round 1 (behavior and principles): Pending Sol review
+- Status: `In progress`
+- Round 1 (behavior and principles): Explained by Sol; awaiting owner response
 - Round 2 (Bastion implementation and key code): Pending Sol review
 - Round 3 (real bugs, evidence, trade-offs): Pending Sol review
 - Round 4 (teach-back and career evidence): Pending Sol review
 - Final consolidated owner-facing review: Pending Sol review
-- Question budget: 0 / 2
+- Question budget: 1 / 2 asked
+- Topic ledger:
+  - Visible retreat/defeat/cooldown behavior: `Explained`
+  - Tick, fixed 360-Tick duration, pause, and speed: `Explained`
+  - Domain-to-HUD/input implementation flow: `Not taught`
+  - Real bugs, evidence, and trade-offs: `Not taught`
+  - Interview wording and owner contribution boundary: `Not taught`
 
 ## Player-Visible Result
 - Retreating Pathfinder now starts a 12-second (360-Tick) redeployment cooldown. The card shows `再部署中 12.0s` and stays clickable for detail inspection, but the tile, facing arrows, highlight, and range previews stay hidden.
@@ -28,7 +34,7 @@
 ## Engineering Story
 - Authoritative timing stayed in pure C# domain state; no coroutine or `WaitForSeconds` was added.
 - HUD and input remain one-way readers of the domain.
-- Existing card/detail labels were reused; no new serialized reference or Builder/scene change was introduced.
+- Existing card/detail labels were reused; the only later HUD layout repair increased the deployment-point value height in both Builder output and the authored scene.
 
 ## Key Code Reading
 - `Assets/Bastion/Gameplay/Battle/BattleSession.cs`: Tick ordering, cooldown decrement, command guard, and stale-deployment discard.
@@ -45,8 +51,9 @@
 6. Sol review found that the approved design required `再部署中`, while runtime, tests, screenshot, and this evidence file used the plan's shortened `再部署`. A freshly compiled RED run failed with the exact copy mismatch; runtime, assertions, plan examples, screenshot, and evidence were corrected to the approved wording.
 7. The normal/fast PlayMode test sampled cooldown completion once per rendered frame even though `BattleRunner.Update()` may publish up to eight logical Ticks. A frame hitch could therefore record Tick 361-367 and falsely fail correct production code. Completion Tick and wall-clock time are now captured inside the Tick callback at the exact `1 -> 0` transition.
 8. The placement-hidden helper omitted range previews and the authored smoke did not inspect authored placement objects, while the evidence claimed complete coverage. Both fixture and authored assertions now include tile, directions, highlight, and both range previews.
+9. The authored HUD still held the correct deployment-point data and displayed the `部署点` label, but its numeric value was invisible. Runtime inspection showed text `10`, while the 32-point font required 46 px and its `RectTransform` was only 30 px high with `VerticalWrapMode.Truncate`. A regression test first failed against that exact mismatch (job `8a184537`); Builder output and the authored scene now use a 48 px value box.
 
-No production domain-state bug was found. Sol found and fixed one player-visible production copy defect plus two test/evidence defects.
+No production domain-state bug was found. Sol found and fixed two player-visible presentation defects plus two test/evidence defects.
 
 ## 30-60 Second Interview Version
 - This increment demonstrates a deterministic timing decision: after retreat or defeat, the same operator cannot deploy again for 360 battle Ticks (12 seconds at 30 Hz). The remaining value lives in pure C# domain state, is decremented once per running Tick, and the HUD/input layer only reads it. Pause freezes it, double speed only makes the same Tick sequence faster, and retry starts a fresh zero-cooldown session. The authored three-wave battle completes a full retreat -> cooldown -> redeploy -> victory loop.
@@ -81,14 +88,21 @@ No production domain-state bug was found. Sol found and fixed one player-visible
   - Final authored smoke with text-fit and complete placement-hidden assertions 1/1 (job `dec4c922`).
   - Final full EditMode 380/380 (job `2ac2b7d7`).
   - Final full PlayMode 81/81 (job `73613841`).
+- Deployment-point visibility repair evidence:
+  - Text-fit RED: expected failure 0/1 (job `8a184537`), requiring 46 px while the authored value box was 30 px.
+  - Builder-output GREEN 1/1 (job `22c249dd`) and authored-scene GREEN 1/1 (job `9e511510`).
+  - Full `BattlePrototypeBuilderTests` 21/21 (job `ee374cec`).
+  - Final authored cooldown smoke 1/1 (job `f0081fb2`).
+  - Compile: success, 0 errors, 0 warnings (finished `2026-08-14T10:10:03Z`).
+  - Console after clearing and rerunning the authored smoke: 0 errors, 0 warnings.
 - Scene validation: 5 Info duplicate-name entries, 0 errors, 0 warnings.
 - Missing references: 0; missing scripts: 0; shader errors: 0.
 - Console after authored smoke: 0 errors, 0 warnings.
-- Screenshot: `Assets/Screenshots/phase-2i-redeployment-cooldown.png` (1920x1080, visually inspected by Sol; Chinese copy is complete, no overlap or shader issue is visible, and the authored test verifies exact card/detail text, text-box fit, and all placement objects hidden).
+- Screenshot: `Assets/Screenshots/phase-2i-redeployment-cooldown.png` (1920x1080, visually inspected by Sol; the bottom-right `部署点 6` value is visible without overlap, Chinese copy is complete, and the authored test verifies exact card/detail text, text-box fit, and all placement objects hidden).
 
 ## Intentional Limits
 - Single operator, single cooldown integer; no generic cooldown collection, ScriptableObject balance pipeline, save/load, particles, audio, or cooldown animation.
-- No new HUD panel, serialized reference, Builder hierarchy, prefab, scene YAML, route, enemy, wave, targeting, or combat rule.
+- No new HUD panel, serialized reference, Builder hierarchy, prefab, route, enemy, wave, targeting, or combat rule; the authored scene changed only the deployment-point value height from 30 to 48 px.
 - No cooldown particle, audio, or dedicated animation was added; feedback remains text and interaction-state based in this phase.
 
 ## Deferred Risks

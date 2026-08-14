@@ -238,6 +238,9 @@ namespace Bastion.Tests.EditMode.Battle
                 Assert.That(hudRoot.Find("Outcome"), Is.Null);
                 Button card = hudRoot.Find("CommandDock/Card").GetComponent<Button>();
                 Text commandPoints = hudRoot.Find("CommandDock/Points/Value").GetComponent<Text>();
+                Assert.That(commandPoints.preferredHeight,
+                    Is.LessThanOrEqualTo(commandPoints.rectTransform.rect.height),
+                    "Builder output must give the deployment-point value enough vertical space.");
                 Text deploymentCost = hudRoot.Find("CommandDock/Card/Cost").GetComponent<Text>();
                 Text cardStatus = hudRoot.Find("CommandDock/Card/Status").GetComponent<Text>();
                 Button retreat = hudRoot.Find("OperatorDetail/Actions/Retreat").GetComponent<Button>();
@@ -550,6 +553,11 @@ namespace Bastion.Tests.EditMode.Battle
                     Is.EqualTo("寻路者"));
                 Assert.That(hud.Find("CommandDock/Points/Label").GetComponent<Text>().text,
                     Is.EqualTo("部署点"));
+                Text commandPoints =
+                    hud.Find("CommandDock/Points/Value").GetComponent<Text>();
+                Assert.That(commandPoints.preferredHeight,
+                    Is.LessThanOrEqualTo(commandPoints.rectTransform.rect.height),
+                    "Authored deployment-point value must fit instead of being truncated.");
 
                 AssertInactiveFullStretch(hud.Find("DetailDismissLayer"), "DetailDismissLayer");
                 RectTransform detail = hud.Find("OperatorDetail")?.GetComponent<RectTransform>();

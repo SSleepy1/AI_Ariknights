@@ -677,6 +677,7 @@ namespace Bastion.Editor.Battle
             pointsLabel.fontSize = 15;
             pointsLabel.color = darkText;
             Text commandPoints = CreateText("Value", points, "10", new Vector2(12f, -54f));
+            commandPoints.rectTransform.sizeDelta = new Vector2(260f, 48f);
             commandPoints.fontSize = 32;
             commandPoints.fontStyle = FontStyle.Bold;
             commandPoints.color = darkText;
