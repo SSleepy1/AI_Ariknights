@@ -39,7 +39,7 @@ namespace Bastion.Runtime.Enemies
         internal int Life => _session?.State.Life ?? 0;
         internal bool ObservedBlockedEnemy => _observedBlockedEnemy;
         internal bool TryDeployForTests(GridDirection direction) =>
-            _session != null && _session.TryQueueDeploy(_session.Rules.DeploymentCell, direction);
+            _session != null && _session.TryQueueDeploy(new GridCoord(3, 2), direction);
 
         private void OnEnable()
         {
@@ -96,7 +96,7 @@ namespace Bastion.Runtime.Enemies
             try
             {
                 _session = new BattleSession(BattleRules.CreatePrototype(CreateDemoPath()));
-                deploymentInput.Bind(_session, battleCamera, deploymentTile);
+                deploymentInput.Bind(_session, battleCamera);
                 hud.Bind(_session, deploymentInput);
                 controls.Bind(_runner, _session, SetBattleInteraction, RequestRestart);
                 _runner.Tick += OnBattleTick;
@@ -334,10 +334,15 @@ namespace Bastion.Runtime.Enemies
         private static BattlePath CreateDemoPath() => new BattlePath("battle-prototype", new[]
         {
             PathNode.Move(new Float2(-6f, -0.75f)),
+            PathNode.Move(BattleGrid.GetWorldCenter(new GridCoord(1, 2))),
+            PathNode.Move(BattleGrid.GetWorldCenter(new GridCoord(2, 2))),
             PathNode.Move(new Float2(-1.5f, -0.75f)),
             PathNode.Stop(new Float2(-1.5f, -0.75f), 1f),
-            PathNode.Move(new Float2(-0.75f, -0.75f)),
-            PathNode.Move(new Float2(-0.75f, 0.75f)),
+            PathNode.Move(BattleGrid.GetWorldCenter(new GridCoord(3, 2))),
+            PathNode.Move(BattleGrid.GetWorldCenter(new GridCoord(3, 3))),
+            PathNode.Move(BattleGrid.GetWorldCenter(new GridCoord(4, 3))),
+            PathNode.Move(BattleGrid.GetWorldCenter(new GridCoord(5, 3))),
+            PathNode.Move(BattleGrid.GetWorldCenter(new GridCoord(6, 3))),
             PathNode.Move(new Float2(6f, 0.75f))
         });
     }
