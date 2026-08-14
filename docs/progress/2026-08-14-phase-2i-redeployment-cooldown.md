@@ -2,7 +2,7 @@
 
 ## Progressive Review Status
 - Status: `In progress`
-- Round 1 (behavior and principles): Complete. The owner correctly reasoned that a cooldown set on the previous Tick reaches 359 after the next Tick, but initially applied that timeline to a retreat occurring on the current Tick. Sol clarified that the current Tick ends at 360 because cooldown decrement happens before retreat is applied; the following Tick ends at 359.
+- Round 1 (behavior and principles): In progress. The first owner question exposed a current-Tick versus following-Tick ordering gap, but Sol compressed the response into a quiz correction and marked the round complete before delivering the approved Phase 2B-style causal walkthrough. The owner rejected that review quality, so Round 1 is reopened and must be taught again before completion.
 - Round 2 (Bastion implementation and key code): Pending Sol review
 - Round 3 (real bugs, evidence, trade-offs): Pending Sol review
 - Round 4 (teach-back and career evidence): Pending Sol review
