@@ -71,7 +71,7 @@ namespace Bastion.Tests.PlayMode
                 Assert.That(fixture.SkillProgress.fillAmount, Is.EqualTo(89f / 90f).Within(1e-6f));
 
                 session.State.Pathfinder.TakeDamage(session.State.Pathfinder.HitPoints);
-                session.State.Pathfinder.Defeat();
+                session.State.Pathfinder.Defeat(session.Rules.RedeployCooldownTicks);
                 Refresh(fixture.Hud);
                 Assert.That(fixture.SkillStatus.text, Is.EqualTo("技能失效"));
                 Assert.That(fixture.SkillButton.interactable, Is.False);

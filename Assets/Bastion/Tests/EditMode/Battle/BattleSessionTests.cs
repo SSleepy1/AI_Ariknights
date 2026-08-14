@@ -150,6 +150,7 @@ namespace Bastion.Tests.EditMode.Battle
                 Is.EqualTo(secondBlockedPosition.Y + (float)movementBudget).Within(1e-6f));
             Assert.That(session.State.Pathfinder.NextDeploymentCost, Is.EqualTo(12));
 
+            AdvanceUntilRedeployReady(session);
             session.State.CommandPoints = 12;
             Assert.That(session.TryQueueDeploy(session.Rules.DeploymentCell, GridDirection.North), Is.True);
             Assert.That(session.State.CommandPoints, Is.EqualTo(12));
@@ -446,6 +447,7 @@ namespace Bastion.Tests.EditMode.Battle
             Assert.That(results.Count(result =>
                 result.Kind == BattlePresentationResultKind.PathfinderDefeated), Is.EqualTo(1));
 
+            AdvanceUntilRedeployReady(session);
             session.State.CommandPoints = session.State.Pathfinder.NextDeploymentCost;
             Assert.That(session.TryQueueDeploy(session.Rules.DeploymentCell, GridDirection.North), Is.True);
 
@@ -558,6 +560,7 @@ namespace Bastion.Tests.EditMode.Battle
             Assert.That(pathfinder.IsDefeated, Is.False);
             Assert.That(pathfinder.HitPoints, Is.EqualTo(360));
 
+            AdvanceUntilRedeployReady(session);
             session.State.CommandPoints = 12;
             Assert.That(session.TryQueueDeploy(session.Rules.DeploymentCell, GridDirection.North), Is.True);
             session.Tick();
@@ -603,6 +606,16 @@ namespace Bastion.Tests.EditMode.Battle
             });
 
             return BattleRules.CreatePrototype(path);
+        }
+
+        private static void AdvanceUntilRedeployReady(BattleSession session)
+        {
+            int guard = session.Rules.RedeployCooldownTicks;
+            while (session.State.Pathfinder.RemainingRedeployTicks > 0 && guard-- > 0)
+                session.Tick();
+
+            Assert.That(session.State.Pathfinder.RemainingRedeployTicks, Is.Zero,
+                $"Cooldown did not finish at Tick {session.State.CurrentTick}.");
         }
 
         private static string DescribeWaveState(BattleSession session) =>

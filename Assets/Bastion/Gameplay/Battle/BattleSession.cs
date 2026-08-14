@@ -39,6 +39,7 @@ namespace Bastion.Gameplay.Battle
             int deploymentCost = State.Pathfinder.NextDeploymentCost;
             if (State.Outcome != BattleOutcome.Running ||
                 State.Pathfinder.IsDeployed ||
+                State.Pathfinder.RemainingRedeployTicks > 0 ||
                 _pendingDeployment.HasValue ||
                 _pendingRetreat ||
                 _pendingSkillActivation ||
@@ -92,10 +93,12 @@ namespace Bastion.Gameplay.Battle
 
             State.CurrentTick++;
             _tickResults.Clear();
+            bool redeployCooldownWasActive = State.Pathfinder.RemainingRedeployTicks > 0;
+            State.Pathfinder.AdvanceRedeployCooldown();
             AdvanceWaveScheduleAtTickStart();
             RecoverCommandPoints();
             ApplyRetreat();
-            ApplyDeployment();
+            ApplyDeployment(redeployCooldownWasActive);
             ApplySkillActivation();
             AdvancePathfinderSkill();
             ClearInvalidRelationships();
@@ -121,7 +124,7 @@ namespace Bastion.Gameplay.Battle
             }
         }
 
-        private void ApplyDeployment()
+        private void ApplyDeployment(bool redeployCooldownWasActive)
         {
             if (!_pendingDeployment.HasValue)
             {
@@ -129,12 +132,18 @@ namespace Bastion.Gameplay.Battle
             }
 
             PendingDeployment deployment = _pendingDeployment.Value;
+            _pendingDeployment = null;
+            if (redeployCooldownWasActive ||
+                State.Pathfinder.RemainingRedeployTicks > 0)
+            {
+                return;
+            }
+
             State.CommandPoints -= deployment.Cost;
             int nextDeploymentCost = Rules.GetPathfinderDeploymentCost(
                 State.Pathfinder.DeploymentCount + 1);
             State.Pathfinder.Deploy(deployment.Cell, deployment.Direction, State.CurrentTick,
                 deployment.Cost, nextDeploymentCost);
-            _pendingDeployment = null;
         }
 
         private void ApplySkillActivation()
@@ -188,7 +197,7 @@ namespace Bastion.Gameplay.Battle
                 State.Pathfinder.LastDeploymentCost / 2,
                 Rules.PathfinderBaseDeploymentCost);
             State.CommandPoints = Math.Min(Rules.MaxCommandPoints, State.CommandPoints + refund);
-            State.Pathfinder.Retreat();
+            State.Pathfinder.Retreat(Rules.RedeployCooldownTicks);
             ReleaseAllBlocks();
 
             _pendingRetreat = false;
@@ -334,7 +343,7 @@ namespace Bastion.Gameplay.Battle
                 return;
             }
 
-            State.Pathfinder.Defeat();
+            State.Pathfinder.Defeat(Rules.RedeployCooldownTicks);
             ReleaseAllBlocks();
             _tickResults.Add(BattlePresentationResult.PathfinderDefeated());
         }

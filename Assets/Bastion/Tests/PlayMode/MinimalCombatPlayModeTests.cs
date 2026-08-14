@@ -184,12 +184,12 @@ namespace Bastion.Tests.PlayMode
                 Assert.That(session.State.CommandPoints, Is.EqualTo(6));
                 Assert.That(commandPoints.text, Is.EqualTo("6"));
                 Assert.That(deploymentCost.text, Is.EqualTo("12"));
-                Assert.That(cardStatus.text, Is.EqualTo("部署点不足"));
+                Assert.That(cardStatus.text, Is.EqualTo("再部署 12.0s"));
                 Assert.That(retreat.gameObject.activeSelf, Is.False);
                 Assert.That(card.interactable, Is.True);
                 card.onClick.Invoke();
                 Assert.That(operatorDetail.activeSelf, Is.True);
-                Assert.That(detailStatus.text, Is.EqualTo("部署点不足"));
+                Assert.That(detailStatus.text, Is.EqualTo("再部署 12.0s"));
                 Assert.That(tile.gameObject.activeSelf, Is.False);
                 dismissDetail.onClick.Invoke();
                 Assert.That(operatorDetail.activeSelf, Is.False);
@@ -371,11 +371,11 @@ namespace Bastion.Tests.PlayMode
                 Assert.That(retreat.gameObject.activeSelf, Is.True);
 
                 session.State.Pathfinder.TakeDamage(200);
-                session.State.Pathfinder.Defeat();
+                session.State.Pathfinder.Defeat(session.Rules.RedeployCooldownTicks);
                 InvokeHudRefresh(hud);
 
                 Assert.That(detailHitPoints.text, Is.EqualTo("生命  0 / 360"));
-                Assert.That(detailStatus.text, Is.EqualTo("已击倒"));
+                Assert.That(detailStatus.text, Is.EqualTo("已击倒 / 再部署 12.0s"));
                 Assert.That(detailHitPointsFill.fillAmount, Is.Zero);
                 Assert.That(retreat.gameObject.activeSelf, Is.False);
             }
@@ -1326,6 +1326,11 @@ namespace Bastion.Tests.PlayMode
                 InvokePresentationResults(installer, results);
                 Assert.That(oldPathfinderView.IsDefeatPlaying, Is.True);
 
+                int redeployGuard = session.Rules.RedeployCooldownTicks;
+                while (session.State.Pathfinder.RemainingRedeployTicks > 0 && redeployGuard-- > 0)
+                    session.Tick();
+                Assert.That(session.State.Pathfinder.RemainingRedeployTicks, Is.Zero,
+                    $"Cooldown did not finish at Tick {session.State.CurrentTick}.");
                 session.State.CommandPoints = session.State.Pathfinder.NextDeploymentCost;
                 Assert.That(session.TryQueueDeploy(
                     session.Rules.DeploymentCell, GridDirection.North), Is.True);
@@ -1717,8 +1722,14 @@ namespace Bastion.Tests.PlayMode
                 Assert.That(firstView == null, Is.True,
                     "Old collider/callback should leave with the old Pathfinder view.");
 
-                while (session.State.CommandPoints < 12)
+                int redeployGuard = session.Rules.RedeployCooldownTicks;
+                while ((session.State.CommandPoints < session.State.Pathfinder.NextDeploymentCost ||
+                        session.State.Pathfinder.RemainingRedeployTicks > 0) && redeployGuard-- > 0)
                     session.Tick();
+                Assert.That(session.State.Pathfinder.RemainingRedeployTicks, Is.Zero,
+                    $"Cooldown did not finish at Tick {session.State.CurrentTick}.");
+                Assert.That(session.State.CommandPoints,
+                    Is.GreaterThanOrEqualTo(session.State.Pathfinder.NextDeploymentCost));
                 Assert.That(session.TryQueueDeploy(
                     session.Rules.DeploymentCell, GridDirection.North), Is.True);
                 session.Tick();
@@ -1908,6 +1919,17 @@ namespace Bastion.Tests.PlayMode
             PathfinderView oldPathfinder = Object.FindObjectOfType<PathfinderView>();
             runner.SetScale(BattleTimeScale.Fast);
 
+            BattleSession oldSession = GetField<BattleSession>(oldInstaller, "_session");
+            Assert.That(oldInstaller.TryDeployForTests(GridDirection.West), Is.True);
+            yield return WaitForCondition(
+                () => oldSession.State.Pathfinder.IsDeployed,
+                () => $"Deploy did not apply at Tick {oldSession.State.CurrentTick}.");
+            Assert.That(oldSession.TryQueueRetreat(), Is.True);
+            yield return WaitForCondition(
+                () => !oldSession.State.Pathfinder.IsDeployed &&
+                      oldSession.State.Pathfinder.RemainingRedeployTicks > 0,
+                () => $"Retreat did not start cooldown at Tick {oldSession.State.CurrentTick}.");
+
             Transform canvas = Object.FindObjectOfType<Canvas>().transform;
             Button pause = canvas.Find("HUD/BattleControls/Pause")?.GetComponent<Button>();
             Button openRetry = canvas.Find("HUD/PauseOverlay/PauseMenu/Retry")?.GetComponent<Button>();
@@ -1940,6 +1962,8 @@ namespace Bastion.Tests.PlayMode
             Assert.That(newSession.State.CurrentWaveSettledCount, Is.Zero);
             Assert.That(newSession.State.SpawnedEnemyCount, Is.Zero);
             Assert.That(newSession.State.SettledEnemyCount, Is.Zero);
+            Assert.That(oldSession.State.Pathfinder.RemainingRedeployTicks, Is.GreaterThan(0));
+            Assert.That(newSession.State.Pathfinder.RemainingRedeployTicks, Is.Zero);
 
             foreach (EnemyView oldView in oldEnemyViews)
                 Assert.That(oldView == null, Is.True, "Old enemy View must be destroyed.");
@@ -1947,6 +1971,14 @@ namespace Bastion.Tests.PlayMode
                 Assert.That(oldPathfinder == null, Is.True, "Old Pathfinder View must be destroyed.");
 
             yield return CleanupAuthoredBattle(Object.FindObjectOfType<BattlePrototypeInstaller>());
+        }
+
+        private static IEnumerator WaitForCondition(Func<bool> condition, Func<string> diagnostic)
+        {
+            float deadline = Time.realtimeSinceStartup + 5f;
+            while (!condition() && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            Assert.That(condition(), Is.True, diagnostic());
         }
 
         private static IEnumerator LoadAuthoredBattle()

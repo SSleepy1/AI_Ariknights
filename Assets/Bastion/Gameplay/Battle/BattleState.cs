@@ -80,6 +80,7 @@ namespace Bastion.Gameplay.Battle
         public int HitPoints { get; private set; }
         public bool IsDefeated { get; private set; }
         public SkillRuntimeState Skill { get; }
+        public int RemainingRedeployTicks { get; private set; }
 
         internal void Deploy(GridCoord cell, GridDirection facing, long nextAttackTick,
             int paidCost, int nextDeploymentCost)
@@ -92,6 +93,7 @@ namespace Bastion.Gameplay.Battle
             LastDeploymentCost = paidCost;
             DeploymentCount++;
             NextDeploymentCost = nextDeploymentCost;
+            RemainingRedeployTicks = 0;
             IsDeployed = true;
             Skill.BeginCharging();
         }
@@ -101,12 +103,13 @@ namespace Bastion.Gameplay.Battle
             NextAttackTick = nextAttackTick;
         }
 
-        internal void Retreat()
+        internal void Retreat(int redeployCooldownTicks)
         {
             IsDeployed = false;
             IsDefeated = false;
             HitPoints = MaxHitPoints;
             Skill.ResetUnavailable();
+            BeginRedeployCooldown(redeployCooldownTicks);
         }
 
         internal void TakeDamage(int damage)
@@ -119,12 +122,26 @@ namespace Bastion.Gameplay.Battle
             HitPoints = System.Math.Max(0, HitPoints - damage);
         }
 
-        internal void Defeat()
+        internal void Defeat(int redeployCooldownTicks)
         {
             HitPoints = 0;
             IsDeployed = false;
             IsDefeated = true;
             Skill.ResetUnavailable();
+            BeginRedeployCooldown(redeployCooldownTicks);
+        }
+
+        internal void AdvanceRedeployCooldown()
+        {
+            if (RemainingRedeployTicks > 0)
+                RemainingRedeployTicks--;
+        }
+
+        private void BeginRedeployCooldown(int durationTicks)
+        {
+            if (durationTicks <= 0)
+                throw new System.ArgumentOutOfRangeException(nameof(durationTicks));
+            RemainingRedeployTicks = durationTicks;
         }
 
         internal void Heal(int amount)

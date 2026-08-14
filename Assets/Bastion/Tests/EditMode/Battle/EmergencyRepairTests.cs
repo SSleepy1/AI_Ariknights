@@ -211,6 +211,7 @@ namespace Bastion.Tests.EditMode.Battle
                 Is.EqualTo(SkillLifecycleState.Unavailable));
             Assert.That(session.HasPendingSkillActivation, Is.False);
 
+            AdvanceUntilRedeployReady(session);
             session.State.CommandPoints = session.State.Pathfinder.NextDeploymentCost;
             Assert.That(session.TryQueueDeploy(session.Rules.DeploymentCell, GridDirection.West), Is.True);
             session.Tick();
@@ -244,6 +245,7 @@ namespace Bastion.Tests.EditMode.Battle
             retreatSession.Tick();
             AssertSkillUnavailableAndCleared(retreatSession);
 
+            AdvanceUntilRedeployReady(retreatSession);
             retreatSession.State.CommandPoints = retreatSession.State.Pathfinder.NextDeploymentCost;
             Assert.That(retreatSession.TryQueueDeploy(
                 retreatSession.Rules.DeploymentCell, GridDirection.West), Is.True);
@@ -288,6 +290,16 @@ namespace Bastion.Tests.EditMode.Battle
             }
 
             return session;
+        }
+
+        private static void AdvanceUntilRedeployReady(BattleSession session)
+        {
+            int guard = session.Rules.RedeployCooldownTicks;
+            while (session.State.Pathfinder.RemainingRedeployTicks > 0 && guard-- > 0)
+                session.Tick();
+
+            Assert.That(session.State.Pathfinder.RemainingRedeployTicks, Is.Zero,
+                $"Cooldown did not finish at Tick {session.State.CurrentTick}.");
         }
 
         private static SkillDefinition CreateDefinition(

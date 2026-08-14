@@ -45,6 +45,7 @@ namespace Bastion.Gameplay.Battle
             PathfinderBaseDeploymentCost = 8;
             PathfinderMaxHitPoints = 360;
             PathfinderSkill = SkillDefinition.CreateEmergencyRepair();
+            RedeployCooldownTicks = 360;
             EnemyAttackDamage = 20;
             EnemyAttackIntervalTicks = 30;
             AttackRange = new AttackRange(new[]
@@ -79,6 +80,7 @@ namespace Bastion.Gameplay.Battle
         public int PathfinderBaseDeploymentCost { get; }
         public int PathfinderMaxHitPoints { get; }
         public SkillDefinition PathfinderSkill { get; }
+        public int RedeployCooldownTicks { get; }
         public int EnemyAttackDamage { get; }
         public int EnemyAttackIntervalTicks { get; }
         public AttackRange AttackRange { get; }
