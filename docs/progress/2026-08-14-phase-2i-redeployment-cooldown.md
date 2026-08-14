@@ -12,7 +12,7 @@
   - Visible retreat/defeat/cooldown behavior: `Explained`
   - Tick, fixed 360-Tick duration, pause, and speed: `Explained` - current-Tick versus following-Tick ordering was clarified with a concrete Tick timeline.
   - Domain-to-HUD/input implementation flow: `Explained`
-  - Real bugs, evidence, and trade-offs: `Revisit requested` - the owner confirmed exact `1 -> 0` Tick recording, then asked why `WaitForSeconds` would mix visual time with battle rules. Clarify the separate frame/coroutine and logical-Tick clocks under pause, speed, frame sampling, and retry.
+  - Real bugs, evidence, and trade-offs: `Explained` - the owner confirmed exact `1 -> 0` Tick recording. Sol then clarified why a Unity `WaitForSeconds` coroutine follows frame/Unity time rather than authoritative battle Tick time, creating separate pause, speed, frame-boundary, retry-cleanup, and testing rules.
   - Interview wording and owner contribution boundary: `Not taught`
 
 ## Player-Visible Result
