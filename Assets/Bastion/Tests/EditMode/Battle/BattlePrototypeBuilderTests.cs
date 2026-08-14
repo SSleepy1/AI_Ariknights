@@ -300,6 +300,7 @@ namespace Bastion.Tests.EditMode.Battle
                 string fontPath = "Assets/Bastion/UI/Fonts/SourceHanSansCN-Medium.otf";
                 Assert.That(AssetDatabase.GetAssetPath(waveTitle.font), Is.EqualTo(fontPath));
                 Assert.That(AssetDatabase.GetAssetPath(waveDetail.font), Is.EqualTo(fontPath));
+                AssertReadableChineseTextHeight(waveTitle, "HUD/WaveStatus/WaveTitle");
 
                 Assert.That(GetWorldRect(waveRect).Overlaps(GetWorldRect(
                     hudRoot.Find("BattleControls").GetComponent<RectTransform>())), Is.False);

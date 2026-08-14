@@ -1935,7 +1935,7 @@ namespace Bastion.Tests.PlayMode
                 Object.FindObjectOfType<BattlePrototypeInstaller>(), "_session");
             Assert.That(newSession.State.WavePhase, Is.EqualTo(WavePhase.Preparing));
             Assert.That(newSession.State.CurrentWaveIndex, Is.Zero);
-            Assert.That(newSession.State.RemainingPhaseTicks, Is.InRange(1, 90));
+            Assert.That(newSession.State.RemainingPhaseTicks, Is.EqualTo(90));
             Assert.That(newSession.State.CurrentWaveSpawnedCount, Is.Zero);
             Assert.That(newSession.State.CurrentWaveSettledCount, Is.Zero);
             Assert.That(newSession.State.SpawnedEnemyCount, Is.Zero);

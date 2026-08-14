@@ -52,8 +52,8 @@ Topic ledger (Not taught):
 
 ## Real Bugs And Judgment
 
-- Real bug 1（同 Tick 清场重置结算数）: 症状 `LethalAttackOnLastEnemy_StartsRestOnThatSameTick` 断言 `CurrentWaveSettledCount == 2` 失败（Expected 2 But was 0）。原因：同 Tick 尾部 `ResolveOutcomeAndWaveTransition` 判定清场后把 `CurrentWaveSettledCount` 重置为 0（为下一波准备），这是规格要求的终态，测试却断言清场前的中间值。修复：改为断言清场后终态（`Resting`、`CurrentWaveIndex==1`、`RemainingPhaseTicks==90`、本波生成/结算数均为 0）。回归证据：修正后 `WaveRhythmTests` 17/17 通过（jobId c04db325）。
-- Real bug 2（retry 后准备期已推进）: 症状 `AuthoredBattlePrototype_ConfirmedRetryCreatesFreshSingleBattle` 断言 `RemainingPhaseTicks == 90` 失败（Expected 90 But was 82）。原因：确认重开后 `BattleRunner.ResetForNewBattle()` 取消暂停并复位为 Normal，新 Installer 创建 `Preparing/90` 新 session 后 runner 立即继续 Tick，测试轮询等待新 Installer 时准备期已推进 8 Tick。修复：断言改为 `RemainingPhaseTicks ∈ [1,90]`，保留 `Preparing`、`CurrentWaveIndex==0`、计数为 0 的干净状态断言。回归证据：修正后 `MinimalCombatPlayModeTests` 29/29 通过（jobId e29d633b）。
+- Real bug 1（波次标题被字体高度裁切）: 症状是 authored 截图顶部只显示“休整 3.0s”，看不到规格要求的“第 2 / 3 波”。原因是项目中文字体在字号 20 下的 `preferredHeight` 为 29，而 Builder 生成的 `WaveTitle` 高度只有 28，且 `VerticalOverflow` 为 `Truncate`，整行被裁掉。修复是把 Builder 和真实场景的标题高度调整为 32，并加入 `AssertReadableChineseTextHeight` 回归断言。RED 证据：`BattlePrototypeBuilderTests` job `2d941f89` 为 20/21，明确报 29 对 28；GREEN 证据：job `dfa42dfa` 为 21/21，截图人工确认标题可见。
+- Real bug 2（retry 把场景加载时间算进新战斗）: 症状是 `AuthoredBattlePrototype_ConfirmedRetryCreatesFreshSingleBattle` 观察到新 Session 只有 82 个准备 Tick。原因是旧 `RequestRestart()` 在同步加载场景前重置时钟，加载后的第一帧 `BattleRunner.Update()` 把加载耗时转换成最多 8 个战斗 Tick。修复是把 `ResetForNewBattle()` 移到新 Installer 创建 Session 的位置，并让 Runner 丢弃重置后的第一次 Update 时间差；测试恢复精确 `RemainingPhaseTicks == 90`。RED 证据：job `c2bc9e4c` 为 0/1，Expected 90、But was 82；GREEN 证据：job `866cb814` 为 1/1。
 
 ## 30-60 Second Interview Version
 
@@ -61,9 +61,9 @@ Topic ledger (Not taught):
 
 ## Owner Contribution Boundary
 
-- AI-assisted implementation or tooling: 按已批准计划实现领域状态机、HUD 渲染、Builder 契约与测试；识别并修正若干计划时序假设。
+- AI-assisted implementation or tooling: 按已批准计划实现领域状态机、HUD 渲染、Builder 契约与测试；在 Sol 复核中修复波次标题裁切和重开计时两处真实缺陷。
 - Owner decisions, code reading, debugging judgment, and verification: 最终 diff 审查、风险面独立复核、四轮初学者复盘与合并评审由 Sol 任务完成（Task 8）。
-- Claims the owner can honestly make in an interview: 在 AI 辅助下实现并验证了三波节奏领域状态机、顶部波次 HUD 与 Builder 生成的场景契约，并修复了两处真实时序缺陷。
+- Claims the owner can honestly make in an interview: 在 AI 辅助下实现并验证了三波节奏领域状态机、顶部波次 HUD 与 Builder 生成的场景契约，并修复了一个 HUD 可见性缺陷和一个重开计时缺陷。
 
 ## Resume Material
 
@@ -73,13 +73,13 @@ Topic ledger (Not taught):
 
 - Compilation: `/compile/status` terminal success，0 errors / 0 warnings。
 - Standalone Windows build: Not required（小幅增量，无平台/构建管线改动）。
-- EditMode full: 373/373 passed（jobId 96644ce8），0 failed/skipped/inconclusive。
-- PlayMode full: 76/76 passed（jobId eee33c09），0 failed/skipped/inconclusive。
-- Focused release gates: WaveRhythmTests 17/17（fa31de06）、BattlePrototypeBuilderTests 21/21（e2045063）、WaveRhythmPlayModeTests 8/8（ea34b599）。
-- Runtime/authored smoke: `AuthoredBootstrap_ObservesThreeWaveRhythmAndReachesVictory` 1/1（c1405e2c）。
+- EditMode full: 373/373 passed（最终复核 job `f6989309`），0 failed/skipped/inconclusive。
+- PlayMode full: 76/76 passed（最终复核 job `1bf33bc8`），0 failed/skipped/inconclusive。
+- Focused release gates: WaveRhythmTests 17/17（`21dd5bbc`）、BattlePrototypeBuilderTests 21/21（`dfa42dfa`）、BattleRunnerPlayModeTests 16/16（`4b14c335`）、WaveRhythmPlayModeTests 8/8（`d81ad75c`）、Retry 1/1（`866cb814`）。
+- Runtime/authored smoke: `AuthoredBootstrap_ObservesThreeWaveRhythmAndReachesVictory` 1/1（最终复核 job `45086286`）。
 - Scene validation: `validate_scene` 0 errors / 0 warnings / 5 Info（Label、Selection、Value、Accent、Tile_3_2 重复命名，均为既有非阻塞项）；`validate_missing_references` 0；`validate_find_missing_scripts` 0；`validate_shader_errors` 0。
-- Console: 清空后跑 Bootstrap smoke，`debug_get_errors` count 0。
-- Visible artifact retained: `Assets/Screenshots/phase-2h-wave-rhythm.png`（1920x1080）。
+- Console: 最终清空后 `debug_get_errors` count 0；全量测试留下的 9 条错误均来自故意验证错误路径的负向测试。
+- Visible artifact retained: `Assets/Screenshots/phase-2h-wave-rhythm.png`（1920x1080）；修复后人工确认“第 2 / 3 波”可见且布局无重叠。
 
 ## Intentional Limits
 
@@ -94,10 +94,10 @@ Topic ledger (Not taught):
 - `Tick_TimelyWestDeployment_BlocksAndWinsThreeWaveBattle` 补充一次合法应急修复（规格第 3 波考验治疗时机；计划 Task 2 未明示）。
 - `EnemyMovementPlayModeTests.cs` 的 `BattleEnemy` 构造签名更新随 Task 2 提交（编译必要，计划 Task 2 提交列表未含该文件）。
 - `MinimalCombatPlayModeTests.cs` 4 个 Installer 局部测试的显式注入修复随 Task 5 提交（Task 2 路由遗漏，Task 5 验证时暴露）。
-- retry 断言 `RemainingPhaseTicks` 由精确 90 改为 `[1,90]`（计划假设与真实 runner 时序冲突）。
+- retry 断言曾临时放宽为 `[1,90]` 以记录时序冲突，Sol 复核后改回精确 90，并修复了 Runner 的加载时间偷跑。
 - `WaveAndGlobalCounters` 测试预算由 800 调整为 1200 Tick（无部署失败约需 825 Tick）。
 - 补充 `observedPreparing` 断言以消除编译 warning。
-- 截图视觉检查通过 vision helper 调用失败（识图失败），以 Builder 测试的非重叠/字体/尺寸断言作为替代证据。
+- 初始代理报告的 vision helper 调用失败；Sol 通过 Unity 原生截图查看确认标题裁切，并在修复后再次确认标题可见。
 
 ## Next Smallest Playable Increment
 

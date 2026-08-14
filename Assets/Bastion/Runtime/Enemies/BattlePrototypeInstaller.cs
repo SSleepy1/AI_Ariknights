@@ -91,6 +91,8 @@ namespace Bastion.Runtime.Enemies
                 return;
             }
 
+            _runner.ResetForNewBattle();
+
             try
             {
                 _session = new BattleSession(BattleRules.CreatePrototype(CreateDemoPath()));
@@ -143,7 +145,6 @@ namespace Bastion.Runtime.Enemies
             }
 
             _restartRequested = true;
-            _runner.ResetForNewBattle();
             SceneManager.LoadScene(scene.name, LoadSceneMode.Single);
             return true;
         }

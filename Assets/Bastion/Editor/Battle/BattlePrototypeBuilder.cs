@@ -368,7 +368,7 @@ namespace Bastion.Editor.Battle
             Text waveTitle = CreateText(
                 "WaveTitle", waveStatus, "\u7b2c 1 / 3 \u6ce2", new Vector2(18f, -10f));
             waveTitle.fontSize = 20;
-            waveTitle.rectTransform.sizeDelta = new Vector2(180f, 28f);
+            waveTitle.rectTransform.sizeDelta = new Vector2(180f, 32f);
 
             Text waveDetail = CreateText(
                 "WaveDetail", waveStatus, "\u51c6\u5907 3.0s", new Vector2(242f, -10f));

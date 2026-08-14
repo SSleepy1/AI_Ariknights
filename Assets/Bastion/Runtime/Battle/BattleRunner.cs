@@ -9,6 +9,7 @@ namespace Bastion.Runtime.Battle
         private BattleClock _clock;
         private bool _initialized;
         private bool _faulted;
+        private bool _discardNextUpdateDelta;
         private long _publishedTick;
 
         public event Action<long, double> Tick;
@@ -63,12 +64,19 @@ namespace Bastion.Runtime.Battle
 
             _clock.Reset();
             _publishedTick = 0;
+            _discardNextUpdateDelta = true;
         }
 
         private void Update()
         {
             if (!_initialized || _faulted || _clock.IsPaused)
                 return;
+
+            if (_discardNextUpdateDelta)
+            {
+                _discardNextUpdateDelta = false;
+                return;
+            }
 
             int ticks = _clock.Advance(UnityEngine.Time.unscaledDeltaTime);
             long firstTick = _clock.Tick - ticks + 1;
