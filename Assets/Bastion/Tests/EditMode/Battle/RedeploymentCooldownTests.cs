@@ -73,7 +73,7 @@ namespace Bastion.Tests.EditMode.Battle
             GridDirection facing = session.State.Pathfinder.Facing;
 
             Assert.That(session.TryQueueDeploy(
-                session.Rules.DeploymentCell, GridDirection.North), Is.False);
+                new GridCoord(3, 2), GridDirection.North), Is.False);
             Assert.That(session.State.CommandPoints, Is.EqualTo(commandPoints));
             Assert.That(session.State.Pathfinder.DeploymentCount, Is.EqualTo(deployments));
             Assert.That(session.State.Pathfinder.Cell, Is.EqualTo(cell));
@@ -81,7 +81,7 @@ namespace Bastion.Tests.EditMode.Battle
 
             AdvanceUntilReady(session);
             Assert.That(session.TryQueueDeploy(
-                session.Rules.DeploymentCell, GridDirection.North), Is.True);
+                new GridCoord(3, 2), GridDirection.North), Is.True);
             session.Tick();
 
             Assert.That(session.State.Pathfinder.IsDeployed, Is.True);
@@ -98,7 +98,7 @@ namespace Bastion.Tests.EditMode.Battle
         {
             BattleSession session = CreateSession();
             Assert.That(session.TryQueueDeploy(
-                session.Rules.DeploymentCell, GridDirection.West), Is.True);
+                new GridCoord(3, 2), GridDirection.West), Is.True);
             session.State.Pathfinder.Retreat(1);
             int commandPoints = session.State.CommandPoints;
 
@@ -109,7 +109,7 @@ namespace Bastion.Tests.EditMode.Battle
             Assert.That(session.State.CommandPoints, Is.EqualTo(commandPoints));
             Assert.That(session.State.Pathfinder.DeploymentCount, Is.Zero);
             Assert.That(session.TryQueueDeploy(
-                session.Rules.DeploymentCell, GridDirection.West), Is.True);
+                new GridCoord(3, 2), GridDirection.West), Is.True);
             session.Tick();
             Assert.That(session.State.Pathfinder.IsDeployed, Is.True);
         }
@@ -135,7 +135,7 @@ namespace Bastion.Tests.EditMode.Battle
         {
             BattleSession session = CreateSession();
             Assert.That(session.TryQueueDeploy(
-                session.Rules.DeploymentCell, GridDirection.West), Is.True);
+                new GridCoord(3, 2), GridDirection.West), Is.True);
             session.Tick();
             return session;
         }
@@ -159,14 +159,6 @@ namespace Bastion.Tests.EditMode.Battle
 
         private static BattleSession CreateSession() =>
             BattleSession.CreateWithoutAutomaticWavesForTests(
-                BattleRules.CreatePrototype(new BattlePath("redeployment-cooldown", new[]
-                {
-                    PathNode.Move(new Float2(-6f, -0.75f)),
-                    PathNode.Move(new Float2(-1.5f, -0.75f)),
-                    PathNode.Stop(new Float2(-1.5f, -0.75f), 1f),
-                    PathNode.Move(new Float2(-0.75f, -0.75f)),
-                    PathNode.Move(new Float2(-0.75f, 0.75f)),
-                    PathNode.Move(new Float2(6f, 0.75f))
-                })));
+                BattleRules.CreatePrototype(PrototypeBattleMap.CreatePath()));
     }
 }

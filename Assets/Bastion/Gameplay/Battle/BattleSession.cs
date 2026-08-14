@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Bastion.Core.Grid;
+using Bastion.Core.Math;
 using Bastion.Gameplay.Enemies;
 
 namespace Bastion.Gameplay.Battle
@@ -44,7 +45,7 @@ namespace Bastion.Gameplay.Battle
                 _pendingRetreat ||
                 _pendingSkillActivation ||
                 State.CommandPoints < deploymentCost ||
-                cell != Rules.DeploymentCell ||
+                !Rules.Map.IsPathfinderLegal(cell) ||
                 !Enum.IsDefined(typeof(GridDirection), direction))
             {
                 return false;
@@ -134,7 +135,13 @@ namespace Bastion.Gameplay.Battle
             PendingDeployment deployment = _pendingDeployment.Value;
             _pendingDeployment = null;
             if (redeployCooldownWasActive ||
-                State.Pathfinder.RemainingRedeployTicks > 0)
+                State.Outcome != BattleOutcome.Running ||
+                State.Pathfinder.IsDeployed ||
+                State.Pathfinder.RemainingRedeployTicks > 0 ||
+                State.CommandPoints < deployment.Cost ||
+                deployment.Cost != State.Pathfinder.NextDeploymentCost ||
+                !Rules.Map.IsPathfinderLegal(deployment.Cell) ||
+                !Enum.IsDefined(typeof(GridDirection), deployment.Direction))
             {
                 return;
             }
@@ -254,23 +261,32 @@ namespace Bastion.Gameplay.Battle
 
         private void EstablishBlocksForEnemiesAtDeploymentNode()
         {
-            if (!State.Pathfinder.IsDeployed)
-            {
-                return;
-            }
+            if (!TryGetActiveBlockingMoveNode(out int nodeIndex)) return;
 
+            Float2 center = BattleGrid.GetWorldCenter(State.Pathfinder.Cell);
             for (int index = 0; index < State.Enemies.Count; index++)
             {
                 BattleEnemy enemy = State.Enemies[index];
                 if (enemy.IsAlive && !enemy.IsBlocked &&
-                    enemy.RuntimeState.CurrentMoveNodeIndex == Rules.DeploymentNodeIndex &&
-                    enemy.RuntimeState.NextNodeIndex == Rules.DeploymentNodeIndex + 1 &&
-                    enemy.Position.Equals(BattleGrid.GetWorldCenter(Rules.DeploymentCell)) &&
+                    enemy.RuntimeState.CurrentMoveNodeIndex == nodeIndex &&
+                    enemy.RuntimeState.NextNodeIndex == nodeIndex + 1 &&
+                    enemy.Position.Equals(center) &&
                     CountBlocks() < Rules.BlockCount)
                 {
                     Block(enemy);
                 }
             }
+        }
+
+        private bool TryGetActiveBlockingMoveNode(out int nodeIndex)
+        {
+            if (!State.Pathfinder.IsDeployed)
+            {
+                nodeIndex = PrototypeCellDefinition.NoBlockingMoveNode;
+                return false;
+            }
+
+            return Rules.Map.TryGetBlockingMoveNodeIndex(State.Pathfinder.Cell, out nodeIndex);
         }
 
         private void ResolvePathfinderAttack()
@@ -350,6 +366,7 @@ namespace Bastion.Gameplay.Battle
 
         private void AdvanceAliveUnblockedEnemies()
         {
+            bool hasActiveBlockingNode = TryGetActiveBlockingMoveNode(out int nodeIndex);
             for (int index = 0; index < State.Enemies.Count; index++)
             {
                 BattleEnemy enemy = State.Enemies[index];
@@ -358,12 +375,12 @@ namespace Bastion.Gameplay.Battle
                     continue;
                 }
 
-                if (State.Pathfinder.IsDeployed &&
-                    enemy.RuntimeState.CurrentMoveNodeIndex < Rules.DeploymentNodeIndex &&
+                if (hasActiveBlockingNode &&
+                    enemy.RuntimeState.CurrentMoveNodeIndex < nodeIndex &&
                     CountBlocks() < Rules.BlockCount)
                 {
                     if (_movementSystem.AdvanceUntilMoveNode(
-                        enemy.RuntimeState, TickDuration, Rules.DeploymentNodeIndex))
+                        enemy.RuntimeState, TickDuration, nodeIndex))
                     {
                         Block(enemy);
                     }

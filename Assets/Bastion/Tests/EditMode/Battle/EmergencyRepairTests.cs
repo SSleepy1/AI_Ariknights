@@ -125,7 +125,7 @@ namespace Bastion.Tests.EditMode.Battle
             Assert.That(session.HasPendingSkillActivation, Is.True);
             Assert.That(session.TryQueueSkillActivation(), Is.False);
             Assert.That(session.TryQueueRetreat(), Is.False);
-            Assert.That(session.TryQueueDeploy(session.Rules.DeploymentCell, GridDirection.West), Is.False);
+            Assert.That(session.TryQueueDeploy(new GridCoord(3, 2), GridDirection.West), Is.False);
             Assert.That(session.State.Pathfinder.HitPoints, Is.EqualTo(hpBefore));
 
             var results = session.Tick();
@@ -145,7 +145,7 @@ namespace Bastion.Tests.EditMode.Battle
             BattleSession session = DeployAndCharge(150);
             session.State.Pathfinder.TakeDamage(session.State.Pathfinder.HitPoints - startingHp);
             BattleEnemy enemy = session.SpawnEnemyForTests();
-            session.SetProgressForTests(enemy.Sequence, session.Rules.DeploymentNodeIndex, 0.0);
+            session.SetProgressForTests(enemy.Sequence, GetBlockingNode(session.Rules, new GridCoord(3, 2)), 0.0);
             session.BlockForTests(enemy.Sequence);
             enemy.NextAttackTick = session.State.CurrentTick + 1;
 
@@ -213,7 +213,7 @@ namespace Bastion.Tests.EditMode.Battle
 
             AdvanceUntilRedeployReady(session);
             session.State.CommandPoints = session.State.Pathfinder.NextDeploymentCost;
-            Assert.That(session.TryQueueDeploy(session.Rules.DeploymentCell, GridDirection.West), Is.True);
+            Assert.That(session.TryQueueDeploy(new GridCoord(3, 2), GridDirection.West), Is.True);
             session.Tick();
             session.State.Pathfinder.TakeDamage(session.State.Pathfinder.HitPoints);
             session.Tick();
@@ -248,7 +248,7 @@ namespace Bastion.Tests.EditMode.Battle
             AdvanceUntilRedeployReady(retreatSession);
             retreatSession.State.CommandPoints = retreatSession.State.Pathfinder.NextDeploymentCost;
             Assert.That(retreatSession.TryQueueDeploy(
-                retreatSession.Rules.DeploymentCell, GridDirection.West), Is.True);
+                new GridCoord(3, 2), GridDirection.West), Is.True);
             retreatSession.Tick();
             Assert.That(retreatSession.State.Pathfinder.Skill.Lifecycle,
                 Is.EqualTo(SkillLifecycleState.Charging));
@@ -266,7 +266,7 @@ namespace Bastion.Tests.EditMode.Battle
                 Is.GreaterThan(0));
             BattleEnemy enemy = defeatSession.SpawnEnemyForTests();
             defeatSession.SetProgressForTests(
-                enemy.Sequence, defeatSession.Rules.DeploymentNodeIndex, 0.0);
+                enemy.Sequence, GetBlockingNode(defeatSession.Rules, new GridCoord(3, 2)), 0.0);
             defeatSession.BlockForTests(enemy.Sequence);
             enemy.NextAttackTick = defeatSession.State.CurrentTick + 1;
             defeatSession.State.Pathfinder.TakeDamage(
@@ -282,7 +282,7 @@ namespace Bastion.Tests.EditMode.Battle
         private static BattleSession DeployAndCharge(int ticks)
         {
             BattleSession session = CreateSession();
-            Assert.That(session.TryQueueDeploy(session.Rules.DeploymentCell, GridDirection.West), Is.True);
+            Assert.That(session.TryQueueDeploy(new GridCoord(3, 2), GridDirection.West), Is.True);
             session.Tick();
             for (int tick = 1; tick < ticks; tick++)
             {
@@ -329,15 +329,13 @@ namespace Bastion.Tests.EditMode.Battle
         private static BattleSession CreateSession()
         {
             return BattleSession.CreateWithoutAutomaticWavesForTests(
-                BattleRules.CreatePrototype(new BattlePath("emergency-repair", new[]
-            {
-                PathNode.Move(new Float2(-6f, -0.75f)),
-                PathNode.Move(new Float2(-1.5f, -0.75f)),
-                PathNode.Stop(new Float2(-1.5f, -0.75f), 1f),
-                PathNode.Move(new Float2(-0.75f, -0.75f)),
-                PathNode.Move(new Float2(-0.75f, 0.75f)),
-                PathNode.Move(new Float2(6f, 0.75f))
-            })));
+                BattleRules.CreatePrototype(PrototypeBattleMap.CreatePath()));
+        }
+
+        private static int GetBlockingNode(BattleRules rules, GridCoord cell)
+        {
+            Assert.That(rules.Map.TryGetBlockingMoveNodeIndex(cell, out int nodeIndex), Is.True);
+            return nodeIndex;
         }
     }
 }

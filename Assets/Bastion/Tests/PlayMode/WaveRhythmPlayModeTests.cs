@@ -148,7 +148,7 @@ namespace Bastion.Tests.PlayMode
             using (RunnerFixture fixture = CreateRunnerFixture())
             {
                 Assert.That(fixture.Session.TryQueueDeploy(
-                    fixture.Session.Rules.DeploymentCell, GridDirection.West), Is.True);
+                    new GridCoord(3, 2), GridDirection.West), Is.True);
                 yield return fixture.WaitUntil(() => fixture.Session.State.CurrentTick >= 5);
                 Assert.That(fixture.Session.State.Pathfinder.IsDeployed, Is.True);
                 Assert.That(fixture.Session.State.Pathfinder.Skill.Energy, Is.GreaterThan(0));
@@ -444,16 +444,8 @@ namespace Bastion.Tests.PlayMode
                 BindingFlags.Instance | BindingFlags.NonPublic).SetValue(target, value);
         }
 
-        private static BattleRules CreateRules() => BattleRules.CreatePrototype(new BattlePath(
-            "wave-hud", new[]
-            {
-                PathNode.Move(new Float2(-6f, -0.75f)),
-                PathNode.Move(new Float2(-1.5f, -0.75f)),
-                PathNode.Stop(new Float2(-1.5f, -0.75f), 1f),
-                PathNode.Move(new Float2(-0.75f, -0.75f)),
-                PathNode.Move(new Float2(-0.75f, 0.75f)),
-                PathNode.Move(new Float2(6f, 0.75f))
-            }));
+        private static BattleRules CreateRules() =>
+            BattleRules.CreatePrototype(PrototypeBattleMap.CreatePath());
 
         private sealed class HudFixture : IDisposable
         {

@@ -29,7 +29,7 @@ namespace Bastion.Tests.PlayMode
             {
                 BattleSession session = fixture.Session;
                 Assert.That(session.TryQueueDeploy(
-                    session.Rules.DeploymentCell, GridDirection.West), Is.True);
+                    new GridCoord(3, 2), GridDirection.West), Is.True);
                 session.Tick();
                 Assert.That(session.TryQueueRetreat(), Is.True);
                 session.Tick();
@@ -67,7 +67,7 @@ namespace Bastion.Tests.PlayMode
             {
                 BattleSession session = fixture.Session;
                 Assert.That(session.TryQueueDeploy(
-                    session.Rules.DeploymentCell, GridDirection.West), Is.True);
+                    new GridCoord(3, 2), GridDirection.West), Is.True);
                 session.Tick();
                 session.State.Pathfinder.TakeDamage(session.State.Pathfinder.HitPoints);
                 session.Tick();
@@ -324,7 +324,7 @@ namespace Bastion.Tests.PlayMode
         private static void PrepareCooldown(BattleSession session)
         {
             Assert.That(session.TryQueueDeploy(
-                session.Rules.DeploymentCell, GridDirection.West), Is.True);
+                new GridCoord(3, 2), GridDirection.West), Is.True);
             session.Tick();
             Assert.That(session.TryQueueRetreat(), Is.True);
             session.Tick();
@@ -368,7 +368,7 @@ namespace Bastion.Tests.PlayMode
                 new Vector3(0f, 10f, 0f), Quaternion.Euler(90f, 0f, 0f));
             camera.orthographic = true;
             Transform deploymentTile = CreateObject("DeploymentTile", root.transform).transform;
-            Float2 deploymentCenter = BattleGrid.GetWorldCenter(session.Rules.DeploymentCell);
+            Float2 deploymentCenter = BattleGrid.GetWorldCenter(new GridCoord(3, 2));
             deploymentTile.position = new Vector3(deploymentCenter.X, 0f, deploymentCenter.Y);
             Button tileButton = CreateButton("DeploymentTileButton", root.transform);
             Button[] directions =
@@ -445,15 +445,7 @@ namespace Bastion.Tests.PlayMode
 
         private static BattleSession CreateSession() =>
             BattleSession.CreateWithoutAutomaticWavesForTests(
-                BattleRules.CreatePrototype(new BattlePath("redeployment-ui", new[]
-                {
-                    PathNode.Move(new Float2(-6f, -0.75f)),
-                    PathNode.Move(new Float2(-1.5f, -0.75f)),
-                    PathNode.Stop(new Float2(-1.5f, -0.75f), 1f),
-                    PathNode.Move(new Float2(-0.75f, -0.75f)),
-                    PathNode.Move(new Float2(-0.75f, 0.75f)),
-                    PathNode.Move(new Float2(6f, 0.75f))
-                })));
+                BattleRules.CreatePrototype(PrototypeBattleMap.CreatePath()));
 
         private static GameObject CreateObject(string name, Transform parent)
         {

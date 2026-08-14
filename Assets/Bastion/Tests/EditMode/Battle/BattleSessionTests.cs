@@ -27,7 +27,7 @@ namespace Bastion.Tests.EditMode.Battle
             BattleSession session = CreateSession();
 
             Assert.That(session.TryQueueDeploy(new GridCoord(8, 2), GridDirection.West), Is.False);
-            Assert.That(session.TryQueueDeploy(new GridCoord(2, 2), GridDirection.West), Is.False);
+            Assert.That(session.TryQueueDeploy(new GridCoord(0, 2), GridDirection.West), Is.False);
             Assert.That(session.TryQueueDeploy(new GridCoord(3, 2), GridDirection.West), Is.True);
             Assert.That(session.TryQueueDeploy(new GridCoord(3, 2), GridDirection.North), Is.False);
 
@@ -85,7 +85,7 @@ namespace Bastion.Tests.EditMode.Battle
             BattleSession session = CreateSession();
 
             Assert.That(session.State.Pathfinder.NextDeploymentCost, Is.EqualTo(8));
-            Assert.That(session.TryQueueDeploy(session.Rules.DeploymentCell, GridDirection.West), Is.True);
+            Assert.That(session.TryQueueDeploy(new GridCoord(3, 2), GridDirection.West), Is.True);
             Assert.That(session.State.CommandPoints, Is.EqualTo(10));
 
             session.Tick();
@@ -101,13 +101,13 @@ namespace Bastion.Tests.EditMode.Battle
         public void Retreat_AppliesAtomicallyRefundsFourReleasesBlocksAndAllowsSecondDeployment()
         {
             BattleSession session = CreateSession();
-            Assert.That(session.TryQueueDeploy(session.Rules.DeploymentCell, GridDirection.West), Is.True);
+            Assert.That(session.TryQueueDeploy(new GridCoord(3, 2), GridDirection.West), Is.True);
             session.Tick();
 
             BattleEnemy first = session.SpawnEnemyForTests();
             BattleEnemy second = session.SpawnEnemyForTests();
-            session.SetProgressForTests(first.Sequence, 3, 0.25);
-            session.SetProgressForTests(second.Sequence, 3, 0.75);
+            session.SetProgressForTests(first.Sequence, 5, 0.25);
+            session.SetProgressForTests(second.Sequence, 5, 0.75);
             session.BlockForTests(first.Sequence);
             session.BlockForTests(second.Sequence);
             int firstMoveNodeIndex = first.RuntimeState.CurrentMoveNodeIndex;
@@ -122,7 +122,7 @@ namespace Bastion.Tests.EditMode.Battle
 
             Assert.That(session.TryQueueRetreat(), Is.True);
             Assert.That(session.TryQueueRetreat(), Is.False);
-            Assert.That(session.TryQueueDeploy(session.Rules.DeploymentCell, GridDirection.North), Is.False);
+            Assert.That(session.TryQueueDeploy(new GridCoord(3, 2), GridDirection.North), Is.False);
             Assert.That(session.State.Pathfinder.IsDeployed, Is.True);
             Assert.That(session.State.CommandPoints, Is.EqualTo(2));
             Assert.That(first.IsBlocked, Is.True);
@@ -152,7 +152,7 @@ namespace Bastion.Tests.EditMode.Battle
 
             AdvanceUntilRedeployReady(session);
             session.State.CommandPoints = 12;
-            Assert.That(session.TryQueueDeploy(session.Rules.DeploymentCell, GridDirection.North), Is.True);
+            Assert.That(session.TryQueueDeploy(new GridCoord(3, 2), GridDirection.North), Is.True);
             Assert.That(session.State.CommandPoints, Is.EqualTo(12));
 
             session.Tick();
@@ -171,7 +171,7 @@ namespace Bastion.Tests.EditMode.Battle
             BattleSession session = CreateSession();
             session.State.CommandPoints = 99;
             session.State.CurrentTick = 29;
-            Assert.That(session.TryQueueDeploy(session.Rules.DeploymentCell, GridDirection.West), Is.True);
+            Assert.That(session.TryQueueDeploy(new GridCoord(3, 2), GridDirection.West), Is.True);
 
             session.Tick();
 
@@ -184,13 +184,13 @@ namespace Bastion.Tests.EditMode.Battle
             BattleSession session = CreateSession();
             session.State.CommandPoints = 7;
 
-            Assert.That(session.TryQueueDeploy(session.Rules.DeploymentCell, GridDirection.West), Is.False);
+            Assert.That(session.TryQueueDeploy(new GridCoord(3, 2), GridDirection.West), Is.False);
             Assert.That(session.State.CommandPoints, Is.EqualTo(7));
             Assert.That(session.State.Pathfinder.IsDeployed, Is.False);
             Assert.That(session.State.Pathfinder.NextDeploymentCost, Is.EqualTo(8));
 
             session.State.CommandPoints = 8;
-            Assert.That(session.TryQueueDeploy(session.Rules.DeploymentCell, GridDirection.West), Is.True);
+            Assert.That(session.TryQueueDeploy(new GridCoord(3, 2), GridDirection.West), Is.True);
 
             session.Tick();
 
@@ -319,7 +319,7 @@ namespace Bastion.Tests.EditMode.Battle
         public void Tick_TimelyWestDeployment_BlocksAndWinsThreeWaveBattle()
         {
             BattleSession session = CreateScheduledSession();
-            Assert.That(session.TryQueueDeploy(session.Rules.DeploymentCell, GridDirection.West), Is.True);
+            Assert.That(session.TryQueueDeploy(new GridCoord(3, 2), GridDirection.West), Is.True);
             bool observedBlockedEnemy = false;
             bool queuedSkill = false;
 
@@ -355,10 +355,10 @@ namespace Bastion.Tests.EditMode.Battle
         public void Tick_BlockedEnemyWaitsFullIntervalAndRepeatsOnSchedule()
         {
             BattleSession session = CreateSession();
-            Assert.That(session.TryQueueDeploy(session.Rules.DeploymentCell, GridDirection.West), Is.True);
+            Assert.That(session.TryQueueDeploy(new GridCoord(3, 2), GridDirection.West), Is.True);
             session.Tick();
             BattleEnemy enemy = session.SpawnEnemyForTests();
-            session.SetProgressForTests(enemy.Sequence, session.Rules.DeploymentNodeIndex, 0.0);
+            session.SetProgressForTests(enemy.Sequence, GetBlockingNode(session.Rules, new GridCoord(3, 2)), 0.0);
             session.BlockForTests(enemy.Sequence);
             long firstAttackTick = session.State.CurrentTick + session.Rules.EnemyAttackIntervalTicks;
 
@@ -395,11 +395,11 @@ namespace Bastion.Tests.EditMode.Battle
         public void Tick_LethalPathfinderAttackPreventsDueEnemyCounterattack()
         {
             BattleSession session = CreateSession();
-            Assert.That(session.TryQueueDeploy(session.Rules.DeploymentCell, GridDirection.West), Is.True);
+            Assert.That(session.TryQueueDeploy(new GridCoord(3, 2), GridDirection.West), Is.True);
             session.Tick();
             BattleEnemy enemy = session.SpawnEnemyForTests();
             enemy.HP = session.Rules.AttackDamage;
-            session.SetProgressForTests(enemy.Sequence, session.Rules.DeploymentNodeIndex, 0.0);
+            session.SetProgressForTests(enemy.Sequence, GetBlockingNode(session.Rules, new GridCoord(3, 2)), 0.0);
             session.BlockForTests(enemy.Sequence);
             enemy.NextAttackTick = session.State.CurrentTick + 1;
             session.State.Pathfinder.SetNextAttackTick(session.State.CurrentTick + 1);
@@ -417,12 +417,12 @@ namespace Bastion.Tests.EditMode.Battle
         public void Tick_FirstLethalCounterattackStopsLaterAttackersReleasesAndMovesThem()
         {
             BattleSession session = CreateSession();
-            Assert.That(session.TryQueueDeploy(session.Rules.DeploymentCell, GridDirection.West), Is.True);
+            Assert.That(session.TryQueueDeploy(new GridCoord(3, 2), GridDirection.West), Is.True);
             session.Tick();
             BattleEnemy first = session.SpawnEnemyForTests();
             BattleEnemy second = session.SpawnEnemyForTests();
-            session.SetProgressForTests(first.Sequence, session.Rules.DeploymentNodeIndex, 0.0);
-            session.SetProgressForTests(second.Sequence, session.Rules.DeploymentNodeIndex, 0.0);
+            session.SetProgressForTests(first.Sequence, GetBlockingNode(session.Rules, new GridCoord(3, 2)), 0.0);
+            session.SetProgressForTests(second.Sequence, GetBlockingNode(session.Rules, new GridCoord(3, 2)), 0.0);
             session.BlockForTests(first.Sequence);
             session.BlockForTests(second.Sequence);
             first.NextAttackTick = session.State.CurrentTick + 1;
@@ -449,7 +449,7 @@ namespace Bastion.Tests.EditMode.Battle
 
             AdvanceUntilRedeployReady(session);
             session.State.CommandPoints = session.State.Pathfinder.NextDeploymentCost;
-            Assert.That(session.TryQueueDeploy(session.Rules.DeploymentCell, GridDirection.North), Is.True);
+            Assert.That(session.TryQueueDeploy(new GridCoord(3, 2), GridDirection.North), Is.True);
 
             session.Tick();
 
@@ -528,12 +528,12 @@ namespace Bastion.Tests.EditMode.Battle
             Assert.That(session.TryQueueDeploy(new GridCoord(3, 2), GridDirection.West), Is.True);
             session.Tick();
             BattleEnemy enemy = session.SpawnEnemyForTests();
-            session.SetProgressForTests(enemy.Sequence, 3, 0.0);
+            session.SetProgressForTests(enemy.Sequence, 5, 0.0);
 
             session.Tick();
 
             Assert.That(enemy.IsBlocked, Is.True);
-            Assert.That(enemy.Position, Is.EqualTo(BattleGrid.GetWorldCenter(session.Rules.DeploymentCell)));
+            Assert.That(enemy.Position, Is.EqualTo(BattleGrid.GetWorldCenter(new GridCoord(3, 2))));
         }
 
         [Test]
@@ -549,7 +549,7 @@ namespace Bastion.Tests.EditMode.Battle
             Assert.That(pathfinder.HitPoints, Is.EqualTo(360));
             Assert.That(pathfinder.IsDefeated, Is.False);
 
-            Assert.That(session.TryQueueDeploy(session.Rules.DeploymentCell, GridDirection.West), Is.True);
+            Assert.That(session.TryQueueDeploy(new GridCoord(3, 2), GridDirection.West), Is.True);
             session.Tick();
             pathfinder.TakeDamage(40);
             Assert.That(pathfinder.HitPoints, Is.EqualTo(320));
@@ -562,7 +562,7 @@ namespace Bastion.Tests.EditMode.Battle
 
             AdvanceUntilRedeployReady(session);
             session.State.CommandPoints = 12;
-            Assert.That(session.TryQueueDeploy(session.Rules.DeploymentCell, GridDirection.North), Is.True);
+            Assert.That(session.TryQueueDeploy(new GridCoord(3, 2), GridDirection.North), Is.True);
             session.Tick();
             Assert.That(pathfinder.IsDeployed, Is.True);
             Assert.That(pathfinder.IsDefeated, Is.False);
@@ -595,17 +595,13 @@ namespace Bastion.Tests.EditMode.Battle
 
         private static BattleRules CreatePrototypeRules()
         {
-            var path = new BattlePath("main", new[]
-            {
-                PathNode.Move(new Float2(-6f, -0.75f)),
-                PathNode.Move(new Float2(-1.5f, -0.75f)),
-                PathNode.Stop(new Float2(-1.5f, -0.75f), 1f),
-                PathNode.Move(new Float2(-0.75f, -0.75f)),
-                PathNode.Move(new Float2(-0.75f, 0.75f)),
-                PathNode.Move(new Float2(6f, 0.75f))
-            });
+            return BattleRules.CreatePrototype(PrototypeBattleMap.CreatePath());
+        }
 
-            return BattleRules.CreatePrototype(path);
+        private static int GetBlockingNode(BattleRules rules, GridCoord cell)
+        {
+            Assert.That(rules.Map.TryGetBlockingMoveNodeIndex(cell, out int nodeIndex), Is.True);
+            return nodeIndex;
         }
 
         private static void AdvanceUntilRedeployReady(BattleSession session)

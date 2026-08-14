@@ -76,7 +76,7 @@ namespace Bastion.Tests.PlayMode
             Text detailHitPoints = CreateText("DetailHitPoints");
             Image detailHitPointsFill = CreateImage("DetailHitPointsFill");
             EventSystem eventSystem = new GameObject("EventSystem").AddComponent<EventSystem>();
-            Float2 deploymentCenter = BattleGrid.GetWorldCenter(session.Rules.DeploymentCell);
+            Float2 deploymentCenter = BattleGrid.GetWorldCenter(new GridCoord(3, 2));
             deploymentTile.position = new Vector3(deploymentCenter.X, 0f, deploymentCenter.Y);
 
             SetField(controller, "tileButton", tile);
@@ -135,7 +135,7 @@ namespace Bastion.Tests.PlayMode
                 west.onClick.Invoke();
                 Assert.That(session.State.Pathfinder.IsDeployed, Is.False);
                 GridCoord[] expectedRange = session.Rules.AttackRange.GetCells(
-                    session.Rules.DeploymentCell, GridDirection.West);
+                    new GridCoord(3, 2), GridDirection.West);
                 for (int index = 0; index < previews.Length; index++)
                 {
                     Float2 center = BattleGrid.GetWorldCenter(expectedRange[index]);
@@ -360,7 +360,7 @@ namespace Bastion.Tests.PlayMode
                 Assert.That(detailHitPointsFill.fillAmount, Is.EqualTo(1f));
 
                 Assert.That(session.TryQueueDeploy(
-                    session.Rules.DeploymentCell, GridDirection.West), Is.True);
+                    new GridCoord(3, 2), GridDirection.West), Is.True);
                 session.Tick();
                 hud.ToggleOperatorDetail();
                 session.State.Pathfinder.TakeDamage(160);
@@ -1154,10 +1154,10 @@ namespace Bastion.Tests.PlayMode
         public void Installer_RoutesDamageFeedbackWithoutFurtherDomainMutation()
         {
             BattleSession session = CreateSession();
-            Assert.That(session.TryQueueDeploy(session.Rules.DeploymentCell, GridDirection.West), Is.True);
+            Assert.That(session.TryQueueDeploy(new GridCoord(3, 2), GridDirection.West), Is.True);
             session.Tick();
             BattleEnemy target = session.SpawnEnemyForTests();
-            session.SetProgressForTests(target.Sequence, session.Rules.DeploymentNodeIndex, 0.0);
+            session.SetProgressForTests(target.Sequence, GetBlockingNode(session.Rules, new GridCoord(3, 2)), 0.0);
             session.BlockForTests(target.Sequence);
 
             GameObject installerObject = new GameObject("DamagePresentationInstaller");
@@ -1207,10 +1207,10 @@ namespace Bastion.Tests.PlayMode
         {
             BattleSession session = CreateSession();
             Assert.That(session.TryQueueDeploy(
-                session.Rules.DeploymentCell, GridDirection.West), Is.True);
+                new GridCoord(3, 2), GridDirection.West), Is.True);
             session.Tick();
             BattleEnemy attacker = session.SpawnEnemyForTests();
-            session.SetProgressForTests(attacker.Sequence, session.Rules.DeploymentNodeIndex, 0.0);
+            session.SetProgressForTests(attacker.Sequence, GetBlockingNode(session.Rules, new GridCoord(3, 2)), 0.0);
             session.BlockForTests(attacker.Sequence);
             session.State.Pathfinder.TakeDamage(session.State.Pathfinder.HitPoints - 20);
             attacker.NextAttackTick = session.State.CurrentTick + 1;
@@ -1279,10 +1279,10 @@ namespace Bastion.Tests.PlayMode
         {
             BattleSession session = CreateSession();
             Assert.That(session.TryQueueDeploy(
-                session.Rules.DeploymentCell, GridDirection.West), Is.True);
+                new GridCoord(3, 2), GridDirection.West), Is.True);
             session.Tick();
             BattleEnemy attacker = session.SpawnEnemyForTests();
-            session.SetProgressForTests(attacker.Sequence, session.Rules.DeploymentNodeIndex, 0.0);
+            session.SetProgressForTests(attacker.Sequence, GetBlockingNode(session.Rules, new GridCoord(3, 2)), 0.0);
             session.BlockForTests(attacker.Sequence);
             session.State.Pathfinder.TakeDamage(session.State.Pathfinder.HitPoints - 20);
             attacker.NextAttackTick = session.State.CurrentTick + 1;
@@ -1333,7 +1333,7 @@ namespace Bastion.Tests.PlayMode
                     $"Cooldown did not finish at Tick {session.State.CurrentTick}.");
                 session.State.CommandPoints = session.State.Pathfinder.NextDeploymentCost;
                 Assert.That(session.TryQueueDeploy(
-                    session.Rules.DeploymentCell, GridDirection.North), Is.True);
+                    new GridCoord(3, 2), GridDirection.North), Is.True);
                 session.Tick();
                 Invoke(installer, "SyncPathfinderView");
 
@@ -1696,7 +1696,7 @@ namespace Bastion.Tests.PlayMode
                 BattleSession session = GetField<BattleSession>(installer, "_session");
 
                 Assert.That(session.TryQueueDeploy(
-                    session.Rules.DeploymentCell, GridDirection.West), Is.True);
+                    new GridCoord(3, 2), GridDirection.West), Is.True);
                 session.Tick();
                 Invoke(installer, "SyncPathfinderView");
                 Assert.That(agentRoot.transform.childCount, Is.EqualTo(1));
@@ -1731,7 +1731,7 @@ namespace Bastion.Tests.PlayMode
                 Assert.That(session.State.CommandPoints,
                     Is.GreaterThanOrEqualTo(session.State.Pathfinder.NextDeploymentCost));
                 Assert.That(session.TryQueueDeploy(
-                    session.Rules.DeploymentCell, GridDirection.North), Is.True);
+                    new GridCoord(3, 2), GridDirection.North), Is.True);
                 session.Tick();
                 Invoke(installer, "SyncPathfinderView");
 
@@ -2220,15 +2220,13 @@ namespace Bastion.Tests.PlayMode
         private static BattleSession CreateSession()
         {
             return BattleSession.CreateWithoutAutomaticWavesForTests(
-                BattleRules.CreatePrototype(new BattlePath("ui-test", new[]
-                {
-                    PathNode.Move(new Float2(-6f, -0.75f)),
-                    PathNode.Move(new Float2(-1.5f, -0.75f)),
-                    PathNode.Stop(new Float2(-1.5f, -0.75f), 1f),
-                    PathNode.Move(new Float2(-0.75f, -0.75f)),
-                    PathNode.Move(new Float2(-0.75f, 0.75f)),
-                    PathNode.Move(new Float2(6f, 0.75f))
-                })));
+                BattleRules.CreatePrototype(PrototypeBattleMap.CreatePath()));
+        }
+
+        private static int GetBlockingNode(BattleRules rules, GridCoord cell)
+        {
+            Assert.That(rules.Map.TryGetBlockingMoveNodeIndex(cell, out int nodeIndex), Is.True);
+            return nodeIndex;
         }
 
         private static EnemyRuntimeState CreateEnemyRuntimeState()

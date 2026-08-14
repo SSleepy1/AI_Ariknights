@@ -16,6 +16,7 @@ namespace Bastion.Gameplay.Battle
             int interWaveRestTicks)
         {
             Path = path ?? throw new ArgumentNullException(nameof(path));
+            Map = PrototypeBattleMap.Create(Path);
             if (waves == null)
                 throw new ArgumentNullException(nameof(waves));
             if (waves.Count == 0)
@@ -32,8 +33,6 @@ namespace Bastion.Gameplay.Battle
             InterWaveRestTicks = interWaveRestTicks;
             EnemyCount = Waves.Sum(wave => wave.EnemyCount);
             InitialLife = 3;
-            DeploymentNodeIndex = 3;
-            DeploymentCell = new GridCoord(3, 2);
             EnemyHitPoints = 180;
             EnemyMoveSpeed = 1.5f;
             AttackDamage = 30;
@@ -67,8 +66,7 @@ namespace Bastion.Gameplay.Battle
         public int InitialPreparationTicks { get; }
         public int InterWaveRestTicks { get; }
         public int EnemyCount { get; }
-        public int DeploymentNodeIndex { get; }
-        public GridCoord DeploymentCell { get; }
+        public PrototypeBattleMap Map { get; }
         public int EnemyHitPoints { get; }
         public float EnemyMoveSpeed { get; }
         public int AttackDamage { get; }
@@ -109,20 +107,12 @@ namespace Bastion.Gameplay.Battle
                 throw new ArgumentNullException(nameof(path));
             }
 
-            var rules = new BattleRules(path, new[]
+            return new BattleRules(path, new[]
             {
                 new WaveDefinition(2, 45),
                 new WaveDefinition(2, 36),
                 new WaveDefinition(3, 27)
             }, 90, 90);
-            PathNode deploymentNode = path[rules.DeploymentNodeIndex];
-            if (deploymentNode.Kind != PathNodeKind.Move ||
-                !deploymentNode.Position.Equals(BattleGrid.GetWorldCenter(rules.DeploymentCell)))
-            {
-                throw new ArgumentException("Deployment node does not match the prototype deployment tile.", nameof(path));
-            }
-
-            return rules;
         }
     }
 }

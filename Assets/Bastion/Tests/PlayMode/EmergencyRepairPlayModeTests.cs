@@ -40,7 +40,7 @@ namespace Bastion.Tests.PlayMode
                 Assert.That(fixture.SkillStatus.text, Is.EqualTo("部署后充能"));
                 Assert.That(fixture.SkillButton.interactable, Is.False);
 
-                Assert.That(session.TryQueueDeploy(session.Rules.DeploymentCell, GridDirection.West), Is.True);
+                Assert.That(session.TryQueueDeploy(new GridCoord(3, 2), GridDirection.West), Is.True);
                 session.Tick();
                 Refresh(fixture.Hud);
                 Assert.That(fixture.SkillStatus.text, Is.EqualTo("充能中 1%"));
@@ -768,7 +768,7 @@ namespace Bastion.Tests.PlayMode
 
         private static void DeployAndCharge(BattleSession session)
         {
-            Assert.That(session.TryQueueDeploy(session.Rules.DeploymentCell, GridDirection.West), Is.True);
+            Assert.That(session.TryQueueDeploy(new GridCoord(3, 2), GridDirection.West), Is.True);
             for (int tick = 0; tick < 150; tick++) session.Tick();
             Assert.That(session.State.Pathfinder.Skill.Lifecycle, Is.EqualTo(SkillLifecycleState.Ready));
         }
@@ -776,15 +776,7 @@ namespace Bastion.Tests.PlayMode
         private static BattleSession CreateSession()
         {
             return BattleSession.CreateWithoutAutomaticWavesForTests(
-                BattleRules.CreatePrototype(new BattlePath("emergency-repair-ui", new[]
-            {
-                PathNode.Move(new Float2(-6f, -0.75f)),
-                PathNode.Move(new Float2(-1.5f, -0.75f)),
-                PathNode.Stop(new Float2(-1.5f, -0.75f), 1f),
-                PathNode.Move(new Float2(-0.75f, -0.75f)),
-                PathNode.Move(new Float2(-0.75f, 0.75f)),
-                PathNode.Move(new Float2(6f, 0.75f))
-            })));
+                BattleRules.CreatePrototype(PrototypeBattleMap.CreatePath()));
         }
 
         private static void Refresh(BattleHudPresenter hud)

@@ -205,11 +205,11 @@ namespace Bastion.Tests.EditMode.Battle
             session.ApplyDamageForTests(0, 999);
 
             Assert.That(session.TryQueueDeploy(
-                session.Rules.DeploymentCell, GridDirection.West), Is.True);
+                new GridCoord(3, 2), GridDirection.West), Is.True);
             session.Tick();
 
             BattleEnemy last = session.State.Enemies[1];
-            session.SetProgressForTests(last.Sequence, session.Rules.DeploymentNodeIndex, 0.0);
+            session.SetProgressForTests(last.Sequence, GetBlockingNode(session.Rules, new GridCoord(3, 2)), 0.0);
             session.BlockForTests(last.Sequence);
             last.HP = session.Rules.AttackDamage;
             session.State.Pathfinder.SetNextAttackTick(session.State.CurrentTick + 1);
@@ -234,7 +234,7 @@ namespace Bastion.Tests.EditMode.Battle
             session.State.Life = 1;
 
             BattleEnemy last = session.State.Enemies[1];
-            session.SetProgressForTests(last.Sequence, 4, 6.74);
+            session.SetProgressForTests(last.Sequence, 9, 2.24);
 
             IReadOnlyList<BattlePresentationResult> results = session.Tick();
 
@@ -268,17 +268,15 @@ namespace Bastion.Tests.EditMode.Battle
                 Assert.That(enemy.WaveIndex, Is.InRange(0, session.Rules.Waves.Count - 1));
         }
 
-        private static BattlePath CreatePath() => new BattlePath("wave-rhythm", new[]
-        {
-            PathNode.Move(new Float2(-6f, -0.75f)),
-            PathNode.Move(new Float2(-1.5f, -0.75f)),
-            PathNode.Stop(new Float2(-1.5f, -0.75f), 1f),
-            PathNode.Move(new Float2(-0.75f, -0.75f)),
-            PathNode.Move(new Float2(-0.75f, 0.75f)),
-            PathNode.Move(new Float2(6f, 0.75f))
-        });
+        private static BattlePath CreatePath() => PrototypeBattleMap.CreatePath();
 
         private static BattleRules CreateRules() => BattleRules.CreatePrototype(CreatePath());
+
+        private static int GetBlockingNode(BattleRules rules, GridCoord cell)
+        {
+            Assert.That(rules.Map.TryGetBlockingMoveNodeIndex(cell, out int nodeIndex), Is.True);
+            return nodeIndex;
+        }
 
         private static BattleSession AdvanceToActiveWave(int expectedWaveIndex)
         {

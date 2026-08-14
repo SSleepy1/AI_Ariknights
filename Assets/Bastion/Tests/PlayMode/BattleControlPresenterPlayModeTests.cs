@@ -224,16 +224,8 @@ namespace Bastion.Tests.PlayMode
 
         private static BattleSession CreateSession()
         {
-            return BattleSession.CreateWithoutAutomaticWavesForTests(BattleRules.CreatePrototype(new BattlePath(
-                "control-presenter-test", new[]
-                {
-                    PathNode.Move(new Float2(-6f, -0.75f)),
-                    PathNode.Move(new Float2(-1.5f, -0.75f)),
-                    PathNode.Stop(new Float2(-1.5f, -0.75f), 1f),
-                    PathNode.Move(new Float2(-0.75f, -0.75f)),
-                    PathNode.Move(new Float2(-0.75f, 0.75f)),
-                    PathNode.Move(new Float2(6f, 0.75f))
-                })));
+            return BattleSession.CreateWithoutAutomaticWavesForTests(
+                BattleRules.CreatePrototype(PrototypeBattleMap.CreatePath()));
         }
 
         private static void SetField<T>(object target, string name, T value)
