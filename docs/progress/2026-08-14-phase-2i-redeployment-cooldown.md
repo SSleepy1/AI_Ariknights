@@ -2,7 +2,7 @@
 
 ## Progressive Review Status
 - Status: `In progress`
-- Round 1 (behavior and principles): Explained by Sol; awaiting owner response
+- Round 1 (behavior and principles): Complete. The owner correctly reasoned that a cooldown set on the previous Tick reaches 359 after the next Tick, but initially applied that timeline to a retreat occurring on the current Tick. Sol clarified that the current Tick ends at 360 because cooldown decrement happens before retreat is applied; the following Tick ends at 359.
 - Round 2 (Bastion implementation and key code): Pending Sol review
 - Round 3 (real bugs, evidence, trade-offs): Pending Sol review
 - Round 4 (teach-back and career evidence): Pending Sol review
@@ -10,7 +10,7 @@
 - Question budget: 1 / 2 asked
 - Topic ledger:
   - Visible retreat/defeat/cooldown behavior: `Explained`
-  - Tick, fixed 360-Tick duration, pause, and speed: `Explained`
+  - Tick, fixed 360-Tick duration, pause, and speed: `Revisit requested` - distinguish a retreat applied on the current Tick from the first decrement on the following Tick.
   - Domain-to-HUD/input implementation flow: `Not taught`
   - Real bugs, evidence, and trade-offs: `Not taught`
   - Interview wording and owner contribution boundary: `Not taught`
