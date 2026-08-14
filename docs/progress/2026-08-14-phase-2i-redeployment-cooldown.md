@@ -1,19 +1,19 @@
 # Phase 2I Redeployment Cooldown - Verification Evidence
 
 ## Progressive Review Status
-- Status: `In progress`
+- Status: `Complete`
 - Round 1 (behavior and principles): Complete. Sol redelivered the full player-visible and causal walkthrough in the approved Phase 2B style: 360 Ticks at 30 Hz, current-Tick retreat ending at 360, first decrement on the following Tick, pause versus speed, and the refund difference between retreat and defeat. The owner reported no remaining question and asked to continue.
 - Round 2 (Bastion implementation and key code): Complete. Sol mapped the approved behavior through `BattleRules -> BattleSession -> BattleState -> BattleHudPresenter / DeploymentInputController`, explained queued commands, the Tick-start cooldown snapshot, the `1 -> 0` deployment boundary, and the difference between authoritative state and read-only presentation. The owner reported no remaining question and asked to continue.
 - Round 3 (real bugs, evidence, trade-offs): Complete. Sol explained the frame-sampling, status-layout, and invisible-cost bugs as symptom -> cause -> fix -> regression evidence, plus the fixed-integer-Tick trade-off, verification, and intentional limits. After clarification, the owner correctly identified that completion must be recorded at the exact `1 -> 0` transition or the test can attach the result to a later Tick.
-- Round 4 (teach-back and career evidence): In progress
-- Final consolidated owner-facing review: Pending Sol review
+- Round 4 (teach-back and career evidence): Complete. Sol delivered the interview version, resume wording, honest AI-assisted contribution boundary, retained evidence, and portfolio-video path. The owner correctly restated that cooldown belongs to the battle session, pause stops Tick progress, fast scale produces more complete Ticks per wall-clock second, and zero restores deployability/HUD state; Sol refined the exact state location to `BattleState.Pathfinder` owned by `BattleSession`.
+- Final consolidated owner-facing review: Complete. Delivered after all four rounds with no new unexplained mechanism or scored question.
 - Question budget: 2 / 2 asked
 - Topic ledger:
-  - Visible retreat/defeat/cooldown behavior: `Explained`
-  - Tick, fixed 360-Tick duration, pause, and speed: `Explained` - current-Tick versus following-Tick ordering was clarified with a concrete Tick timeline.
-  - Domain-to-HUD/input implementation flow: `Explained`
-  - Real bugs, evidence, and trade-offs: `Explained` - the owner confirmed exact `1 -> 0` Tick recording. Sol then clarified why a Unity `WaitForSeconds` coroutine follows frame/Unity time rather than authoritative battle Tick time, creating separate pause, speed, frame-boundary, retry-cleanup, and testing rules.
-  - Interview wording and owner contribution boundary: `Not taught`
+  - Visible retreat/defeat/cooldown behavior: `Confirmed`
+  - Tick, fixed 360-Tick duration, pause, and speed: `Confirmed` - current-Tick versus following-Tick ordering was clarified with a concrete Tick timeline.
+  - Domain-to-HUD/input implementation flow: `Confirmed`
+  - Real bugs, evidence, and trade-offs: `Confirmed` - the owner confirmed exact `1 -> 0` Tick recording. Sol then clarified why a Unity `WaitForSeconds` coroutine follows frame/Unity time rather than authoritative battle Tick time, creating separate pause, speed, frame-boundary, retry-cleanup, and testing rules.
+  - Interview wording and owner contribution boundary: `Explained`
 
 ## Player-Visible Result
 - Retreating Pathfinder now starts a 12-second (360-Tick) redeployment cooldown. The card shows `再部署中 12.0s` and stays clickable for detail inspection, but the tile, facing arrows, highlight, and range previews stay hidden.
@@ -69,6 +69,7 @@ No production domain-state bug was found. Sol found and fixed the player-visible
 ## Verification Evidence
 - Branch: `codex/phase-2i-redeployment-cooldown`
 - Baseline: `3787892`
+- Fresh review closeout on 2026-08-15: EditMode `RedeploymentCooldownTests` 7/7 (job `caddc6c6`), PlayMode `RedeploymentCooldownPlayModeTests` 5/5 (job `d9b80588`), and authored retreat -> cooldown -> redeploy -> victory 1/1 (job `12c33275`). Unity reported compilation idle with 0 errors / 0 warnings and Console health with 0 errors / 0 warnings after the runs.
 - Compile: success, 0 errors, 0 warnings.
 - Focused jobs:
   - EditMode `RedeploymentCooldownTests` 7/7 (job `a07ba25b`)
