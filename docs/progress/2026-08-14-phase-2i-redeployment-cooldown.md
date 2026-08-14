@@ -2,15 +2,15 @@
 
 ## Progressive Review Status
 - Status: `In progress`
-- Round 1 (behavior and principles): In progress. The first owner question exposed a current-Tick versus following-Tick ordering gap, but Sol compressed the response into a quiz correction and marked the round complete before delivering the approved Phase 2B-style causal walkthrough. The owner rejected that review quality, so Round 1 is reopened and must be taught again before completion.
-- Round 2 (Bastion implementation and key code): Pending Sol review
+- Round 1 (behavior and principles): Complete. Sol redelivered the full player-visible and causal walkthrough in the approved Phase 2B style: 360 Ticks at 30 Hz, current-Tick retreat ending at 360, first decrement on the following Tick, pause versus speed, and the refund difference between retreat and defeat. The owner reported no remaining question and asked to continue.
+- Round 2 (Bastion implementation and key code): In progress
 - Round 3 (real bugs, evidence, trade-offs): Pending Sol review
 - Round 4 (teach-back and career evidence): Pending Sol review
 - Final consolidated owner-facing review: Pending Sol review
 - Question budget: 1 / 2 asked
 - Topic ledger:
   - Visible retreat/defeat/cooldown behavior: `Explained`
-  - Tick, fixed 360-Tick duration, pause, and speed: `Revisit requested` - distinguish a retreat applied on the current Tick from the first decrement on the following Tick.
+  - Tick, fixed 360-Tick duration, pause, and speed: `Explained` - current-Tick versus following-Tick ordering was clarified with a concrete Tick timeline.
   - Domain-to-HUD/input implementation flow: `Not taught`
   - Real bugs, evidence, and trade-offs: `Not taught`
   - Interview wording and owner contribution boundary: `Not taught`
