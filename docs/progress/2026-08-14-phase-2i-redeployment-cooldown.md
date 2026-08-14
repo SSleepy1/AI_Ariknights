@@ -4,15 +4,15 @@
 - Status: `In progress`
 - Round 1 (behavior and principles): Complete. Sol redelivered the full player-visible and causal walkthrough in the approved Phase 2B style: 360 Ticks at 30 Hz, current-Tick retreat ending at 360, first decrement on the following Tick, pause versus speed, and the refund difference between retreat and defeat. The owner reported no remaining question and asked to continue.
 - Round 2 (Bastion implementation and key code): Complete. Sol mapped the approved behavior through `BattleRules -> BattleSession -> BattleState -> BattleHudPresenter / DeploymentInputController`, explained queued commands, the Tick-start cooldown snapshot, the `1 -> 0` deployment boundary, and the difference between authoritative state and read-only presentation. The owner reported no remaining question and asked to continue.
-- Round 3 (real bugs, evidence, trade-offs): In progress
-- Round 4 (teach-back and career evidence): Pending Sol review
+- Round 3 (real bugs, evidence, trade-offs): Complete. Sol explained the frame-sampling, status-layout, and invisible-cost bugs as symptom -> cause -> fix -> regression evidence, plus the fixed-integer-Tick trade-off, verification, and intentional limits. After clarification, the owner correctly identified that completion must be recorded at the exact `1 -> 0` transition or the test can attach the result to a later Tick.
+- Round 4 (teach-back and career evidence): In progress
 - Final consolidated owner-facing review: Pending Sol review
 - Question budget: 2 / 2 asked
 - Topic ledger:
   - Visible retreat/defeat/cooldown behavior: `Explained`
   - Tick, fixed 360-Tick duration, pause, and speed: `Explained` - current-Tick versus following-Tick ordering was clarified with a concrete Tick timeline.
   - Domain-to-HUD/input implementation flow: `Explained`
-  - Real bugs, evidence, and trade-offs: `Revisit requested` - Round 3 was delivered, but the owner asked whether frame catch-up Ticks consumed extra cooldown time. Clarify that the cooldown ended at the exact `1 -> 0` Tick; only the frame-polled test observed that already-finished state several Ticks late.
+  - Real bugs, evidence, and trade-offs: `Confirmed` - the owner correctly distinguished the exact cooldown transition from a later frame observation.
   - Interview wording and owner contribution boundary: `Not taught`
 
 ## Player-Visible Result
