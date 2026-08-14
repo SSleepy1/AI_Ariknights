@@ -243,6 +243,12 @@ namespace Bastion.Tests.EditMode.Battle
                     "Builder output must give the deployment-point value enough vertical space.");
                 Text deploymentCost = hudRoot.Find("CommandDock/Card/Cost").GetComponent<Text>();
                 Text cardStatus = hudRoot.Find("CommandDock/Card/Status").GetComponent<Text>();
+                RectTransform dock =
+                    hudRoot.Find("CommandDock").GetComponent<RectTransform>();
+                RectTransform points =
+                    hudRoot.Find("CommandDock/Points").GetComponent<RectTransform>();
+                AssertOperatorCardFooterLayout(
+                    dock, card.GetComponent<RectTransform>(), points, cardStatus, deploymentCost);
                 Button retreat = hudRoot.Find("OperatorDetail/Actions/Retreat").GetComponent<Button>();
                 (Text detailHitPoints, Image detailHitPointsFill) =
                     AssertOperatorHitPointsContract(hudRoot);
@@ -558,6 +564,16 @@ namespace Bastion.Tests.EditMode.Battle
                 Assert.That(commandPoints.preferredHeight,
                     Is.LessThanOrEqualTo(commandPoints.rectTransform.rect.height),
                     "Authored deployment-point value must fit instead of being truncated.");
+                RectTransform operatorCard =
+                    hud.Find("CommandDock/Card").GetComponent<RectTransform>();
+                RectTransform points =
+                    hud.Find("CommandDock/Points").GetComponent<RectTransform>();
+                Text cardStatus =
+                    hud.Find("CommandDock/Card/Status").GetComponent<Text>();
+                Text deploymentCost =
+                    hud.Find("CommandDock/Card/Cost").GetComponent<Text>();
+                AssertOperatorCardFooterLayout(
+                    dock, operatorCard, points, cardStatus, deploymentCost);
 
                 AssertInactiveFullStretch(hud.Find("DetailDismissLayer"), "DetailDismissLayer");
                 RectTransform detail = hud.Find("OperatorDetail")?.GetComponent<RectTransform>();
@@ -663,6 +679,79 @@ namespace Bastion.Tests.EditMode.Battle
             Assert.That(rect.pivot, Is.EqualTo(new Vector2(0f, 1f)));
             Assert.That(rect.anchoredPosition, Is.EqualTo(position));
             Assert.That(rect.sizeDelta, Is.EqualTo(size));
+        }
+
+        private static void AssertOperatorCardFooterLayout(
+            RectTransform dock,
+            RectTransform card,
+            RectTransform points,
+            Text status,
+            Text cost)
+        {
+            Assert.That(dock, Is.Not.Null, "CommandDock");
+            Assert.That(card, Is.Not.Null, "CommandDock/Card");
+            Assert.That(points, Is.Not.Null, "CommandDock/Points");
+            Assert.That(status, Is.Not.Null, "CommandDock/Card/Status");
+            Assert.That(cost, Is.Not.Null, "CommandDock/Card/Cost");
+
+            Assert.That(dock.sizeDelta, Is.EqualTo(new Vector2(264f, 128f)));
+            Assert.That(card.sizeDelta, Is.EqualTo(new Vector2(158f, 128f)));
+            AssertTopLeftRect(status.rectTransform, new Vector2(8f, -92f),
+                new Vector2(142f, 28f));
+            Assert.That(status.alignment, Is.EqualTo(TextAnchor.MiddleCenter));
+            Assert.That(status.fontSize, Is.EqualTo(15));
+            Assert.That(status.color,
+                Is.EqualTo(new Color(0.67f, 0.7f, 0.72f, 1f)));
+            AssertTopLeftRect(cost.rectTransform, new Vector2(118f, -58f),
+                new Vector2(30f, 30f));
+            Assert.That(cost.alignment, Is.EqualTo(TextAnchor.MiddleRight));
+            Assert.That(cost.color,
+                Is.EqualTo(new Color(1f, 0.55f, 0.2f, 1f)));
+
+            string originalCost = cost.text;
+            try
+            {
+                cost.text = "12";
+                Canvas.ForceUpdateCanvases();
+                Assert.That(cost.preferredWidth,
+                    Is.LessThanOrEqualTo(cost.rectTransform.rect.width),
+                    "The current deployment cost must fit horizontally.");
+                Assert.That(cost.preferredHeight,
+                    Is.LessThanOrEqualTo(cost.rectTransform.rect.height),
+                    "The current deployment cost must fit vertically.");
+            }
+            finally
+            {
+                cost.text = originalCost;
+            }
+
+            string originalStatus = status.text;
+            try
+            {
+                status.text = "再部署中 12.0s";
+                Canvas.ForceUpdateCanvases();
+                Assert.That(status.preferredWidth,
+                    Is.LessThanOrEqualTo(status.rectTransform.rect.width),
+                    "The longest current card status must fit on one line.");
+                Assert.That(status.preferredHeight,
+                    Is.LessThanOrEqualTo(status.rectTransform.rect.height),
+                    "The longest current card status must fit vertically.");
+
+                Rect cardBounds = GetWorldRect(card);
+                Rect statusBounds = GetWorldRect(status.rectTransform);
+                Assert.That(statusBounds.xMin, Is.GreaterThanOrEqualTo(cardBounds.xMin));
+                Assert.That(statusBounds.xMax, Is.LessThanOrEqualTo(cardBounds.xMax));
+                Assert.That(statusBounds.yMin, Is.GreaterThanOrEqualTo(cardBounds.yMin));
+                Assert.That(statusBounds.yMax, Is.LessThanOrEqualTo(cardBounds.yMax));
+                Assert.That(statusBounds.Overlaps(GetWorldRect(points)), Is.False,
+                    "Card status must not enter the deployment-point cell.");
+                Assert.That(statusBounds.Overlaps(GetWorldRect(cost.rectTransform)), Is.False,
+                    "Card status must not cover the deployment cost.");
+            }
+            finally
+            {
+                status.text = originalStatus;
+            }
         }
 
         private static void AssertInactiveFullStretch(Transform transform, string name)

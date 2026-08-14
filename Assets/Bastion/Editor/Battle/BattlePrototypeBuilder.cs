@@ -649,11 +649,17 @@ namespace Bastion.Editor.Battle
             card.GetComponent<Image>().color = new Color(0.08f, 0.18f, 0.24f, 0.96f);
             Text cardName = CreateText("Name", card.transform, "寻路者", new Vector2(60f, -30f));
             cardName.fontSize = 20;
-            Text cardStatus = CreateText("Status", card.transform, "可部署", new Vector2(60f, -58f));
+            Text cardStatus = CreateText("Status", card.transform, "可部署",
+                new Vector2(8f, -92f));
+            cardStatus.rectTransform.sizeDelta = new Vector2(142f, 28f);
+            cardStatus.alignment = TextAnchor.MiddleCenter;
             cardStatus.fontSize = 15;
             cardStatus.color = new Color(0.67f, 0.7f, 0.72f, 1f);
-            Text deploymentCost = CreateText("Cost", card.transform, "8", new Vector2(122f, -96f));
-            deploymentCost.fontSize = 24;
+            Text deploymentCost = CreateText("Cost", card.transform, "8",
+                new Vector2(118f, -58f));
+            deploymentCost.rectTransform.sizeDelta = new Vector2(30f, 30f);
+            deploymentCost.alignment = TextAnchor.MiddleRight;
+            deploymentCost.fontSize = 20;
             deploymentCost.color = new Color(1f, 0.55f, 0.2f, 1f);
             GameObject cardSelection = CreateUiObject("Selection", card.transform);
             cardSelection.AddComponent<CanvasRenderer>();
