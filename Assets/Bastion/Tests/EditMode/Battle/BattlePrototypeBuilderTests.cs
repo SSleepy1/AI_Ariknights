@@ -705,6 +705,8 @@ namespace Bastion.Tests.EditMode.Battle
             AssertTopLeftRect(cost.rectTransform, new Vector2(118f, -58f),
                 new Vector2(30f, 30f));
             Assert.That(cost.alignment, Is.EqualTo(TextAnchor.MiddleRight));
+            Assert.That(cost.fontSize, Is.EqualTo(20),
+                "The deployment cost must use the approved readable font size.");
             Assert.That(cost.color,
                 Is.EqualTo(new Color(1f, 0.55f, 0.2f, 1f)));
 
