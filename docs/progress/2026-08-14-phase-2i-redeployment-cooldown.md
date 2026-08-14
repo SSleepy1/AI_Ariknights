@@ -1,0 +1,89 @@
+# Phase 2I Redeployment Cooldown - Verification Evidence
+
+## Progressive Review Status
+- Status: `Not started`
+- Round 1 (behavior and principles): Pending Sol review
+- Round 2 (Bastion implementation and key code): Pending Sol review
+- Round 3 (real bugs, evidence, trade-offs): Pending Sol review
+- Round 4 (teach-back and career evidence): Pending Sol review
+- Final consolidated owner-facing review: Pending Sol review
+- Question budget: 0 / 2
+
+## Player-Visible Result
+- Retreating Pathfinder now starts a 12-second (360-Tick) redeployment cooldown. The card shows `再部署 12.0s` and stays clickable for detail inspection, but the tile, facing arrows, highlight, and range previews stay hidden.
+- Defeat starts the same 360-Tick cooldown and the detail panel shows `已击倒 / 再部署 12.0s`.
+- At zero cooldown the previous `可部署` / `部署点不足` status returns according to CP, and a legal new deployment pays the escalated cost and starts at full HP with reset skill runtime.
+- Pause freezes the displayed and domain cooldown; normal and fast speed both consume exactly 360 logical Ticks, with fast finishing earlier in wall-clock time.
+- Retry constructs a fresh session with zero remaining cooldown.
+
+## Principle Walkthrough
+- `Tick` is one fixed battle-logic step at 30 Hz.
+- `BattleRules.RedeployCooldownTicks` is the authored 360 value.
+- `PathfinderRuntimeState.RemainingRedeployTicks` is the mutable remaining count.
+- `BattleSession.Tick()` decrements an already-positive value once at the start of each running Tick, before retreat/deployment handling, so a retreat or defeat applied on that Tick leaves exactly 360 rather than 359.
+- `TryQueueDeploy` rejects requests while the value is positive and mutates nothing.
+- `ApplyDeployment` also discards a stale pending deployment when the Tick began in cooldown, including the `1 -> 0` boundary.
+- `BattleHudPresenter` formats the remaining Ticks (`ticks / 30.0`) and reads only domain state; `DeploymentInputController` centralizes placement eligibility on `RemainingRedeployTicks == 0`.
+
+## Engineering Story
+- Authoritative timing stayed in pure C# domain state; no coroutine or `WaitForSeconds` was added.
+- HUD and input remain one-way readers of the domain.
+- Existing card/detail labels were reused; no new serialized reference or Builder/scene change was introduced.
+
+## Key Code Reading
+- `Assets/Bastion/Gameplay/Battle/BattleSession.cs`: Tick ordering, cooldown decrement, command guard, and stale-deployment discard.
+- `Assets/Bastion/Gameplay/Battle/BattleState.cs`: `RemainingRedeployTicks` and atomic retreat/defeat/deploy transitions.
+- `Assets/Bastion/Runtime/Battle/BattleHudPresenter.cs`: separate card/detail status formatting.
+- `Assets/Bastion/Runtime/Battle/DeploymentInputController.cs`: single `CanBeginPlacement()` gate.
+
+## Real Bugs And Judgment
+1. Plan's redeploy-seconds test expected `11.9s` after one Tick from 360, but `(359 / 30.0).ToString("0.0")` rounds to `12.0s`. Fixed the assertion to the rounded value and added an explicit `RemainingRedeployTicks == 359` domain assertion.
+2. Pause test asserted the displayed text changed after one Tick, but rounding kept it `12.0s`. Fixed by waiting until the cooldown dropped below `pausedCooldown - 30` so the rounded second text actually changes.
+3. Normal/fast test asserted final `CurrentTick - startTick == 360`, but the fast runner keeps ticking after finishing while the test waits for the normal runner. Fixed by recording each runner's Tick delta at the moment its cooldown reaches zero.
+4. Authored test declared `foreach (BattlePrototypeInstaller installer ...)` and later a local `installer`, which is a C# CS0136 conflict. Renamed the loop variables.
+5. Existing `MinimalCombatPlayModeTests` retreat assertions still expected the old unaffordable status; updated to the new cooldown status and added a bounded cooldown wait to the rapid redeploy view test.
+
+No production runtime bug was observed after these test-spec corrections.
+
+## 30-60 Second Interview Version
+- This increment demonstrates a deterministic timing decision: after retreat or defeat, the same operator cannot deploy again for 360 battle Ticks (12 seconds at 30 Hz). The remaining value lives in pure C# domain state, is decremented once per running Tick, and the HUD/input layer only reads it. Pause freezes it, double speed only makes the same Tick sequence faster, and retry starts a fresh zero-cooldown session. The authored three-wave battle completes a full retreat -> cooldown -> redeploy -> victory loop.
+
+## Owner Contribution Boundary
+- The owner approved the fixed 360-Tick cooldown and the 12-second duration, and deferred the Phase 2H beginner review. AI-assisted implementation and verification produced the code, tests, evidence, and this record. Sol owns final diff review, beginner review rounds, and cost settlement.
+
+## Resume Material
+- Added a deterministic fixed-Tick redeployment cooldown to a Unity tower-defense prototype, keeping authoritative timing in plain C# domain state with one-way HUD/input presentation, and verified pause/speed/retry plus an authored retreat-to-redeploy victory smoke test.
+
+## Verification Evidence
+- Branch: `codex/phase-2i-redeployment-cooldown`
+- Baseline: `3787892`
+- Compile: success, 0 errors, 0 warnings.
+- Focused jobs:
+  - EditMode `RedeploymentCooldownTests` 7/7 (job `a07ba25b`)
+  - EditMode `BattleSessionTests` 27/27 (job `65d2d0aa`)
+  - EditMode `EmergencyRepairTests` 13/13 (job `cec9e6ef`)
+  - PlayMode `RedeploymentCooldownPlayModeTests` 5/5 (job `02dc4641`)
+  - PlayMode `BattleRunnerPlayModeTests` 16/16 (job `4227cb52`)
+  - PlayMode `MinimalCombatPlayModeTests` 29/29 (job `ffcac65c`)
+  - PlayMode `EmergencyRepairPlayModeTests` 14/14 (job `692c0fe5`)
+  - PlayMode `WaveRhythmPlayModeTests` 8/8 (job `1bbbbbee`)
+- Authored smoke (method-level): 1/1 (job `0da01df9`)
+- Full suites: EditMode 380/380 (job `c76c82f6`); PlayMode 81/81 (job `f2dc40d7`)
+- Scene validation: 5 Info duplicate-name entries, 0 errors, 0 warnings.
+- Missing references: 0; missing scripts: 0; shader errors: 0.
+- Console after authored smoke: 0 errors, 0 warnings.
+- Screenshot: `Assets/Screenshots/phase-2i-redeployment-cooldown.png` (1920x1080, verified by image header; exact card/detail text and placement-hidden behavior verified by the authored test).
+
+## Intentional Limits
+- Single operator, single cooldown integer; no generic cooldown collection, ScriptableObject balance pipeline, save/load, particles, audio, or cooldown animation.
+- No new HUD panel, serialized reference, Builder hierarchy, prefab, scene YAML, route, enemy, wave, targeting, or combat rule.
+- Visual pixel-level inspection was not available to this agent; the screenshot dimensions and the exact text/placement assertions provide the automated evidence.
+
+## Deferred Risks
+- Display rounding shows `12.0s` for several early Ticks; the domain count still decrements exactly once per Tick.
+- A generic unit framework remains out of scope until a second unit or second cooldown appears.
+
+## Plan Deviations
+- A separate RED run was not captured: the plan supplied complete code, so production and tests were authored together and the new classes passed on their first compiled run.
+- Plan test expectations for rounded redeploy seconds and normal/fast tick deltas contained arithmetic errors; corrected without changing the 360-Tick domain rule.
+- The plan's five commits were collapsed to four non-empty commits because the new PlayMode test file was authored in its final form; the lifecycle-timing commit was merged with the presentation commit rather than producing an empty commit.
