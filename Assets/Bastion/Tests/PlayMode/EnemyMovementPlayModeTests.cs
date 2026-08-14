@@ -153,7 +153,13 @@ namespace Bastion.Tests.PlayMode
             SetField(installer, "deploymentInput", input);
             SetField(installer, "controls", controls);
             SetField(installer, "battleCamera", camera);
-            SetField(installer, "deploymentTile", tile);
+            var routeObject = new GameObject("RouteTelegraph");
+            routeObject.transform.SetParent(installerObject.transform, false);
+            LineRenderer routeLine = routeObject.AddComponent<LineRenderer>();
+            routeLine.useWorldSpace = true;
+            var routeTelegraph = routeObject.AddComponent<RouteTelegraphView>();
+            SetField(routeTelegraph, "lineRenderer", routeLine);
+            SetField(installer, "routeTelegraph", routeTelegraph);
             installerObject.SetActive(true);
             yield return null;
             installer.enabled = false;

@@ -1,11 +1,14 @@
 using System;
 using System.Collections;
+using System.IO;
 using System.Reflection;
 using Bastion.Core.Grid;
 using Bastion.Core.Math;
 using Bastion.Gameplay.Battle;
 using Bastion.Gameplay.Pathing;
 using Bastion.Runtime.Battle;
+using Bastion.Runtime.Bootstrap;
+using Bastion.Runtime.Enemies;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -161,6 +164,153 @@ namespace Bastion.Tests.PlayMode
                 fixture.Input.SetInteractionEnabled(false);
                 AssertPlacementHidden(fixture);
             }
+        }
+
+        [UnityTest]
+        public IEnumerator AuthoredBootstrap_ShowsTelegraphDeploysNonDefaultCellAndReachesVictory()
+        {
+            const string screenshotPath =
+                "Assets/Screenshots/phase-2j-multi-cell-deployment.png";
+            foreach (BattlePrototypeInstaller existingInstaller in
+                     Object.FindObjectsOfType<BattlePrototypeInstaller>())
+                Object.Destroy(existingInstaller.gameObject);
+            foreach (GameBootstrap existingBootstrap in
+                     Object.FindObjectsOfType<GameBootstrap>())
+                Object.Destroy(existingBootstrap.gameObject);
+            if (File.Exists(screenshotPath)) File.Delete(screenshotPath);
+            yield return null;
+
+            UnityEngine.SceneManagement.SceneManager.LoadScene(
+                "Bootstrap", UnityEngine.SceneManagement.LoadSceneMode.Single);
+            float loadDeadline = Time.realtimeSinceStartup + 5f;
+            while ((UnityEngine.SceneManagement.SceneManager.GetActiveScene().name != "BattlePrototype" ||
+                    Object.FindObjectOfType<BattlePrototypeInstaller>() == null) &&
+                   Time.realtimeSinceStartup < loadDeadline)
+                yield return null;
+
+            BattlePrototypeInstaller installer =
+                Object.FindObjectOfType<BattlePrototypeInstaller>();
+            BattleRunner runner = Object.FindObjectOfType<BattleRunner>();
+            DeploymentInputController input =
+                Object.FindObjectOfType<DeploymentInputController>();
+            RouteTelegraphView telegraph =
+                Object.FindObjectOfType<RouteTelegraphView>();
+            Assert.That(installer, Is.Not.Null);
+            Assert.That(installer.enabled, Is.True);
+            Assert.That(runner, Is.Not.Null);
+            Assert.That(runner.IsInitialized, Is.True);
+            Assert.That(runner.IsFaulted, Is.False);
+            Assert.That(input, Is.Not.Null);
+            Assert.That(telegraph, Is.Not.Null);
+            BattleSession session = GetField<BattleSession>(installer, "_session");
+            Assert.That(session, Is.Not.Null);
+
+            Screen.SetResolution(1920, 1080, false);
+            float resolutionDeadline = Time.realtimeSinceStartup + 3f;
+            while ((Screen.width != 1920 || Screen.height != 1080) &&
+                   Time.realtimeSinceStartup < resolutionDeadline)
+                yield return null;
+            Assert.That(Screen.width, Is.EqualTo(1920));
+            Assert.That(Screen.height, Is.EqualTo(1080));
+
+            input.BeginPlacement();
+            GameObject[] hints = GetField<GameObject[]>(input, "legalCellHints");
+            float telegraphDeadline = Time.realtimeSinceStartup + 5f;
+            while ((CountActive(hints) != 42 || !telegraph.IsVisible ||
+                    GetField<LineRenderer>(telegraph, "lineRenderer").positionCount < 2) &&
+                   Time.realtimeSinceStartup < telegraphDeadline)
+                yield return null;
+            Assert.That(CountActive(hints), Is.EqualTo(42));
+            Assert.That(telegraph.IsVisible, Is.True);
+
+            DateTime screenshotRequestUtc = DateTime.UtcNow;
+            ScreenCapture.CaptureScreenshot(screenshotPath);
+
+            Camera camera = GetField<Camera>(input, "battleCamera");
+            var selectedCell = new GridCoord(3, 3);
+            Float2 center = BattleGrid.GetWorldCenter(selectedCell);
+            Vector2 screen = camera.WorldToScreenPoint(new Vector3(center.X, 0f, center.Y));
+            Assert.That(input.TrySelectScreenPosition(screen), Is.True);
+            GetField<Button[]>(input, "directionButtons")[(int)GridDirection.West]
+                .onClick.Invoke();
+
+            float deployDeadline = Time.realtimeSinceStartup + 5f;
+            while ((!session.State.Pathfinder.IsDeployed ||
+                    session.State.Pathfinder.Cell != selectedCell) &&
+                   session.State.Outcome == BattleOutcome.Running &&
+                   Time.realtimeSinceStartup < deployDeadline)
+                yield return null;
+            Assert.That(session.State.Pathfinder.IsDeployed, Is.True,
+                DescribeBattle(runner, session));
+            Assert.That(session.State.Pathfinder.Cell, Is.EqualTo(selectedCell));
+
+            bool observedBlocked = false;
+            bool queuedSkill = false;
+            float outcomeDeadline = Time.realtimeSinceStartup + 45f;
+            while (session.State.Outcome == BattleOutcome.Running &&
+                   Time.realtimeSinceStartup < outcomeDeadline)
+            {
+                for (int index = 0; index < session.State.Enemies.Count; index++)
+                    observedBlocked |= session.State.Enemies[index].IsBlocked;
+                if (!queuedSkill && session.State.Pathfinder.IsDeployed &&
+                    session.State.Pathfinder.Skill.Lifecycle == SkillLifecycleState.Ready &&
+                    session.State.Pathfinder.HitPoints < session.State.Pathfinder.MaxHitPoints)
+                {
+                    queuedSkill = session.TryQueueSkillActivation();
+                }
+                yield return null;
+            }
+
+            Assert.That(session.State.Outcome, Is.EqualTo(BattleOutcome.Victory),
+                DescribeBattle(runner, session));
+            Assert.That(session.State.WavePhase, Is.EqualTo(WavePhase.Completed));
+            Assert.That(session.State.SpawnedEnemyCount, Is.EqualTo(7));
+            Assert.That(session.State.SettledEnemyCount, Is.EqualTo(7));
+            Assert.That(session.State.Life, Is.GreaterThan(0));
+            Assert.That(observedBlocked, Is.True);
+            Assert.That(runner.IsFaulted, Is.False);
+            Assert.That(telegraph.IsVisible, Is.False);
+            Assert.That(CountActive(hints), Is.Zero);
+
+            float screenshotDeadline = Time.realtimeSinceStartup + 3f;
+            while ((!File.Exists(screenshotPath) ||
+                    File.GetLastWriteTimeUtc(screenshotPath) < screenshotRequestUtc) &&
+                   Time.realtimeSinceStartup < screenshotDeadline)
+                yield return null;
+            Assert.That(File.Exists(screenshotPath), Is.True);
+            Assert.That(File.GetLastWriteTimeUtc(screenshotPath),
+                Is.GreaterThanOrEqualTo(screenshotRequestUtc));
+
+            Object.Destroy(installer.gameObject);
+            GameBootstrap cleanupBootstrap = Object.FindObjectOfType<GameBootstrap>();
+            if (cleanupBootstrap != null)
+                Object.Destroy(cleanupBootstrap.gameObject);
+            yield return null;
+        }
+
+        private static int CountActive(GameObject[] objects)
+        {
+            int count = 0;
+            for (int index = 0; index < objects.Length; index++)
+                if (objects[index] != null && objects[index].activeSelf)
+                    count++;
+            return count;
+        }
+
+        private static T GetField<T>(object target, string name) =>
+            (T)target.GetType().GetField(name,
+                BindingFlags.Instance | BindingFlags.NonPublic).GetValue(target);
+
+        private static string DescribeBattle(BattleRunner runner, BattleSession session)
+        {
+            PathfinderRuntimeState pathfinder = session.State.Pathfinder;
+            return $"runnerTick={runner?.CurrentTick}, sessionTick={session.State.CurrentTick}, " +
+                $"cooldown={pathfinder.RemainingRedeployTicks}, deployed={pathfinder.IsDeployed}, " +
+                $"cell={pathfinder.Cell}, hp={pathfinder.HitPoints}/{pathfinder.MaxHitPoints}, " +
+                $"cp={session.State.CommandPoints}, phase={session.State.WavePhase}, " +
+                $"wave={session.State.CurrentWaveIndex}, spawned={session.State.SpawnedEnemyCount}, " +
+                $"settled={session.State.SettledEnemyCount}, life={session.State.Life}, " +
+                $"outcome={session.State.Outcome}";
         }
 
         private static void AssertPlacementHidden(InputFixture fixture)
