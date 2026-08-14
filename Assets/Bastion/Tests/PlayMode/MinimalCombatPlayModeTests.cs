@@ -1368,7 +1368,7 @@ namespace Bastion.Tests.PlayMode
         public IEnumerator Installer_DisablesItselfWhenCombatReferencesAreMissing()
         {
             LogAssert.Expect(LogType.Error,
-                "BattlePrototypeInstaller requires combat prefabs, roots, HUD, deployment input, camera, and deployment tile.");
+                "BattlePrototypeInstaller requires combat prefabs, roots, HUD, deployment input, camera, and route telegraph.");
             var gameObject = new GameObject("InstallerTest");
             gameObject.AddComponent<BattlePrototypeInstaller>();
 
@@ -1788,7 +1788,7 @@ namespace Bastion.Tests.PlayMode
             BattlePrototypeInstaller installer = Object.FindObjectOfType<BattlePrototypeInstaller>();
             Assert.That(installer, Is.Not.Null);
             Object.FindObjectOfType<BattleRunner>().SetScale(BattleTimeScale.Fast);
-            Assert.That(installer.TryDeployForTests(GridDirection.West), Is.True);
+            Assert.That(installer.TryDeployForTests(new GridCoord(3, 2), GridDirection.West), Is.True);
 
             BattleSession session = GetField<BattleSession>(installer, "_session");
             float deploymentDeadline = Time.realtimeSinceStartup + AuthoredOutcomeTestTimeoutSeconds;
@@ -1920,7 +1920,7 @@ namespace Bastion.Tests.PlayMode
             runner.SetScale(BattleTimeScale.Fast);
 
             BattleSession oldSession = GetField<BattleSession>(oldInstaller, "_session");
-            Assert.That(oldInstaller.TryDeployForTests(GridDirection.West), Is.True);
+            Assert.That(oldInstaller.TryDeployForTests(new GridCoord(3, 2), GridDirection.West), Is.True);
             yield return WaitForCondition(
                 () => oldSession.State.Pathfinder.IsDeployed,
                 () => $"Deploy did not apply at Tick {oldSession.State.CurrentTick}.");
@@ -2160,7 +2160,18 @@ namespace Bastion.Tests.PlayMode
             SetField(installer, "deploymentInput", controller);
             SetField(installer, "controls", CreateConfiguredControls(hud.gameObject));
             SetField(installer, "battleCamera", camera);
-            SetField(installer, "deploymentTile", deploymentTile);
+            SetField(installer, "routeTelegraph", CreateConfiguredRouteTelegraph(installer.transform));
+        }
+
+        private static RouteTelegraphView CreateConfiguredRouteTelegraph(Transform parent)
+        {
+            var routeObject = new GameObject("RouteTelegraph");
+            routeObject.transform.SetParent(parent, false);
+            LineRenderer line = routeObject.AddComponent<LineRenderer>();
+            line.useWorldSpace = true;
+            var view = routeObject.AddComponent<RouteTelegraphView>();
+            SetField(view, "lineRenderer", line);
+            return view;
         }
 
         private static void ConfigureHud(

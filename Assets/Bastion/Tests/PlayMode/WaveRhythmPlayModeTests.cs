@@ -263,7 +263,7 @@ namespace Bastion.Tests.PlayMode
             Assert.That(session.State.WavePhase, Is.EqualTo(WavePhase.Preparing));
             bool observedPreparing = true;
             runner.SetScale(BattleTimeScale.Fast);
-            Assert.That(authoredInstaller.TryDeployForTests(GridDirection.West), Is.True);
+            Assert.That(authoredInstaller.TryDeployForTests(new GridCoord(3, 2), GridDirection.West), Is.True);
 
             bool observedWave1Active = false;
             bool observedWave2Resting = false;

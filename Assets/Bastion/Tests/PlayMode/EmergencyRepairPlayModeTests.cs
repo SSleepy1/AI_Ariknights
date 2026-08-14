@@ -516,7 +516,7 @@ namespace Bastion.Tests.PlayMode
             Assert.That(session, Is.Not.Null);
             Screen.SetResolution(1920, 1080, false);
             runner.SetScale(BattleTimeScale.Fast);
-            Assert.That(installer.TryDeployForTests(GridDirection.West), Is.True);
+            Assert.That(installer.TryDeployForTests(new GridCoord(3, 2), GridDirection.West), Is.True);
 
             float readinessDeadline = Time.realtimeSinceStartup + AuthoredBattleTimeoutSeconds;
             while ((!session.State.Pathfinder.IsDeployed ||
@@ -617,7 +617,7 @@ namespace Bastion.Tests.PlayMode
             BattleRunner runner = Object.FindObjectOfType<BattleRunner>();
             BattleSession oldSession = GetSession(oldInstaller);
             runner.SetScale(BattleTimeScale.Fast);
-            Assert.That(oldInstaller.TryDeployForTests(GridDirection.West), Is.True);
+            Assert.That(oldInstaller.TryDeployForTests(new GridCoord(3, 2), GridDirection.West), Is.True);
 
             float readinessDeadline = Time.realtimeSinceStartup + AuthoredBattleTimeoutSeconds;
             while ((!oldSession.State.Pathfinder.IsDeployed ||

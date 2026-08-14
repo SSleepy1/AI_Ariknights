@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Bastion.Core.Grid;
+using Bastion.Core.Math;
+using Bastion.Gameplay.Battle;
 using Bastion.Runtime.Bootstrap;
 using Bastion.Runtime.Battle;
 using Bastion.Runtime.Enemies;
@@ -26,6 +29,22 @@ namespace Bastion.Editor.Battle
             "Assets/Bastion/Art/Materials/Prototype/MAT_RepairCyan.mat";
         private const string HudFontPath =
             "Assets/Bastion/UI/Fonts/SourceHanSansCN-Medium.otf";
+        private const string GroundTilePath =
+            "Assets/Bastion/Art/Models/Environment/Prototype/ENV_Tile_Ground.fbx";
+        private const string RoadTilePath =
+            "Assets/Bastion/Art/Models/Environment/Prototype/ENV_Tile_Road.fbx";
+        private const string HighGroundTilePath =
+            "Assets/Bastion/Art/Models/Environment/Prototype/ENV_Tile_HighGround.fbx";
+        private const string GroundMaterialPath =
+            "Assets/Bastion/Art/Materials/Prototype/MAT_Ground.mat";
+        private const string RoadMaterialPath =
+            "Assets/Bastion/Art/Materials/Prototype/MAT_Road.mat";
+        private const string HighGroundMaterialPath =
+            "Assets/Bastion/Art/Materials/Prototype/MAT_HighGround.mat";
+        private const string DeploymentHintMaterialPath =
+            "Assets/Bastion/Art/Materials/Prototype/MAT_DeploymentHint.mat";
+        private const string RouteTelegraphMaterialPath =
+            "Assets/Bastion/Art/Materials/Prototype/MAT_RouteTelegraph.mat";
 
         private static readonly Quaternion RightFacingUprightMarkerRotation =
             Quaternion.Euler(0f, 90f, 0f) * Quaternion.Euler(-90f, 0f, 0f);
@@ -257,7 +276,7 @@ namespace Bastion.Editor.Battle
                              "deploymentInput",
                              "controls",
                              "battleCamera",
-                             "deploymentTile",
+                             "routeTelegraph",
                              "worldY"
                          })
                 {
@@ -287,6 +306,7 @@ namespace Bastion.Editor.Battle
             GameObject pathfinderPrefab)
         {
             RemoveManagedRoots(scene);
+            RebuildEnvironmentTiles(scene);
 
             var agentRoot = new GameObject("[Agents]");
             SceneManager.MoveGameObjectToScene(agentRoot, scene);
@@ -294,13 +314,11 @@ namespace Bastion.Editor.Battle
             SceneManager.MoveGameObjectToScene(enemyRoot, scene);
             var deploymentRoot = new GameObject("[Deployment]");
             SceneManager.MoveGameObjectToScene(deploymentRoot, scene);
-            Transform deploymentTile = CreateDeployment(deploymentRoot.transform);
-            GameObject highlight = deploymentTile.Find("Highlight").gameObject;
-            GameObject[] rangePreviews =
-            {
-                deploymentTile.Find("RangePreview0").gameObject,
-                deploymentTile.Find("RangePreview1").gameObject
-            };
+            DeploymentObjects deployment = CreateDeploymentHierarchy(deploymentRoot.transform, scene);
+            GameObject highlight = deployment.Highlight;
+            GameObject[] rangePreviews = deployment.RangePreviews;
+            GameObject[] legalHints = deployment.LegalHints;
+            Transform selectionRoot = deployment.SelectionRoot;
             Camera[] battleCameras = scene.GetRootGameObjects()
                 .SelectMany(root => root.GetComponentsInChildren<Camera>(true))
                 .Where(camera => camera.CompareTag("MainCamera") && camera.isActiveAndEnabled)
@@ -415,19 +433,16 @@ namespace Bastion.Editor.Battle
             (GameObject outcomeShade, GameObject outcomePanel, Text outcomeTitle,
                 Text outcomeLife, Text outcomeProgress, Button again) = CreateOutcomePanel(hudRoot);
 
-            Button tileButton = CreateButton("DeploymentTileButton", uiRoot.transform,
-                new Vector2(80f, 80f), Vector2.zero, string.Empty);
-            tileButton.GetComponent<Image>().color = new Color(1f, 1f, 1f, 0.01f);
+            BattlefieldInputSurface battlefieldInputSurface =
+                CreateBattlefieldInputSurface(uiRoot.transform);
             string[] directionNames = { "North", "East", "South", "West" };
             string[] directionGlyphs = { "↑", "→", "↓", "←" };
             Button[] directionButtons = Enumerable.Range(0, 4)
                 .Select(index => CreateButton(directionNames[index], uiRoot.transform,
                     new Vector2(52f, 52f), Vector2.zero, directionGlyphs[index]))
                 .ToArray();
-            tileButton.GetComponent<RectTransform>().pivot = new Vector2(0.5f, 0.5f);
             foreach (Button button in directionButtons)
                 button.GetComponent<RectTransform>().pivot = new Vector2(0.5f, 0.5f);
-            tileButton.gameObject.SetActive(false);
             foreach (Button button in directionButtons) button.gameObject.SetActive(false);
 
             var eventSystem = new GameObject("EventSystem");
@@ -440,6 +455,7 @@ namespace Bastion.Editor.Battle
             DeploymentInputController deploymentInput = battleRoot.AddComponent<DeploymentInputController>();
             BattleHudPresenter hud = battleRoot.AddComponent<BattleHudPresenter>();
             BattleControlPresenter controls = battleRoot.AddComponent<BattleControlPresenter>();
+            RouteTelegraphView routeTelegraph = CreateRouteTelegraph(battleRoot.transform);
             battleRoot.transform.SetSiblingIndex(1);
             agentRoot.transform.SetSiblingIndex(2);
             enemyRoot.transform.SetSiblingIndex(3);
@@ -453,15 +469,16 @@ namespace Bastion.Editor.Battle
             SetObjectReference(installerObject, "deploymentInput", deploymentInput);
             SetObjectReference(installerObject, "controls", controls);
             SetObjectReference(installerObject, "battleCamera", battleCamera);
-            SetObjectReference(installerObject, "deploymentTile", deploymentTile);
+            SetObjectReference(installerObject, "routeTelegraph", routeTelegraph);
             SetFloat(installerObject, "worldY", 0.2f);
             installerObject.ApplyModifiedPropertiesWithoutUndo();
 
             var inputObject = new SerializedObject(deploymentInput);
-            SetObjectReference(inputObject, "tileButton", tileButton);
+            SetObjectReference(inputObject, "battlefieldInputSurface", battlefieldInputSurface);
+            SetObjectReferenceArray(inputObject, "legalCellHints", legalHints);
+            SetObjectReference(inputObject, "selectionRoot", selectionRoot);
             SetObjectReferenceArray(inputObject, "directionButtons", directionButtons);
             SetObjectReference(inputObject, "battleCamera", battleCamera);
-            SetObjectReference(inputObject, "deploymentTile", deploymentTile);
             SetObjectReference(inputObject, "highlight", highlight);
             SetObjectReferenceArray(inputObject, "rangePreviews", rangePreviews);
             inputObject.ApplyModifiedPropertiesWithoutUndo();
@@ -560,6 +577,145 @@ namespace Bastion.Editor.Battle
             material.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
             preview.GetComponent<Renderer>().sharedMaterial = material;
             preview.SetActive(active);
+        }
+
+        private static void RebuildEnvironmentTiles(Scene scene)
+        {
+            Transform environment = RequireSceneObject(scene, "[Environment]").transform;
+            var staleTiles = new List<Transform>();
+            foreach (Transform child in environment)
+                if (child.name.StartsWith("Tile_", StringComparison.Ordinal))
+                    staleTiles.Add(child);
+            foreach (Transform child in staleTiles)
+                UnityEngine.Object.DestroyImmediate(child.gameObject);
+
+            GameObject groundPrefab = RequireAsset<GameObject>(GroundTilePath);
+            GameObject roadPrefab = RequireAsset<GameObject>(RoadTilePath);
+            GameObject highGroundPrefab = RequireAsset<GameObject>(HighGroundTilePath);
+            Material groundMaterial = RequireAsset<Material>(GroundMaterialPath);
+            Material roadMaterial = RequireAsset<Material>(RoadMaterialPath);
+            Material highGroundMaterial = RequireAsset<Material>(HighGroundMaterialPath);
+
+            PrototypeBattleMap map = PrototypeBattleMap.Create(PrototypeBattleMap.CreatePath());
+            foreach (PrototypeCellDefinition definition in map.Cells)
+            {
+                GameObject prefab = definition.Kind == PrototypeCellKind.Route
+                    ? roadPrefab
+                    : definition.Kind == PrototypeCellKind.HighGround
+                        ? highGroundPrefab
+                        : groundPrefab;
+                Material material = definition.Kind == PrototypeCellKind.Route
+                    ? roadMaterial
+                    : definition.Kind == PrototypeCellKind.HighGround
+                        ? highGroundMaterial
+                        : groundMaterial;
+
+                GameObject tile = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+                tile.name = "Tile_" + definition.Cell.X + "_" + definition.Cell.Z;
+                tile.transform.SetParent(environment, false);
+                Float2 center = BattleGrid.GetWorldCenter(definition.Cell);
+                tile.transform.position = new Vector3(center.X, 0f, center.Y);
+                Renderer renderer = tile.GetComponentInChildren<Renderer>(true);
+                if (renderer != null)
+                    renderer.sharedMaterial = material;
+            }
+        }
+
+        private static DeploymentObjects CreateDeploymentHierarchy(Transform parent, Scene scene)
+        {
+            var selection = new GameObject("Selection").transform;
+            selection.SetParent(parent, false);
+            var highlight = new GameObject("Highlight");
+            highlight.transform.SetParent(parent, false);
+            var rangePreviews = new[]
+            {
+                new GameObject("RangePreview0"),
+                new GameObject("RangePreview1")
+            };
+            rangePreviews[0].transform.SetParent(parent, false);
+            rangePreviews[1].transform.SetParent(parent, false);
+
+            var legalParent = new GameObject("LegalHints");
+            legalParent.transform.SetParent(parent, false);
+            Material hintMaterial = RequireAsset<Material>(DeploymentHintMaterialPath);
+            PrototypeBattleMap map = PrototypeBattleMap.Create(PrototypeBattleMap.CreatePath());
+            var hints = new List<GameObject>(42);
+            foreach (PrototypeCellDefinition definition in map.Cells)
+            {
+                if (!definition.IsPathfinderLegal)
+                    continue;
+
+                var hint = new GameObject("Hint_" + definition.Cell.X + "_" + definition.Cell.Z);
+                hint.transform.SetParent(legalParent.transform, false);
+                Float2 center = BattleGrid.GetWorldCenter(definition.Cell);
+                float half = BattleGrid.CellSize / 2f;
+                LineRenderer line = hint.AddComponent<LineRenderer>();
+                line.useWorldSpace = true;
+                line.loop = true;
+                line.positionCount = 4;
+                line.widthMultiplier = 0.035f;
+                line.sharedMaterial = hintMaterial;
+                line.SetPosition(0, new Vector3(center.X - half, 0.06f, center.Y - half));
+                line.SetPosition(1, new Vector3(center.X + half, 0.06f, center.Y - half));
+                line.SetPosition(2, new Vector3(center.X + half, 0.06f, center.Y + half));
+                line.SetPosition(3, new Vector3(center.X - half, 0.06f, center.Y + half));
+                hint.SetActive(false);
+                hints.Add(hint);
+            }
+
+            return new DeploymentObjects(selection, highlight, rangePreviews, hints.ToArray());
+        }
+
+        private static BattlefieldInputSurface CreateBattlefieldInputSurface(Transform parent)
+        {
+            var surfaceObject = new GameObject("BattlefieldInputSurface",
+                typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            surfaceObject.transform.SetParent(parent, false);
+            RectTransform rect = surfaceObject.GetComponent<RectTransform>();
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = Vector2.zero;
+            rect.offsetMax = Vector2.zero;
+            surfaceObject.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0.001f);
+            var surface = surfaceObject.AddComponent<BattlefieldInputSurface>();
+            surfaceObject.transform.SetSiblingIndex(0);
+            surfaceObject.SetActive(false);
+            return surface;
+        }
+
+        private static RouteTelegraphView CreateRouteTelegraph(Transform parent)
+        {
+            var routeObject = new GameObject("RouteTelegraph");
+            routeObject.transform.SetParent(parent, false);
+            LineRenderer line = routeObject.AddComponent<LineRenderer>();
+            line.useWorldSpace = true;
+            line.widthMultiplier = 0.06f;
+            line.sharedMaterial = RequireAsset<Material>(RouteTelegraphMaterialPath);
+            line.positionCount = 0;
+            line.enabled = false;
+            var view = routeObject.AddComponent<RouteTelegraphView>();
+            var serializedObject = new SerializedObject(view);
+            SetObjectReference(serializedObject, "lineRenderer", line);
+            SetFloat(serializedObject, "yOffset", 0.08f);
+            serializedObject.ApplyModifiedPropertiesWithoutUndo();
+            return view;
+        }
+
+        private sealed class DeploymentObjects
+        {
+            public DeploymentObjects(Transform selectionRoot, GameObject highlight,
+                GameObject[] rangePreviews, GameObject[] legalHints)
+            {
+                SelectionRoot = selectionRoot;
+                Highlight = highlight;
+                RangePreviews = rangePreviews;
+                LegalHints = legalHints;
+            }
+
+            public Transform SelectionRoot { get; }
+            public GameObject Highlight { get; }
+            public GameObject[] RangePreviews { get; }
+            public GameObject[] LegalHints { get; }
         }
 
         private static GameObject CreateUiObject(string name, Transform parent)

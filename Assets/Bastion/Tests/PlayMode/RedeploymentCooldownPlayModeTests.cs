@@ -176,7 +176,7 @@ namespace Bastion.Tests.PlayMode
             Assert.That(Screen.height, Is.EqualTo(1080));
 
             runner.SetScale(BattleTimeScale.Fast);
-            Assert.That(installer.TryDeployForTests(GridDirection.West), Is.True);
+            Assert.That(installer.TryDeployForTests(new GridCoord(3, 2), GridDirection.West), Is.True);
             float deployDeadline = Time.realtimeSinceStartup + 5f;
             while (!session.State.Pathfinder.IsDeployed &&
                    session.State.Outcome == BattleOutcome.Running &&
@@ -213,11 +213,7 @@ namespace Bastion.Tests.PlayMode
             DeploymentInputController deploymentInput =
                 Object.FindObjectOfType<DeploymentInputController>();
             Assert.That(deploymentInput, Is.Not.Null);
-            AssertPlacementHidden(
-                GetField<Button>(deploymentInput, "tileButton"),
-                GetField<Button[]>(deploymentInput, "directionButtons"),
-                GetField<GameObject>(deploymentInput, "highlight"),
-                GetField<GameObject[]>(deploymentInput, "rangePreviews"));
+            AssertAuthoredPlacementHidden(deploymentInput);
 
             double shownSeconds = session.State.Pathfinder.RemainingRedeployTicks / 30.0;
             string expectedCard = "\u518d\u90e8\u7f72\u4e2d " +
@@ -247,7 +243,7 @@ namespace Bastion.Tests.PlayMode
             Assert.That(session.State.CommandPoints,
                 Is.GreaterThanOrEqualTo(session.State.Pathfinder.NextDeploymentCost));
 
-            Assert.That(installer.TryDeployForTests(GridDirection.West), Is.True);
+            Assert.That(installer.TryDeployForTests(new GridCoord(3, 2), GridDirection.West), Is.True);
             float redeployDeadline = Time.realtimeSinceStartup + 5f;
             while (!session.State.Pathfinder.IsDeployed &&
                    session.State.Outcome == BattleOutcome.Running &&
@@ -311,6 +307,20 @@ namespace Bastion.Tests.PlayMode
                 Assert.That(direction.gameObject.activeSelf, Is.False);
             foreach (GameObject rangePreview in rangePreviews)
                 Assert.That(rangePreview.activeSelf, Is.False);
+        }
+
+        private static void AssertAuthoredPlacementHidden(DeploymentInputController input)
+        {
+            Assert.That(
+                GetField<BattlefieldInputSurface>(input, "battlefieldInputSurface").gameObject.activeSelf,
+                Is.False);
+            foreach (GameObject hint in GetField<GameObject[]>(input, "legalCellHints"))
+                Assert.That(hint.activeSelf, Is.False);
+            Assert.That(GetField<GameObject>(input, "highlight").activeSelf, Is.False);
+            foreach (Button direction in GetField<Button[]>(input, "directionButtons"))
+                Assert.That(direction.gameObject.activeSelf, Is.False);
+            foreach (GameObject preview in GetField<GameObject[]>(input, "rangePreviews"))
+                Assert.That(preview.activeSelf, Is.False);
         }
 
         private static void AdvanceUntilRedeployReady(BattleSession session)

@@ -1,10 +1,8 @@
 using System;
 using System.Collections.Generic;
 using Bastion.Core.Grid;
-using Bastion.Core.Math;
 using Bastion.Gameplay.Battle;
 using Bastion.Gameplay.Enemies;
-using Bastion.Gameplay.Pathing;
 using Bastion.Runtime.Battle;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -24,7 +22,7 @@ namespace Bastion.Runtime.Enemies
         [SerializeField] private DeploymentInputController deploymentInput;
         [SerializeField] private BattleControlPresenter controls;
         [SerializeField] private Camera battleCamera;
-        [SerializeField] private Transform deploymentTile;
+        [SerializeField] private RouteTelegraphView routeTelegraph;
         [SerializeField] private float worldY = 0.2f;
 
         private readonly Dictionary<int, EnemyView> _enemyViews = new Dictionary<int, EnemyView>();
@@ -38,8 +36,8 @@ namespace Bastion.Runtime.Enemies
         internal BattleOutcome Outcome => _session?.State.Outcome ?? BattleOutcome.Running;
         internal int Life => _session?.State.Life ?? 0;
         internal bool ObservedBlockedEnemy => _observedBlockedEnemy;
-        internal bool TryDeployForTests(GridDirection direction) =>
-            _session != null && _session.TryQueueDeploy(new GridCoord(3, 2), direction);
+        internal bool TryDeployForTests(GridCoord cell, GridDirection direction) =>
+            _session != null && _session.TryQueueDeploy(cell, direction);
 
         private void OnEnable()
         {
@@ -53,9 +51,10 @@ namespace Bastion.Runtime.Enemies
             }
             _instance = this;
             if (enemyRoot == null || agentRoot == null || drifterPrefab == null || pathfinderPrefab == null ||
-                hud == null || deploymentInput == null || battleCamera == null || deploymentTile == null)
+                hud == null || deploymentInput == null || battleCamera == null ||
+                routeTelegraph == null || !routeTelegraph.IsConfigured)
             {
-                Debug.LogError("BattlePrototypeInstaller requires combat prefabs, roots, HUD, deployment input, camera, and deployment tile.", this);
+                Debug.LogError("BattlePrototypeInstaller requires combat prefabs, roots, HUD, deployment input, camera, and route telegraph.", this);
                 enabled = false;
                 return;
             }
@@ -95,8 +94,9 @@ namespace Bastion.Runtime.Enemies
 
             try
             {
-                _session = new BattleSession(BattleRules.CreatePrototype(CreateDemoPath()));
+                _session = new BattleSession(BattleRules.CreatePrototype(PrototypeBattleMap.CreatePath()));
                 deploymentInput.Bind(_session, battleCamera);
+                routeTelegraph.Bind(_session, _runner);
                 hud.Bind(_session, deploymentInput);
                 controls.Bind(_runner, _session, SetBattleInteraction, RequestRestart);
                 _runner.Tick += OnBattleTick;
@@ -310,6 +310,7 @@ namespace Bastion.Runtime.Enemies
             if (controls != null && controls.IsConfigured) controls.Unbind();
             if (hud != null) hud.Unbind();
             if (deploymentInput != null) deploymentInput.Unbind();
+            if (routeTelegraph != null) routeTelegraph.Unbind();
             if (_runner != null)
                 _runner.Tick -= OnBattleTick;
             foreach (EnemyView view in _enemyViews.Values)
@@ -331,19 +332,5 @@ namespace Bastion.Runtime.Enemies
                 _instance = null;
         }
 
-        private static BattlePath CreateDemoPath() => new BattlePath("battle-prototype", new[]
-        {
-            PathNode.Move(new Float2(-6f, -0.75f)),
-            PathNode.Move(BattleGrid.GetWorldCenter(new GridCoord(1, 2))),
-            PathNode.Move(BattleGrid.GetWorldCenter(new GridCoord(2, 2))),
-            PathNode.Move(new Float2(-1.5f, -0.75f)),
-            PathNode.Stop(new Float2(-1.5f, -0.75f), 1f),
-            PathNode.Move(BattleGrid.GetWorldCenter(new GridCoord(3, 2))),
-            PathNode.Move(BattleGrid.GetWorldCenter(new GridCoord(3, 3))),
-            PathNode.Move(BattleGrid.GetWorldCenter(new GridCoord(4, 3))),
-            PathNode.Move(BattleGrid.GetWorldCenter(new GridCoord(5, 3))),
-            PathNode.Move(BattleGrid.GetWorldCenter(new GridCoord(6, 3))),
-            PathNode.Move(new Float2(6f, 0.75f))
-        });
     }
 }
