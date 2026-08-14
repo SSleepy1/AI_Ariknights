@@ -34,7 +34,7 @@
 ## Engineering Story
 - Authoritative timing stayed in pure C# domain state; no coroutine or `WaitForSeconds` was added.
 - HUD and input remain one-way readers of the domain.
-- Existing card/detail labels were reused; the only later HUD layout repair increased the deployment-point value height in both Builder output and the authored scene.
+- Existing card/detail labels were reused. Later HUD repairs increased the deployment-point value height, reserved a bounded bottom-centered status row, moved the deployment cost above that row, and reduced the cost font to 20 so both Builder output and the authored scene render the approved layout.
 
 ## Key Code Reading
 - `Assets/Bastion/Gameplay/Battle/BattleSession.cs`: Tick ordering, cooldown decrement, command guard, and stale-deployment discard.
@@ -52,8 +52,10 @@
 7. The normal/fast PlayMode test sampled cooldown completion once per rendered frame even though `BattleRunner.Update()` may publish up to eight logical Ticks. A frame hitch could therefore record Tick 361-367 and falsely fail correct production code. Completion Tick and wall-clock time are now captured inside the Tick callback at the exact `1 -> 0` transition.
 8. The placement-hidden helper omitted range previews and the authored smoke did not inspect authored placement objects, while the evidence claimed complete coverage. Both fixture and authored assertions now include tile, directions, highlight, and both range previews.
 9. The authored HUD still held the correct deployment-point data and displayed the `部署点` label, but its numeric value was invisible. Runtime inspection showed text `10`, while the 32-point font required 46 px and its `RectTransform` was only 30 px high with `VerticalWrapMode.Truncate`. A regression test first failed against that exact mismatch (job `8a184537`); Builder output and the authored scene now use a 48 px value box.
+10. The operator card supplied the correct cooldown text, but `Card/Status` began at `(60, -58)` and inherited a 260 x 30 text rectangle inside a 158 px card, so the long status was clipped or covered by the adjacent deployment-point cell. Builder and authored-scene regression tests failed first (jobs `2c6297c4` and `cb2c7e85`). The fix reserves a 142 x 28 row at `(8, -92)` with `MiddleCenter` alignment and moves the bounded cost above it at `(118, -58)`.
+11. The first repaired-layout screenshot still omitted the orange cost `12`. The data was correct, but font size 24 produced `preferredHeight == 35` inside the 30 px-high cost rectangle with `VerticalWrapMode.Truncate`; Builder and authored-scene fit checks captured that failure (jobs `976f6c58` and `2b3f6752`). Reducing the cost font to 20 keeps the numeric cost visible while preserving the approved 30 x 30 right-aligned rectangle.
 
-No production domain-state bug was found. Sol found and fixed two player-visible presentation defects plus two test/evidence defects.
+No production domain-state bug was found. Sol found and fixed the player-visible presentation defects plus the associated test/evidence defects.
 
 ## 30-60 Second Interview Version
 - This increment demonstrates a deterministic timing decision: after retreat or defeat, the same operator cannot deploy again for 360 battle Ticks (12 seconds at 30 Hz). The remaining value lives in pure C# domain state, is decremented once per running Tick, and the HUD/input layer only reads it. Pause freezes it, double speed only makes the same Tick sequence faster, and retry starts a fresh zero-cooldown session. The authored three-wave battle completes a full retreat -> cooldown -> redeploy -> victory loop.
@@ -95,14 +97,21 @@ No production domain-state bug was found. Sol found and fixed two player-visible
   - Final authored cooldown smoke 1/1 (job `f0081fb2`).
   - Compile: success, 0 errors, 0 warnings (finished `2026-08-14T10:10:03Z`).
   - Console after clearing and rerunning the authored smoke: 0 errors, 0 warnings.
+- Final operator-card status-layout repair evidence:
+  - Layout RED: Builder output 0/1 (job `2c6297c4`) and authored scene 0/1 (job `cb2c7e85`), both exposing the old `(60, -58)` status position instead of the approved `(8, -92)` footer.
+  - Cost-visibility RED: Builder output 0/1 (job `976f6c58`) and authored scene 0/1 (job `2b3f6752`), both proving font size 24 required 35 px inside the 30 px-high cost box.
+  - Final layout and cost GREEN: Builder output 1/1 (job `52790d50`), authored scene 1/1 (job `9f1ba59c`), and full `BattlePrototypeBuilderTests` 21/21 (job `f3572a59`).
+  - Final authored retreat -> cooldown -> redeploy -> victory smoke 1/1 (job `5a636d57`, 29 seconds).
+  - After clearing and running that smoke exactly once, Console was 0 errors / 0 warnings and compilation was idle (`isCompiling=false`, `isUpdating=false`).
+  - Regenerated screenshot: `Assets/Screenshots/phase-2i-redeployment-cooldown.png` (1920x1080). Native visual inspection confirmed one-line bottom-centered cooldown text inside the operator card, visible orange cost `12` above it, visible cyan `部署点` and `6`, and no text, panel, or shader overlap. The current capture shows `再部署中 12.0s`; a truthful `11.9s` would only reflect capture timing after runtime advances a few Ticks, while the automated fit regression deliberately checks the longest `再部署中 12.0s` string.
 - Scene validation: 5 Info duplicate-name entries, 0 errors, 0 warnings.
 - Missing references: 0; missing scripts: 0; shader errors: 0.
 - Console after authored smoke: 0 errors, 0 warnings.
-- Screenshot: `Assets/Screenshots/phase-2i-redeployment-cooldown.png` (1920x1080, visually inspected by Sol; the bottom-right `部署点 6` value is visible without overlap, Chinese copy is complete, and the authored test verifies exact card/detail text, text-box fit, and all placement objects hidden).
+- Screenshot: `Assets/Screenshots/phase-2i-redeployment-cooldown.png` (1920x1080, visually inspected by Sol; bottom-centered cooldown, orange cost `12`, and cyan `部署点 6` are all visible without overlap, and automated checks verify the longest `再部署中 12.0s` fit plus all placement objects hidden).
 
 ## Intentional Limits
 - Single operator, single cooldown integer; no generic cooldown collection, ScriptableObject balance pipeline, save/load, particles, audio, or cooldown animation.
-- No new HUD panel, serialized reference, Builder hierarchy, prefab, route, enemy, wave, targeting, or combat rule; the authored scene changed only the deployment-point value height from 30 to 48 px.
+- No new HUD panel, serialized reference, Builder hierarchy, prefab, route, enemy, wave, targeting, or combat rule; authored-scene presentation changes are limited to the deployment-point value height plus the existing operator-card status/cost rectangles, alignment, and cost font size.
 - No cooldown particle, audio, or dedicated animation was added; feedback remains text and interaction-state based in this phase.
 
 ## Deferred Risks
