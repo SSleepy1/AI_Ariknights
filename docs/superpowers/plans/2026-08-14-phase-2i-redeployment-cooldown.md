@@ -27,7 +27,7 @@
 - Retreat and defeat both begin a `360`-Tick cooldown. The first decrement occurs on the following running Tick.
 - Pause freezes the value. Normal and fast speed both consume exactly 360 logical Ticks; fast speed finishes sooner in real time.
 - While cooling down, the existing card remains clickable for details but cannot open the tile, facing arrows, highlight, or range preview.
-- The card shows `再部署 12.0s` at 360 Ticks. A defeated Pathfinder's detail shows `已击倒 / 再部署 12.0s`.
+- The card shows `再部署中 12.0s` at 360 Ticks. A defeated Pathfinder's detail shows `已击倒 / 再部署中 12.0s`.
 - At zero cooldown, the existing `可部署` or `部署点不足` status returns according to CP. A legal new deployment still pays the escalated cost and starts at full HP with reset skill runtime.
 - Retry creates a fresh session with zero cooldown. A terminal battle no longer advances cooldown.
 - The authored Bootstrap smoke performs deploy -> retreat -> wait for observed zero -> redeploy -> existing battle outcome with no Console errors and writes a fresh 1920x1080 screenshot.
@@ -463,11 +463,11 @@ public IEnumerator RetreatCooldown_KeepsCardInspectableButNeverOpensPlacement()
         session.Tick();
         fixture.Refresh();
 
-        Assert.That(fixture.CardStatus.text, Is.EqualTo("再部署 12.0s"));
+        Assert.That(fixture.CardStatus.text, Is.EqualTo("再部署中 12.0s"));
         Assert.That(fixture.Card.interactable, Is.True);
         fixture.Card.onClick.Invoke();
         Assert.That(fixture.OperatorDetail.activeSelf, Is.True);
-        Assert.That(fixture.DetailStatus.text, Is.EqualTo("再部署 12.0s"));
+        Assert.That(fixture.DetailStatus.text, Is.EqualTo("再部署中 12.0s"));
         AssertPlacementHidden(fixture);
 
         fixture.Input.BeginPlacement();
@@ -475,7 +475,8 @@ public IEnumerator RetreatCooldown_KeepsCardInspectableButNeverOpensPlacement()
 
         session.Tick();
         fixture.Refresh();
-        Assert.That(fixture.CardStatus.text, Is.EqualTo("再部署 11.9s"));
+        Assert.That(session.State.Pathfinder.RemainingRedeployTicks, Is.EqualTo(359));
+        Assert.That(fixture.CardStatus.text, Is.EqualTo("再部署中 12.0s"));
 
         AdvanceUntilRedeployReady(session);
         fixture.Refresh();
@@ -500,10 +501,10 @@ public IEnumerator DefeatCooldown_ShowsDefeatContextInDetailAndBlocksPlacement()
         session.Tick();
         fixture.Refresh();
 
-        Assert.That(fixture.CardStatus.text, Is.EqualTo("再部署 12.0s"));
+        Assert.That(fixture.CardStatus.text, Is.EqualTo("再部署中 12.0s"));
         fixture.Card.onClick.Invoke();
         Assert.That(fixture.DetailStatus.text,
-            Is.EqualTo("已击倒 / 再部署 12.0s"));
+            Is.EqualTo("已击倒 / 再部署中 12.0s"));
         AssertPlacementHidden(fixture);
     }
     yield return null;
@@ -722,7 +723,7 @@ In `BattleHudPresenter.Refresh()`, replace the single status expression with sep
 
 ```csharp
 bool coolingDown = pathfinder.RemainingRedeployTicks > 0;
-string redeployStatus = "再部署 " +
+string redeployStatus = "再部署中 " +
     FormatRedeploySeconds(pathfinder.RemainingRedeployTicks) + "s";
 string cardStatus = deployed ? "已部署" : coolingDown ? redeployStatus :
     affordable ? "可部署" : "部署点不足";
@@ -881,28 +882,17 @@ public IEnumerator NormalAndFast_ConsumeTheSameThreeHundredSixtyTicksAndFastFini
     {
         long normalStartTick = normal.Session.State.CurrentTick;
         long fastStartTick = fast.Session.State.CurrentTick;
-        float startedAt = Time.realtimeSinceStartup;
-        float normalFinishedAt = -1f;
-        float fastFinishedAt = -1f;
-        float deadline = startedAt + 15f;
+        float deadline = Time.realtimeSinceStartup + 15f;
 
-        while ((normalFinishedAt < 0f || fastFinishedAt < 0f) &&
+        while ((normal.RedeployFinishedAt < 0f || fast.RedeployFinishedAt < 0f) &&
                Time.realtimeSinceStartup < deadline)
-        {
-            if (normalFinishedAt < 0f &&
-                normal.Session.State.Pathfinder.RemainingRedeployTicks == 0)
-                normalFinishedAt = Time.realtimeSinceStartup;
-            if (fastFinishedAt < 0f &&
-                fast.Session.State.Pathfinder.RemainingRedeployTicks == 0)
-                fastFinishedAt = Time.realtimeSinceStartup;
             yield return null;
-        }
 
-        Assert.That(normalFinishedAt, Is.GreaterThanOrEqualTo(0f), normal.Describe());
-        Assert.That(fastFinishedAt, Is.GreaterThanOrEqualTo(0f), fast.Describe());
-        Assert.That(normal.Session.State.CurrentTick - normalStartTick, Is.EqualTo(360));
-        Assert.That(fast.Session.State.CurrentTick - fastStartTick, Is.EqualTo(360));
-        Assert.That(fastFinishedAt, Is.LessThan(normalFinishedAt));
+        Assert.That(normal.RedeployFinishedAt, Is.GreaterThanOrEqualTo(0f), normal.Describe());
+        Assert.That(fast.RedeployFinishedAt, Is.GreaterThanOrEqualTo(0f), fast.Describe());
+        Assert.That(normal.RedeployFinishedTick - normalStartTick, Is.EqualTo(360));
+        Assert.That(fast.RedeployFinishedTick - fastStartTick, Is.EqualTo(360));
+        Assert.That(fast.RedeployFinishedAt, Is.LessThan(normal.RedeployFinishedAt));
     }
 }
 ```
@@ -937,13 +927,27 @@ private sealed class RunnerFixture : IDisposable
         Root = new GameObject("RedeploymentRunnerFixture");
         Runner = Root.AddComponent<BattleRunner>();
         Runner.Initialize(30);
-        _tickHandler = (_, __) => Session.Tick();
+        _tickHandler = OnTick;
         Runner.Tick += _tickHandler;
     }
 
     public GameObject Root { get; }
     public BattleRunner Runner { get; }
     public BattleSession Session { get; }
+    public long RedeployFinishedTick { get; private set; } = -1L;
+    public float RedeployFinishedAt { get; private set; } = -1f;
+
+    private void OnTick(long tick, double _)
+    {
+        bool cooldownWasActive = Session.State.Pathfinder.RemainingRedeployTicks > 0;
+        Session.Tick();
+        if (cooldownWasActive && RedeployFinishedTick < 0L &&
+            Session.State.Pathfinder.RemainingRedeployTicks == 0)
+        {
+            RedeployFinishedTick = Session.State.CurrentTick;
+            RedeployFinishedAt = Time.realtimeSinceStartup;
+        }
+    }
 
     public IEnumerator WaitUntil(Func<bool> condition)
     {
@@ -1204,7 +1208,7 @@ The authored test is RED before Tasks 1-2. After implementation it must reach Vi
 
 Open `Assets/Screenshots/phase-2i-redeployment-cooldown.png` and confirm at 1920x1080:
 
-- the existing card remains compact and shows a readable `再部署 x.xs`;
+- the existing card remains compact and shows a readable `再部署中 x.xs`;
 - the left detail panel is open and shows the same state;
 - tile/facing/range placement controls are absent;
 - no text clipping, overlap, blue/orange residue, missing font glyph, or unexpected pink shader is visible.

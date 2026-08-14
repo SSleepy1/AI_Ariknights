@@ -184,12 +184,12 @@ namespace Bastion.Tests.PlayMode
                 Assert.That(session.State.CommandPoints, Is.EqualTo(6));
                 Assert.That(commandPoints.text, Is.EqualTo("6"));
                 Assert.That(deploymentCost.text, Is.EqualTo("12"));
-                Assert.That(cardStatus.text, Is.EqualTo("再部署 12.0s"));
+                Assert.That(cardStatus.text, Is.EqualTo("再部署中 12.0s"));
                 Assert.That(retreat.gameObject.activeSelf, Is.False);
                 Assert.That(card.interactable, Is.True);
                 card.onClick.Invoke();
                 Assert.That(operatorDetail.activeSelf, Is.True);
-                Assert.That(detailStatus.text, Is.EqualTo("再部署 12.0s"));
+                Assert.That(detailStatus.text, Is.EqualTo("再部署中 12.0s"));
                 Assert.That(tile.gameObject.activeSelf, Is.False);
                 dismissDetail.onClick.Invoke();
                 Assert.That(operatorDetail.activeSelf, Is.False);
@@ -375,7 +375,7 @@ namespace Bastion.Tests.PlayMode
                 InvokeHudRefresh(hud);
 
                 Assert.That(detailHitPoints.text, Is.EqualTo("生命  0 / 360"));
-                Assert.That(detailStatus.text, Is.EqualTo("已击倒 / 再部署 12.0s"));
+                Assert.That(detailStatus.text, Is.EqualTo("已击倒 / 再部署中 12.0s"));
                 Assert.That(detailHitPointsFill.fillAmount, Is.Zero);
                 Assert.That(retreat.gameObject.activeSelf, Is.False);
             }

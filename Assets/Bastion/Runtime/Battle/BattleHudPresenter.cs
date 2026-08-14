@@ -193,7 +193,7 @@ namespace Bastion.Runtime.Battle
             bool affordable = state.CommandPoints >= pathfinder.NextDeploymentCost;
             int nextDeploymentCost = pathfinder.NextDeploymentCost;
             bool coolingDown = pathfinder.RemainingRedeployTicks > 0;
-            string redeployStatus = "再部署 " +
+            string redeployStatus = "再部署中 " +
                 FormatRedeploySeconds(pathfinder.RemainingRedeployTicks) + "s";
             string cardStatus = deployed ? "已部署" :
                 coolingDown ? redeployStatus :

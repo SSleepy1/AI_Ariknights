@@ -10,8 +10,8 @@
 - Question budget: 0 / 2
 
 ## Player-Visible Result
-- Retreating Pathfinder now starts a 12-second (360-Tick) redeployment cooldown. The card shows `再部署 12.0s` and stays clickable for detail inspection, but the tile, facing arrows, highlight, and range previews stay hidden.
-- Defeat starts the same 360-Tick cooldown and the detail panel shows `已击倒 / 再部署 12.0s`.
+- Retreating Pathfinder now starts a 12-second (360-Tick) redeployment cooldown. The card shows `再部署中 12.0s` and stays clickable for detail inspection, but the tile, facing arrows, highlight, and range previews stay hidden.
+- Defeat starts the same 360-Tick cooldown and the detail panel shows `已击倒 / 再部署中 12.0s`.
 - At zero cooldown the previous `可部署` / `部署点不足` status returns according to CP, and a legal new deployment pays the escalated cost and starts at full HP with reset skill runtime.
 - Pause freezes the displayed and domain cooldown; normal and fast speed both consume exactly 360 logical Ticks, with fast finishing earlier in wall-clock time.
 - Retry constructs a fresh session with zero remaining cooldown.
@@ -42,8 +42,11 @@
 3. Normal/fast test asserted final `CurrentTick - startTick == 360`, but the fast runner keeps ticking after finishing while the test waits for the normal runner. Fixed by recording each runner's Tick delta at the moment its cooldown reaches zero.
 4. Authored test declared `foreach (BattlePrototypeInstaller installer ...)` and later a local `installer`, which is a C# CS0136 conflict. Renamed the loop variables.
 5. Existing `MinimalCombatPlayModeTests` retreat assertions still expected the old unaffordable status; updated to the new cooldown status and added a bounded cooldown wait to the rapid redeploy view test.
+6. Sol review found that the approved design required `再部署中`, while runtime, tests, screenshot, and this evidence file used the plan's shortened `再部署`. A freshly compiled RED run failed with the exact copy mismatch; runtime, assertions, plan examples, screenshot, and evidence were corrected to the approved wording.
+7. The normal/fast PlayMode test sampled cooldown completion once per rendered frame even though `BattleRunner.Update()` may publish up to eight logical Ticks. A frame hitch could therefore record Tick 361-367 and falsely fail correct production code. Completion Tick and wall-clock time are now captured inside the Tick callback at the exact `1 -> 0` transition.
+8. The placement-hidden helper omitted range previews and the authored smoke did not inspect authored placement objects, while the evidence claimed complete coverage. Both fixture and authored assertions now include tile, directions, highlight, and both range previews.
 
-No production runtime bug was observed after these test-spec corrections.
+No production domain-state bug was found. Sol found and fixed one player-visible production copy defect plus two test/evidence defects.
 
 ## 30-60 Second Interview Version
 - This increment demonstrates a deterministic timing decision: after retreat or defeat, the same operator cannot deploy again for 360 battle Ticks (12 seconds at 30 Hz). The remaining value lives in pure C# domain state, is decremented once per running Tick, and the HUD/input layer only reads it. Pause freezes it, double speed only makes the same Tick sequence faster, and retry starts a fresh zero-cooldown session. The authored three-wave battle completes a full retreat -> cooldown -> redeploy -> victory loop.
@@ -69,15 +72,24 @@ No production runtime bug was observed after these test-spec corrections.
   - PlayMode `WaveRhythmPlayModeTests` 8/8 (job `1bbbbbee`)
 - Authored smoke (method-level): 1/1 (job `0da01df9`)
 - Full suites: EditMode 380/380 (job `c76c82f6`); PlayMode 81/81 (job `f2dc40d7`)
+- Sol review correction evidence:
+  - Copy-contract RED: expected failure 0/1 (job `89653d7e`), proving the compiled runtime emitted `再部署 12.0s` before the fix.
+  - Final compile: success, 0 errors, 0 warnings (finished `2026-08-14T09:36:47Z`).
+  - EditMode `RedeploymentCooldownTests` 7/7 (job `057fe0fc`).
+  - PlayMode `RedeploymentCooldownPlayModeTests` 5/5 (job `56352468`).
+  - PlayMode `MinimalCombatPlayModeTests` 29/29 (job `6eafd19a`).
+  - Final authored smoke with text-fit and complete placement-hidden assertions 1/1 (job `dec4c922`).
+  - Final full EditMode 380/380 (job `2ac2b7d7`).
+  - Final full PlayMode 81/81 (job `73613841`).
 - Scene validation: 5 Info duplicate-name entries, 0 errors, 0 warnings.
 - Missing references: 0; missing scripts: 0; shader errors: 0.
 - Console after authored smoke: 0 errors, 0 warnings.
-- Screenshot: `Assets/Screenshots/phase-2i-redeployment-cooldown.png` (1920x1080, verified by image header; exact card/detail text and placement-hidden behavior verified by the authored test).
+- Screenshot: `Assets/Screenshots/phase-2i-redeployment-cooldown.png` (1920x1080, visually inspected by Sol; Chinese copy is complete, no overlap or shader issue is visible, and the authored test verifies exact card/detail text, text-box fit, and all placement objects hidden).
 
 ## Intentional Limits
 - Single operator, single cooldown integer; no generic cooldown collection, ScriptableObject balance pipeline, save/load, particles, audio, or cooldown animation.
 - No new HUD panel, serialized reference, Builder hierarchy, prefab, scene YAML, route, enemy, wave, targeting, or combat rule.
-- Visual pixel-level inspection was not available to this agent; the screenshot dimensions and the exact text/placement assertions provide the automated evidence.
+- No cooldown particle, audio, or dedicated animation was added; feedback remains text and interaction-state based in this phase.
 
 ## Deferred Risks
 - Display rounding shows `12.0s` for several early Ticks; the domain count still decrements exactly once per Tick.
@@ -87,3 +99,4 @@ No production runtime bug was observed after these test-spec corrections.
 - A separate RED run was not captured: the plan supplied complete code, so production and tests were authored together and the new classes passed on their first compiled run.
 - Plan test expectations for rounded redeploy seconds and normal/fast tick deltas contained arithmetic errors; corrected without changing the 360-Tick domain rule.
 - The plan's five commits were collapsed to four non-empty commits because the new PlayMode test file was authored in its final form; the lifecycle-timing commit was merged with the presentation commit rather than producing an empty commit.
+- The implementation plan shortened the approved design copy from `再部署中` to `再部署`; Sol corrected the plan examples and final implementation back to the higher-priority approved specification.

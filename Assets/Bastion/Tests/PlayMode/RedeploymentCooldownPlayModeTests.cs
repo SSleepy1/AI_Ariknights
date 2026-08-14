@@ -35,11 +35,11 @@ namespace Bastion.Tests.PlayMode
                 session.Tick();
                 fixture.Refresh();
 
-                Assert.That(fixture.CardStatus.text, Is.EqualTo("\u518d\u90e8\u7f72 12.0s"));
+                Assert.That(fixture.CardStatus.text, Is.EqualTo("\u518d\u90e8\u7f72\u4e2d 12.0s"));
                 Assert.That(fixture.Card.interactable, Is.True);
                 fixture.Card.onClick.Invoke();
                 Assert.That(fixture.OperatorDetail.activeSelf, Is.True);
-                Assert.That(fixture.DetailStatus.text, Is.EqualTo("\u518d\u90e8\u7f72 12.0s"));
+                Assert.That(fixture.DetailStatus.text, Is.EqualTo("\u518d\u90e8\u7f72\u4e2d 12.0s"));
                 AssertPlacementHidden(fixture);
 
                 fixture.Input.BeginPlacement();
@@ -48,7 +48,7 @@ namespace Bastion.Tests.PlayMode
                 session.Tick();
                 fixture.Refresh();
                 Assert.That(session.State.Pathfinder.RemainingRedeployTicks, Is.EqualTo(359));
-                Assert.That(fixture.CardStatus.text, Is.EqualTo("\u518d\u90e8\u7f72 12.0s"));
+                Assert.That(fixture.CardStatus.text, Is.EqualTo("\u518d\u90e8\u7f72\u4e2d 12.0s"));
 
                 AdvanceUntilRedeployReady(session);
                 fixture.Refresh();
@@ -73,10 +73,10 @@ namespace Bastion.Tests.PlayMode
                 session.Tick();
                 fixture.Refresh();
 
-                Assert.That(fixture.CardStatus.text, Is.EqualTo("\u518d\u90e8\u7f72 12.0s"));
+                Assert.That(fixture.CardStatus.text, Is.EqualTo("\u518d\u90e8\u7f72\u4e2d 12.0s"));
                 fixture.Card.onClick.Invoke();
                 Assert.That(fixture.DetailStatus.text,
-                    Is.EqualTo("\u5df2\u51fb\u5012 / \u518d\u90e8\u7f72 12.0s"));
+                    Is.EqualTo("\u5df2\u51fb\u5012 / \u518d\u90e8\u7f72\u4e2d 12.0s"));
                 AssertPlacementHidden(fixture);
             }
             yield return null;
@@ -120,36 +120,17 @@ namespace Bastion.Tests.PlayMode
             {
                 long normalStartTick = normal.Session.State.CurrentTick;
                 long fastStartTick = fast.Session.State.CurrentTick;
-                long normalFinishedTick = 0L;
-                long fastFinishedTick = 0L;
-                float startedAt = Time.realtimeSinceStartup;
-                float normalFinishedAt = -1f;
-                float fastFinishedAt = -1f;
-                float deadline = startedAt + 15f;
+                float deadline = Time.realtimeSinceStartup + 15f;
 
-                while ((normalFinishedAt < 0f || fastFinishedAt < 0f) &&
+                while ((normal.RedeployFinishedAt < 0f || fast.RedeployFinishedAt < 0f) &&
                        Time.realtimeSinceStartup < deadline)
-                {
-                    if (normalFinishedAt < 0f &&
-                        normal.Session.State.Pathfinder.RemainingRedeployTicks == 0)
-                    {
-                        normalFinishedAt = Time.realtimeSinceStartup;
-                        normalFinishedTick = normal.Session.State.CurrentTick;
-                    }
-                    if (fastFinishedAt < 0f &&
-                        fast.Session.State.Pathfinder.RemainingRedeployTicks == 0)
-                    {
-                        fastFinishedAt = Time.realtimeSinceStartup;
-                        fastFinishedTick = fast.Session.State.CurrentTick;
-                    }
                     yield return null;
-                }
 
-                Assert.That(normalFinishedAt, Is.GreaterThanOrEqualTo(0f), normal.Describe());
-                Assert.That(fastFinishedAt, Is.GreaterThanOrEqualTo(0f), fast.Describe());
-                Assert.That(normalFinishedTick - normalStartTick, Is.EqualTo(360));
-                Assert.That(fastFinishedTick - fastStartTick, Is.EqualTo(360));
-                Assert.That(fastFinishedAt, Is.LessThan(normalFinishedAt));
+                Assert.That(normal.RedeployFinishedAt, Is.GreaterThanOrEqualTo(0f), normal.Describe());
+                Assert.That(fast.RedeployFinishedAt, Is.GreaterThanOrEqualTo(0f), fast.Describe());
+                Assert.That(normal.RedeployFinishedTick - normalStartTick, Is.EqualTo(360));
+                Assert.That(fast.RedeployFinishedTick - fastStartTick, Is.EqualTo(360));
+                Assert.That(fast.RedeployFinishedAt, Is.LessThan(normal.RedeployFinishedAt));
             }
         }
 
@@ -229,12 +210,27 @@ namespace Bastion.Tests.PlayMode
             card.onClick.Invoke();
             yield return null;
 
+            DeploymentInputController deploymentInput =
+                Object.FindObjectOfType<DeploymentInputController>();
+            Assert.That(deploymentInput, Is.Not.Null);
+            AssertPlacementHidden(
+                GetField<Button>(deploymentInput, "tileButton"),
+                GetField<Button[]>(deploymentInput, "directionButtons"),
+                GetField<GameObject>(deploymentInput, "highlight"),
+                GetField<GameObject[]>(deploymentInput, "rangePreviews"));
+
             double shownSeconds = session.State.Pathfinder.RemainingRedeployTicks / 30.0;
-            string expectedCard = "\u518d\u90e8\u7f72 " +
+            string expectedCard = "\u518d\u90e8\u7f72\u4e2d " +
                 shownSeconds.ToString("0.0", CultureInfo.InvariantCulture) + "s";
             Assert.That(cardStatus.text, Is.EqualTo(expectedCard));
             Assert.That(detailStatus.text, Is.EqualTo(expectedCard));
             Canvas.ForceUpdateCanvases();
+            Assert.That(cardStatus.preferredWidth,
+                Is.LessThanOrEqualTo(cardStatus.rectTransform.rect.width),
+                "Operator-card cooldown text must fit its authored text box.");
+            Assert.That(detailStatus.preferredWidth,
+                Is.LessThanOrEqualTo(detailStatus.rectTransform.rect.width),
+                "Detail cooldown text must fit its authored text box.");
             DateTime screenshotRequestUtc = DateTime.UtcNow;
             ScreenCapture.CaptureScreenshot(screenshotPath);
             runner.SetPaused(false);
@@ -302,10 +298,19 @@ namespace Bastion.Tests.PlayMode
 
         private static void AssertPlacementHidden(HudFixture fixture)
         {
-            Assert.That(fixture.TileButton.gameObject.activeSelf, Is.False);
-            Assert.That(fixture.Highlight.activeSelf, Is.False);
-            foreach (Button direction in fixture.DirectionButtons)
+            AssertPlacementHidden(fixture.TileButton, fixture.DirectionButtons,
+                fixture.Highlight, fixture.RangePreviews);
+        }
+
+        private static void AssertPlacementHidden(Button tileButton,
+            Button[] directionButtons, GameObject highlight, GameObject[] rangePreviews)
+        {
+            Assert.That(tileButton.gameObject.activeSelf, Is.False);
+            Assert.That(highlight.activeSelf, Is.False);
+            foreach (Button direction in directionButtons)
                 Assert.That(direction.gameObject.activeSelf, Is.False);
+            foreach (GameObject rangePreview in rangePreviews)
+                Assert.That(rangePreview.activeSelf, Is.False);
         }
 
         private static void AdvanceUntilRedeployReady(BattleSession session)
@@ -335,9 +340,9 @@ namespace Bastion.Tests.PlayMode
             return fixture;
         }
 
-        private static T GetField<T>(BattlePrototypeInstaller installer, string name) =>
-            (T)typeof(BattlePrototypeInstaller).GetField(name,
-                BindingFlags.Instance | BindingFlags.NonPublic).GetValue(installer);
+        private static T GetField<T>(object target, string name) =>
+            (T)target.GetType().GetField(name,
+                BindingFlags.Instance | BindingFlags.NonPublic).GetValue(target);
 
         private static string DescribeBattle(BattleRunner runner, BattleSession session)
         {
@@ -435,7 +440,7 @@ namespace Bastion.Tests.PlayMode
             input.Bind(session, camera, deploymentTile);
             hud.Bind(session, input);
             return new HudFixture(root, hud, input, session, cardStatus, detailStatus,
-                card, operatorDetail, tileButton, directions, highlight);
+                card, operatorDetail, tileButton, directions, highlight, previews);
         }
 
         private static BattleSession CreateSession() =>
@@ -491,7 +496,8 @@ namespace Bastion.Tests.PlayMode
                 DeploymentInputController input, BattleSession session,
                 Text cardStatus, Text detailStatus, Button card,
                 GameObject operatorDetail, Button tileButton,
-                Button[] directionButtons, GameObject highlight)
+                Button[] directionButtons, GameObject highlight,
+                GameObject[] rangePreviews)
             {
                 Root = root;
                 Hud = hud;
@@ -504,6 +510,7 @@ namespace Bastion.Tests.PlayMode
                 TileButton = tileButton;
                 DirectionButtons = directionButtons;
                 Highlight = highlight;
+                RangePreviews = rangePreviews;
             }
 
             public GameObject Root { get; }
@@ -517,6 +524,7 @@ namespace Bastion.Tests.PlayMode
             public Button TileButton { get; }
             public Button[] DirectionButtons { get; }
             public GameObject Highlight { get; }
+            public GameObject[] RangePreviews { get; }
 
             public void Refresh() => typeof(BattleHudPresenter).GetMethod(
                 "Refresh", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(Hud, null);
@@ -534,13 +542,28 @@ namespace Bastion.Tests.PlayMode
                 Root = new GameObject("RedeploymentRunnerFixture");
                 Runner = Root.AddComponent<BattleRunner>();
                 Runner.Initialize(30);
-                _tickHandler = (_, __) => Session.Tick();
+                _tickHandler = OnTick;
                 Runner.Tick += _tickHandler;
             }
 
             public GameObject Root { get; }
             public BattleRunner Runner { get; }
             public BattleSession Session { get; }
+            public long RedeployFinishedTick { get; private set; } = -1L;
+            public float RedeployFinishedAt { get; private set; } = -1f;
+
+            private void OnTick(long tick, double _)
+            {
+                bool cooldownWasActive =
+                    Session.State.Pathfinder.RemainingRedeployTicks > 0;
+                Session.Tick();
+                if (cooldownWasActive && RedeployFinishedTick < 0L &&
+                    Session.State.Pathfinder.RemainingRedeployTicks == 0)
+                {
+                    RedeployFinishedTick = Session.State.CurrentTick;
+                    RedeployFinishedAt = Time.realtimeSinceStartup;
+                }
+            }
 
             public IEnumerator WaitUntil(Func<bool> condition)
             {
