@@ -26,6 +26,7 @@
 |---|---:|---:|---:|---:|---:|---|
 | Trial baseline | RMB 156.19 | N/A | RMB 156.19 | N/A | RMB 500 | Owner confirmed the billing display is denominated in RMB; this is still a reported snapshot, not live access. |
 | Phase 2G remaining work | RMB 156.19 | RMB 80 | RMB 172.00 | RMB 15.81 | RMB 484.19 | Settled from the owner's reported cumulative bill after implementation, verification, review, and local completion. Used 19.8% of the module cap. |
+| Phase 2H wave rhythm | RMB 172.00 | RMB 80 | RMB 178.00 | RMB 6.00 | RMB 478.19 | Settled from the owner's reported Phase 2H incremental spend after implementation, verification, four review rounds, and consolidated review. Used 7.5% of the module cap. |
 
 ## Update Formula
 

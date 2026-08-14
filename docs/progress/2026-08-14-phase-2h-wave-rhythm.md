@@ -2,31 +2,41 @@
 
 ## Progressive Review Status
 
-- Status: `Not started`
-- Progressive review: Not started
-- Round 1 (behavior and principles): Pending Sol review
-- Round 2 (Bastion implementation and key code): Pending Sol review
-- Round 3 (real bugs, evidence, trade-offs): Pending Sol review
-- Round 4 (teach-back and career evidence): Pending Sol review
-- Final consolidated owner-facing review: Pending Sol review
-- Question budget: 0 / 2
-- Topics to revisit: none yet
+- Status: `Complete; review and cost settlement recorded`
+- Progressive review: Completed 2026-08-14
+- Round 1 (behavior and principles): Completed 2026-08-14; owner correctly explained that a wave cannot rest while a spawned enemy remains unsettled and that a same-Tick life-zero leak resolves as defeat because failure has priority. Fast-scale timing remains listed for reinforcement during Round 2.
+- Round 2 (Bastion implementation and key code): Completed 2026-08-14; owner reviewed the frame-versus-Tick distinction, no-Tick render behavior, the `BattleRules -> BattleSession -> BattleState -> BattleHudPresenter` responsibility chain, and the formal-schedule versus isolated-fixture boundary. Owner then independently ran and inspected the passing `Tick_BlocksEnemyStoppedAtDeploymentNode` EditMode test in Unity Test Runner.
+- Round 3 (real bugs, evidence, trade-offs): Completed 2026-08-14; owner reviewed the Chinese WaveTitle clipping defect and retry timing defect as symptom -> cause -> RED evidence -> fix -> GREEN evidence, the final test/smoke/scene evidence, and the fixed-config versus general-pipeline trade-off.
+- Round 4 (teach-back and career evidence): Completed 2026-08-14; owner gave a beginner-first summary of wave stages, local fixture versus formal scheduling, and RED/GREEN intent. Sol corrected the responsibility boundary: `BattleSession` executes gameplay logic and mutates `BattleState`, which stores mutable facts; `BattleHudPresenter` reads the Session state and does not decide rules. Owner contribution boundary and career evidence delivered after the teach-back.
+- Final consolidated owner-facing review: Completed 2026-08-14; delivered after four separate interactive rounds without a new question.
+- Question budget: 2 / 2
+- Topics to revisit: none; fixed-Tick versus render-frame distinction reinforced in the final consolidation.
 
-Topic ledger (Not taught):
+Topic ledger (Taught):
 - 为什么波次是状态机 (why waves are a state machine)
-- 正式调度 vs 隔离夹具 (formal versus isolated fixture)
 - Tick 头部出怪与 Tick 尾部清场 (Tick-head spawn and Tick-tail clear)
 - 非重叠条件 (non-overlap condition)
 - 失败优先 (failure priority)
+- 暂停/倍速与积压 Tick 上限 (pause/speed and the pending-Tick cap; reinforced in final consolidation)
+- 正式调度 vs 隔离夹具 (formal versus isolated fixture)
 - 领域到 HUD 的数据流 (domain-to-HUD data flow)
 - Builder 序列化引用 (Builder serialized references)
-- 暂停/倍速/重开行为 (pause/speed/retry behavior)
+- 重开行为 (retry behavior)
 - 两个真实 Bug (two real bugs)
 - 验证证据 (verification evidence)
 - 权衡 (trade-off)
 - 诚实贡献边界 (honest contribution boundary)
 
 术语在首次使用时以通俗中文解释，之后不机械重复：`state machine`（状态机）、`test fixture`（测试夹具）、`RED test`（先失败的测试）、`regression test`（回归测试）、`serialized reference`（序列化引用）。
+
+## Cost Settlement
+
+- Owner-reported Phase 2H incremental spend: RMB 6.00 on 2026-08-14.
+- Start cumulative: RMB 172.00.
+- Derived end cumulative: RMB 178.00.
+- Derived Phase 2H cost: RMB 6.00, 7.5% of the RMB 80 module cap.
+- Remaining additional trial budget: RMB 478.19.
+- Settlement source: owner report only; no live billing access was used.
 
 ## Player-Visible Result
 
