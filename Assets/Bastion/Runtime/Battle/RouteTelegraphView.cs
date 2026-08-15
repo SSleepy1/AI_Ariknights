@@ -12,9 +12,12 @@ namespace Bastion.Runtime.Battle
         private const float DrawEndProgress = 0.70f;
         private const float HoldEndProgress = 0.85f;
         private const float DefaultPulseLength = 1.35f;
+        private const float MinimumBaseYOffset = 0.20f;
+        private const float MinimumPulseOffsetGap = 0.02f;
 
         private static readonly Color BaseColor = new Color(0.48f, 0.035f, 0.02f, 0.48f);
         private static readonly Color PulseColor = new Color(1f, 0.34f, 0.055f, 0.96f);
+        private static readonly Quaternion GroundLineRotation = Quaternion.Euler(90f, 0f, 0f);
 
         [SerializeField] private LineRenderer baseLineRenderer;
         [SerializeField] private LineRenderer pulseLineRenderer;
@@ -48,6 +51,7 @@ namespace Bastion.Runtime.Battle
         {
             _session = session ?? throw new ArgumentNullException(nameof(session));
             _runner = runner ?? throw new ArgumentNullException(nameof(runner));
+            ConfigureGroundLines();
             ResetPresentation();
         }
 
@@ -224,6 +228,24 @@ namespace Bastion.Runtime.Battle
             color.a *= Mathf.Clamp01(fade);
             renderer.startColor = color;
             renderer.endColor = color;
+        }
+
+        private void ConfigureGroundLines()
+        {
+            ConfigureGroundLine(baseLineRenderer);
+            ConfigureGroundLine(pulseLineRenderer);
+            baseYOffset = Mathf.Max(baseYOffset, MinimumBaseYOffset);
+            pulseYOffset = Mathf.Max(pulseYOffset, baseYOffset + MinimumPulseOffsetGap);
+        }
+
+        private static void ConfigureGroundLine(LineRenderer line)
+        {
+            if (line == null)
+                return;
+
+            line.alignment = LineAlignment.TransformZ;
+            // The generated ribbon faces opposite Transform.forward with back-face culling.
+            line.transform.localRotation = GroundLineRotation;
         }
 
         private void BuildPointCache()

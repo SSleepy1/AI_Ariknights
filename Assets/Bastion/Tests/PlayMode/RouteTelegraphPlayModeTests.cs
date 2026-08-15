@@ -43,6 +43,27 @@ namespace Bastion.Tests.PlayMode
         }
 
         [Test]
+        public void Bind_LegacyLineConfigurationIsMadeVisibleOnBattlefield()
+        {
+            using (TelegraphFixture fixture = CreateFixture())
+            {
+                Assert.That(fixture.BaseLine.alignment,
+                    Is.EqualTo(LineAlignment.TransformZ));
+                Assert.That(fixture.PulseLine.alignment,
+                    Is.EqualTo(LineAlignment.TransformZ));
+                Assert.That(Vector3.Dot(fixture.BaseLine.transform.forward, Vector3.up),
+                    Is.LessThan(-0.999f));
+                Assert.That(Vector3.Dot(fixture.PulseLine.transform.forward, Vector3.up),
+                    Is.LessThan(-0.999f));
+
+                float baseYOffset = GetField<float>(fixture.View, "baseYOffset");
+                float pulseYOffset = GetField<float>(fixture.View, "pulseYOffset");
+                Assert.That(baseYOffset, Is.GreaterThanOrEqualTo(0.20f));
+                Assert.That(pulseYOffset, Is.GreaterThanOrEqualTo(baseYOffset + 0.02f));
+            }
+        }
+
+        [Test]
         public void RemainingTicks_DrawHoldFadeUsesSeventyFifteenFifteenTimeline()
         {
             using (TelegraphFixture fixture = CreateFixture())
@@ -235,6 +256,14 @@ namespace Bastion.Tests.PlayMode
                 BindingFlags.Instance | BindingFlags.NonPublic);
             Assert.That(field, Is.Not.Null, $"Missing layered route field {name}");
             field.SetValue(target, value);
+        }
+
+        private static T GetField<T>(object target, string name)
+        {
+            FieldInfo field = target.GetType().GetField(name,
+                BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(field, Is.Not.Null, $"Missing layered route field {name}");
+            return (T)field.GetValue(target);
         }
 
         private sealed class TelegraphFixture : System.IDisposable

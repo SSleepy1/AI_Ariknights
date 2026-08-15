@@ -809,8 +809,8 @@ namespace Bastion.Editor.Battle
             var serializedObject = new SerializedObject(view);
             SetObjectReference(serializedObject, "baseLineRenderer", baseLine);
             SetObjectReference(serializedObject, "pulseLineRenderer", pulseLine);
-            SetFloat(serializedObject, "baseYOffset", 0.14f);
-            SetFloat(serializedObject, "pulseYOffset", 0.18f);
+            SetFloat(serializedObject, "baseYOffset", 0.20f);
+            SetFloat(serializedObject, "pulseYOffset", 0.23f);
             SetFloat(serializedObject, "pulseLength", 1.35f);
             serializedObject.ApplyModifiedPropertiesWithoutUndo();
             return view;
@@ -872,6 +872,8 @@ namespace Bastion.Editor.Battle
             lineObject.transform.SetParent(parent, false);
             LineRenderer line = lineObject.AddComponent<LineRenderer>();
             ConfigureWorldPreviewLine(line, material, width);
+            line.alignment = LineAlignment.TransformZ;
+            line.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
             line.useWorldSpace = true;
             line.positionCount = 0;
             line.enabled = false;

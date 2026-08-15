@@ -145,6 +145,33 @@ namespace Bastion.Tests.EditMode.Battle
         }
 
         [Test]
+        public void CreateRouteTelegraph_UsesGroundAlignedLinesAtCorners()
+        {
+            var parent = new GameObject("RouteTelegraphTestRoot");
+            try
+            {
+                RouteTelegraphView view = (RouteTelegraphView)InvokeBuilderMethod(
+                    "CreateRouteTelegraph", parent.transform);
+                Assert.That(view, Is.Not.Null);
+
+                AssertRouteLineStaysFlatOnBattlefield(
+                    view.transform.Find("RouteBase").GetComponent<LineRenderer>());
+                AssertRouteLineStaysFlatOnBattlefield(
+                    view.transform.Find("RoutePulse").GetComponent<LineRenderer>());
+
+                var serializedView = new SerializedObject(view);
+                float baseYOffset = serializedView.FindProperty("baseYOffset").floatValue;
+                float pulseYOffset = serializedView.FindProperty("pulseYOffset").floatValue;
+                Assert.That(baseYOffset, Is.GreaterThanOrEqualTo(0.20f));
+                Assert.That(pulseYOffset, Is.GreaterThanOrEqualTo(baseYOffset + 0.02f));
+            }
+            finally
+            {
+                Object.DestroyImmediate(parent);
+            }
+        }
+
+        [Test]
         public void PopulateBattlePrototype_Twice_PreservesUniqueBattleHudContract()
         {
             Scene originalActiveScene = SceneManager.GetActiveScene();
@@ -744,6 +771,8 @@ namespace Bastion.Tests.EditMode.Battle
             Assert.That(pulseLine, Is.Not.Null);
             Assert.That(baseLine, Is.Not.SameAs(pulseLine));
             Assert.That(baseLine.widthMultiplier, Is.GreaterThan(pulseLine.widthMultiplier));
+            AssertRouteLineStaysFlatOnBattlefield(baseLine);
+            AssertRouteLineStaysFlatOnBattlefield(pulseLine);
             Assert.That(AssetDatabase.GetAssetPath(baseLine.sharedMaterial), Is.EqualTo(
                 "Assets/Bastion/Art/Materials/Prototype/MAT_RouteTelegraphBase.mat"));
             Assert.That(AssetDatabase.GetAssetPath(pulseLine.sharedMaterial), Is.EqualTo(
@@ -754,6 +783,13 @@ namespace Bastion.Tests.EditMode.Battle
                 Is.EqualTo(UnityEngine.Rendering.ShadowCastingMode.Off));
             Assert.That(baseLine.enabled, Is.False);
             Assert.That(pulseLine.enabled, Is.False);
+        }
+
+        private static void AssertRouteLineStaysFlatOnBattlefield(LineRenderer line)
+        {
+            Assert.That(line.alignment, Is.EqualTo(LineAlignment.TransformZ), line.name);
+            Assert.That(Vector3.Dot(line.transform.forward, Vector3.up),
+                Is.LessThan(-0.999f), line.name);
         }
 
         private static void AssertOperatorCardFooterLayout(
