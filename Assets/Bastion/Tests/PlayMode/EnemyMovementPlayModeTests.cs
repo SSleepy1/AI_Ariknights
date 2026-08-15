@@ -161,6 +161,7 @@ namespace Bastion.Tests.PlayMode
             SetField(routeTelegraph, "baseLineRenderer", routeBase);
             SetField(routeTelegraph, "pulseLineRenderer", routePulse);
             SetField(installer, "routeTelegraph", routeTelegraph);
+            SetField(installer, "levelDefinition", LevelTestSessionFactory.CreateRuntimeAsset());
             installerObject.SetActive(true);
             yield return null;
             installer.enabled = false;

@@ -134,8 +134,10 @@ namespace Bastion.Tests.PlayMode
                 Assert.That(previews[0].activeSelf, Is.False);
                 west.onClick.Invoke();
                 Assert.That(session.State.Pathfinder.IsDeployed, Is.False);
+                GridCoord tileCell = session.Rules.Map.Grid.GetCell(new Float2(
+                    deploymentTile.position.x, deploymentTile.position.z));
                 GridCoord[] expectedRange = session.Rules.AttackRange.GetCells(
-                    new GridCoord(3, 2), GridDirection.West);
+                    tileCell, GridDirection.West);
                 for (int index = 0; index < previews.Length; index++)
                 {
                     Float2 center = session.Rules.Map.Grid.GetWorldCenter(expectedRange[index]);
@@ -611,6 +613,7 @@ namespace Bastion.Tests.PlayMode
             SetField(installer, "agentRoot", new GameObject("AgentRoot").transform);
             SetField(installer, "drifterPrefab", new GameObject("DrifterPrefab"));
             SetField(installer, "pathfinderPrefab", new GameObject("PathfinderPrefab"));
+            SetField(installer, "levelDefinition", LevelTestSessionFactory.CreateRuntimeAsset());
             ConfigureInstaller(installer, hud, controller, camera, deploymentTile);
 
             try
@@ -1398,6 +1401,7 @@ namespace Bastion.Tests.PlayMode
             SetField(installer, "agentRoot", new GameObject("AgentRoot").transform);
             SetField(installer, "drifterPrefab", new GameObject("DrifterPrefab"));
             SetField(installer, "pathfinderPrefab", new GameObject("PathfinderPrefab"));
+            SetField(installer, "levelDefinition", LevelTestSessionFactory.CreateRuntimeAsset());
             ConfigureInstaller(installer, hud, controller,
                 new GameObject("Camera").AddComponent<Camera>(),
                 new GameObject("DeploymentTile").transform);
@@ -1538,6 +1542,7 @@ namespace Bastion.Tests.PlayMode
             SetField(installer, "agentRoot", agentRoot.transform);
             SetField(installer, "drifterPrefab", drifterPrefab);
             SetField(installer, "pathfinderPrefab", pathfinderPrefab);
+            SetField(installer, "levelDefinition", LevelTestSessionFactory.CreateRuntimeAsset());
             GameObject uiOwner = ConfigureInstallerUi(installer);
 
             try
@@ -1583,6 +1588,7 @@ namespace Bastion.Tests.PlayMode
             SetField(installer, "agentRoot", agentRoot.transform);
             SetField(installer, "drifterPrefab", drifterPrefab);
             SetField(installer, "pathfinderPrefab", pathfinderPrefab);
+            SetField(installer, "levelDefinition", LevelTestSessionFactory.CreateRuntimeAsset());
             GameObject uiOwner = ConfigureInstallerUi(installer);
 
             try
@@ -1688,6 +1694,7 @@ namespace Bastion.Tests.PlayMode
             SetField(installer, "agentRoot", agentRoot.transform);
             SetField(installer, "drifterPrefab", drifterPrefab);
             SetField(installer, "pathfinderPrefab", pathfinderPrefab);
+            SetField(installer, "levelDefinition", LevelTestSessionFactory.CreateRuntimeAsset());
             ConfigureInstaller(installer, hud, controller, camera, deploymentTile);
 
             try

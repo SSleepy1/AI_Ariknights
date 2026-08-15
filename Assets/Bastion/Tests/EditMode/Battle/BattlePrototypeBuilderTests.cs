@@ -1436,6 +1436,7 @@ namespace Bastion.Tests.EditMode.Battle
             EditorBuildSettingsScene[] originalSettings = EditorBuildSettings.scenes;
             string bootstrapBefore = ReadFile(BootstrapScenePath);
             SceneSetup[] originalSetup = EditorSceneManager.GetSceneManagerSetup();
+            string previousReference = ReadSceneLevelReferenceLine();
             FieldInfo hook = BattlePrototypeBuilderForTests.GetField(
                 "ForcedFailureAfterTransactionStart",
                 BindingFlags.Static | BindingFlags.NonPublic);
@@ -1449,33 +1450,26 @@ namespace Bastion.Tests.EditMode.Battle
                 Assert.That(ReadFile(BootstrapScenePath), Is.EqualTo(bootstrapBefore));
                 AssertBuildSettingsEqual(EditorBuildSettings.scenes, originalSettings);
 
-                Scene restored = EditorSceneManager.OpenScene(
-                    BattlePrototypeScenePath, OpenSceneMode.Single);
-                try
-                {
-                    Assert.That(restored.GetRootGameObjects().Select(root => root.name),
-                        Is.EquivalentTo(new[]
-                        {
-                            "[Environment]", "[Agents]", "[Enemies]", "[Lighting]", "[Camera]",
-                            "[Battle]", "[Deployment]", "[UI]"
-                        }));
-                    GameObject battle = restored.GetRootGameObjects()
-                        .Single(root => root.name == "[Battle]");
-                    var installerObject = new SerializedObject(
-                        battle.GetComponent<BattlePrototypeInstaller>());
-                    Assert.That(
-                        installerObject.FindProperty("levelDefinition").objectReferenceValue,
-                        Is.Null, "Rollback must restore the previous (unassigned) level reference.");
-                }
-                finally
-                {
-                    EditorSceneManager.RestoreSceneManagerSetup(originalSetup);
-                }
+                Assert.That(ReadSceneLevelReferenceLine(), Is.EqualTo(previousReference),
+                    "Rollback must restore the previous scene level reference.");
             }
             finally
             {
                 hook.SetValue(null, null);
+                EditorSceneManager.RestoreSceneManagerSetup(originalSetup);
             }
+        }
+
+        private static string ReadSceneLevelReferenceLine()
+        {
+            string text = File.ReadAllText(BattlePrototypeScenePath);
+            int index = text.IndexOf("levelDefinition:", StringComparison.Ordinal);
+            if (index < 0)
+                return string.Empty;
+            int end = text.IndexOf('\n', index);
+            return end < 0
+                ? text.Substring(index).Trim()
+                : text.Substring(index, end - index).Trim();
         }
 
         [TestCase("Assets/Bastion/Tests/Fixtures/Levels/Level_Phase2K_Small.asset", 4, 4)]

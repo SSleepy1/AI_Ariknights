@@ -81,6 +81,45 @@ namespace Bastion.Runtime.Levels
             }
         }
 
+        public static LevelDefinitionAsset CreateFromData(LevelDefinitionData data)
+        {
+            if (data == null) throw new ArgumentNullException(nameof(data));
+
+            var asset = CreateInstance<LevelDefinitionAsset>();
+            asset.levelId = data.Id;
+            asset.displayName = data.DisplayName;
+            asset.width = data.Width;
+            asset.height = data.Height;
+            asset.cells = new List<LevelCellRecord>(data.Cells.Count);
+            foreach (LevelCellData cell in data.Cells)
+            {
+                asset.cells.Add(new LevelCellRecord
+                {
+                    x = cell.X,
+                    z = cell.Z,
+                    terrain = (int)cell.Terrain
+                });
+            }
+
+            asset.route = new List<LevelRouteNodeRecord>(data.Route.Count);
+            foreach (GridCoord node in data.Route)
+            {
+                asset.route.Add(new LevelRouteNodeRecord { x = node.X, z = node.Z });
+            }
+
+            asset.waits = new List<LevelWaitRecord>(data.Waits.Count);
+            foreach (LevelWaitData wait in data.Waits)
+            {
+                asset.waits.Add(new LevelWaitRecord
+                {
+                    segmentIndex = wait.SegmentIndex,
+                    waitTicks = wait.WaitTicks
+                });
+            }
+
+            return asset;
+        }
+
         public LevelDefinitionData ToData()
         {
             var cellList = new List<LevelCellData>(cells.Count);

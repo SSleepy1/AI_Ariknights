@@ -3,7 +3,9 @@ using System.Collections.Generic;
 using Bastion.Core.Grid;
 using Bastion.Gameplay.Battle;
 using Bastion.Gameplay.Levels;
+using Bastion.Runtime.Levels;
 using NUnit.Framework;
+using UnityEngine;
 
 namespace Bastion.Tests.PlayMode
 {
@@ -23,6 +25,11 @@ namespace Bastion.Tests.PlayMode
         public static BattleMapDefinition LargeMap() => Compile(LargeData());
 
         public static BattleRules CreateRules(BattleMapDefinition map) => BattleRules.CreatePrototype(map);
+
+        public static LevelDefinitionAsset CreateRuntimeAsset()
+        {
+            return LevelDefinitionAsset.CreateFromData(CanonicalData());
+        }
 
         private static BattleMapDefinition Compile(LevelDefinitionData data)
         {

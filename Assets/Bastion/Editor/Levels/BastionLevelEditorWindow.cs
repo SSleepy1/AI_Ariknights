@@ -124,6 +124,7 @@ namespace Bastion.Editor.Levels
             _waitTicksField = rootVisualElement.Q<TextField>("WaitTicksField");
             _waitSecondsLabel = rootVisualElement.Q<Label>("WaitSecondsLabel");
             _issuesList = rootVisualElement.Q<ListView>("IssuesList");
+            _issuesList.fixedItemHeight = 26f;
             _buildButton = rootVisualElement.Q<Button>("BuildButton");
             _routeModeButton = rootVisualElement.Q<Button>("RouteModeButton");
 
@@ -672,6 +673,8 @@ namespace Bastion.Editor.Levels
         {
             _gridCells.Clear();
             _waitOverlay.Clear();
+            _gridCells.style.width = _asset.Width * CellStep;
+            _gridCells.style.height = _asset.Height * CellStep;
             _waitOverlay.style.width = _asset.Width * CellStep;
             _waitOverlay.style.height = _asset.Height * CellStep;
             LevelDefinitionData data = _asset.ToData();
@@ -742,16 +745,14 @@ namespace Bastion.Editor.Levels
 
         private void RebuildIssues()
         {
-            if (_validation == null)
-            {
-                _issuesList.itemsSource = null;
+            if (_issuesList == null)
                 return;
-            }
 
-            _issuesList.itemsSource = _validation.All.ToList();
             _issuesList.makeItem = () => new Label();
             _issuesList.bindItem = (element, index) =>
             {
+                if (_validation == null || index < 0 || index >= _validation.All.Count)
+                    return;
                 var label = (Label)element;
                 LevelIssue issue = _validation.All[index];
                 label.text = (issue.IsError ? "错误 " : "警告 ") + issue.Message;
@@ -760,6 +761,15 @@ namespace Bastion.Editor.Levels
                     : new Color(0.95f, 0.8f, 0.45f, 1f);
                 label.style.whiteSpace = WhiteSpace.Normal;
             };
+
+            if (_validation == null)
+            {
+                _issuesList.itemsSource = null;
+                return;
+            }
+
+            _issuesList.itemsSource = _validation.All.ToList();
+            _issuesList.RefreshItems();
         }
 
         private void RefreshSelectionPanel()
