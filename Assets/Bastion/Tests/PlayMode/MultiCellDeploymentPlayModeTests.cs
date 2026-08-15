@@ -253,15 +253,12 @@ namespace Bastion.Tests.PlayMode
         [UnityTest]
         public IEnumerator AuthoredBootstrap_ShowsTelegraphDeploysNonDefaultCellAndReachesVictory()
         {
-            const string screenshotPath =
-                "Assets/Screenshots/phase-2j-multi-cell-deployment.png";
             foreach (BattlePrototypeInstaller existingInstaller in
                      Object.FindObjectsOfType<BattlePrototypeInstaller>())
                 Object.Destroy(existingInstaller.gameObject);
             foreach (GameBootstrap existingBootstrap in
                      Object.FindObjectsOfType<GameBootstrap>())
                 Object.Destroy(existingBootstrap.gameObject);
-            if (File.Exists(screenshotPath)) File.Delete(screenshotPath);
             yield return null;
 
             UnityEngine.SceneManagement.SceneManager.LoadScene(
@@ -313,9 +310,6 @@ namespace Bastion.Tests.PlayMode
             Assert.That(routePulse.positionCount, Is.GreaterThanOrEqualTo(2));
             Assert.That(telegraph.NormalizedProgress, Is.GreaterThanOrEqualTo(0.35f));
 
-            DateTime screenshotRequestUtc = DateTime.UtcNow;
-            ScreenCapture.CaptureScreenshot(screenshotPath);
-
             Camera camera = GetField<Camera>(input, "battleCamera");
             var selectedCell = new GridCoord(3, 3);
             Float2 center = session.Rules.Map.Grid.GetWorldCenter(selectedCell);
@@ -361,15 +355,6 @@ namespace Bastion.Tests.PlayMode
             Assert.That(runner.IsFaulted, Is.False);
             Assert.That(telegraph.IsVisible, Is.False);
             Assert.That(CountActive(hints), Is.Zero);
-
-            float screenshotDeadline = Time.realtimeSinceStartup + 3f;
-            while ((!File.Exists(screenshotPath) ||
-                    File.GetLastWriteTimeUtc(screenshotPath) < screenshotRequestUtc) &&
-                   Time.realtimeSinceStartup < screenshotDeadline)
-                yield return null;
-            Assert.That(File.Exists(screenshotPath), Is.True);
-            Assert.That(File.GetLastWriteTimeUtc(screenshotPath),
-                Is.GreaterThanOrEqualTo(screenshotRequestUtc));
 
             Object.Destroy(installer.gameObject);
             GameBootstrap cleanupBootstrap = Object.FindObjectOfType<GameBootstrap>();

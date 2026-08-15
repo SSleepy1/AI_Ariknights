@@ -1,7 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Reflection;
+using Bastion.Core.Grid;
+using Bastion.Gameplay.Levels;
+using Bastion.Runtime.Levels;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -9,6 +13,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
+using Bastion.Editor.Levels;
 using Bastion.Runtime.Battle;
 using Bastion.Runtime.Enemies;
 using Object = UnityEngine.Object;
@@ -163,7 +168,11 @@ namespace Bastion.Tests.EditMode.Battle
                 var cameraObject = new GameObject("[Camera]");
                 SceneManager.MoveGameObjectToScene(cameraObject, temporaryScene);
                 cameraObject.tag = "MainCamera";
-                cameraObject.AddComponent<Camera>();
+                Camera mainCamera = cameraObject.AddComponent<Camera>();
+                mainCamera.fieldOfView = 38f;
+                mainCamera.aspect = 16f / 9f;
+                cameraObject.transform.SetPositionAndRotation(
+                    new Vector3(0f, 9.5f, -11f), Quaternion.Euler(35f, 0f, 0f));
                 var inactiveCameraObject = new GameObject("InactiveMainCamera");
                 SceneManager.MoveGameObjectToScene(inactiveCameraObject, temporaryScene);
                 inactiveCameraObject.tag = "MainCamera";
@@ -177,13 +186,15 @@ namespace Bastion.Tests.EditMode.Battle
                 Assert.That(drifterPrefab, Is.Not.Null);
                 Assert.That(pathfinderPrefab, Is.Not.Null);
 
+                LevelDefinitionAsset levelAsset = LoadCanonicalAsset();
+                BattleMapDefinition map = CompileAsset(levelAsset);
                 InvokeBuilderMethod(
-                    "PopulateBattlePrototype", temporaryScene, drifterPrefab, pathfinderPrefab);
+                    "PopulateBattlePrototype", temporaryScene, drifterPrefab, pathfinderPrefab, map, levelAsset);
                 GameObject firstBattleRoot = temporaryScene.GetRootGameObjects()
                     .Single(root => root.name == "[Battle]");
 
                 InvokeBuilderMethod(
-                    "PopulateBattlePrototype", temporaryScene, drifterPrefab, pathfinderPrefab);
+                    "PopulateBattlePrototype", temporaryScene, drifterPrefab, pathfinderPrefab, map, levelAsset);
 
                 Quaternion rightFacingUprightMarker =
                     Quaternion.Euler(0f, 90f, 0f) * Quaternion.Euler(-90f, 0f, 0f);
@@ -1389,6 +1400,241 @@ namespace Bastion.Tests.EditMode.Battle
                 DeleteEmptyTransactionTestFolders();
             }
         }
+
+        [Test]
+        public void RebuildLevel_RejectsInvalidAssetBeforeAnySceneOrSettingsChange()
+        {
+            EnsureFolder("Assets/Bastion/Tests/Fixtures/Levels/TempRoundTrip");
+            LevelDefinitionAsset invalid = LevelDefinitionAssetFactory.CreateNew(
+                "invalid-draft", "无效草稿", 8, 6,
+                "Assets/Bastion/Tests/Fixtures/Levels/TempRoundTrip");
+            string invalidPath = AssetDatabase.GetAssetPath(invalid);
+            EditorBuildSettingsScene[] originalSettings = EditorBuildSettings.scenes;
+            string sceneBefore = ReadFile(BattlePrototypeScenePath);
+            string bootstrapBefore = ReadFile(BootstrapScenePath);
+            try
+            {
+                object result = InvokeBuilderMethod("RebuildLevel", invalid);
+                bool success = (bool)result.GetType().GetProperty("Success").GetValue(result);
+
+                Assert.That(success, Is.False);
+                Assert.That(ReadFile(BattlePrototypeScenePath), Is.EqualTo(sceneBefore));
+                Assert.That(ReadFile(BootstrapScenePath), Is.EqualTo(bootstrapBefore));
+                AssertBuildSettingsEqual(EditorBuildSettings.scenes, originalSettings);
+            }
+            finally
+            {
+                AssetDatabase.DeleteAsset(invalidPath);
+                AssetDatabase.Refresh();
+            }
+        }
+
+        [Test]
+        public void RebuildLevel_ForcedPostStartFailure_RollsBackSceneBootstrapAndBuildSettings()
+        {
+            LevelDefinitionAsset asset = LoadCanonicalAsset();
+            EditorBuildSettingsScene[] originalSettings = EditorBuildSettings.scenes;
+            string bootstrapBefore = ReadFile(BootstrapScenePath);
+            SceneSetup[] originalSetup = EditorSceneManager.GetSceneManagerSetup();
+            FieldInfo hook = BattlePrototypeBuilderForTests.GetField(
+                "ForcedFailureAfterTransactionStart",
+                BindingFlags.Static | BindingFlags.NonPublic);
+            hook.SetValue(null, new InvalidOperationException("Forced post-start failure."));
+            try
+            {
+                object result = InvokeBuilderMethod("RebuildLevel", asset);
+                bool success = (bool)result.GetType().GetProperty("Success").GetValue(result);
+
+                Assert.That(success, Is.False);
+                Assert.That(ReadFile(BootstrapScenePath), Is.EqualTo(bootstrapBefore));
+                AssertBuildSettingsEqual(EditorBuildSettings.scenes, originalSettings);
+
+                Scene restored = EditorSceneManager.OpenScene(
+                    BattlePrototypeScenePath, OpenSceneMode.Single);
+                try
+                {
+                    Assert.That(restored.GetRootGameObjects().Select(root => root.name),
+                        Is.EquivalentTo(new[]
+                        {
+                            "[Environment]", "[Agents]", "[Enemies]", "[Lighting]", "[Camera]",
+                            "[Battle]", "[Deployment]", "[UI]"
+                        }));
+                    GameObject battle = restored.GetRootGameObjects()
+                        .Single(root => root.name == "[Battle]");
+                    var installerObject = new SerializedObject(
+                        battle.GetComponent<BattlePrototypeInstaller>());
+                    Assert.That(
+                        installerObject.FindProperty("levelDefinition").objectReferenceValue,
+                        Is.Null, "Rollback must restore the previous (unassigned) level reference.");
+                }
+                finally
+                {
+                    EditorSceneManager.RestoreSceneManagerSetup(originalSetup);
+                }
+            }
+            finally
+            {
+                hook.SetValue(null, null);
+            }
+        }
+
+        [TestCase("Assets/Bastion/Tests/Fixtures/Levels/Level_Phase2K_Small.asset", 4, 4)]
+        [TestCase("Assets/Bastion/Levels/Level_BattlePrototype.asset", 8, 6)]
+        [TestCase("Assets/Bastion/Tests/Fixtures/Levels/Level_Phase2K_Large.asset", 16, 12)]
+        public void PopulateBattlePrototype_BuildsVariableSizeMapAndFramesCamera(
+            string assetPath, int width, int height)
+        {
+            SceneSetup[] originalSetup = EditorSceneManager.GetSceneManagerSetup();
+            Scene temporaryScene = default;
+            try
+            {
+                temporaryScene = EditorSceneManager.NewPreviewScene();
+
+                var environment = new GameObject("[Environment]");
+                SceneManager.MoveGameObjectToScene(environment, temporaryScene);
+                var entry = new GameObject("Entry");
+                SceneManager.MoveGameObjectToScene(entry, temporaryScene);
+                entry.transform.SetParent(environment.transform, false);
+                var goal = new GameObject("Goal");
+                SceneManager.MoveGameObjectToScene(goal, temporaryScene);
+                goal.transform.SetParent(environment.transform, false);
+                var lighting = new GameObject("[Lighting]");
+                SceneManager.MoveGameObjectToScene(lighting, temporaryScene);
+                var cameraObject = new GameObject("[Camera]");
+                SceneManager.MoveGameObjectToScene(cameraObject, temporaryScene);
+                cameraObject.tag = "MainCamera";
+                Camera camera = cameraObject.AddComponent<Camera>();
+                camera.fieldOfView = 38f;
+                cameraObject.transform.SetPositionAndRotation(
+                    new Vector3(0f, 9.5f, -11f), Quaternion.Euler(35f, 0f, 0f));
+                camera.aspect = 16f / 9f;
+
+                GameObject drifterPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(
+                    "Assets/Bastion/Art/Prefabs/Prototype/PFB_Enemy_Drifter.prefab");
+                GameObject pathfinderPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(
+                    "Assets/Bastion/Art/Prefabs/Prototype/PFB_Agent_Pathfinder.prefab");
+                LevelDefinitionAsset asset =
+                    AssetDatabase.LoadAssetAtPath<LevelDefinitionAsset>(assetPath);
+                Assert.That(asset, Is.Not.Null);
+                BattleMapDefinition map = CompileAsset(asset);
+
+                Quaternion rotationBefore = cameraObject.transform.rotation;
+                InvokeBuilderMethod(
+                    "PopulateBattlePrototype", temporaryScene, drifterPrefab, pathfinderPrefab, map, asset);
+
+                int tileCount = environment.transform.Cast<Transform>()
+                    .Count(child => child.name.StartsWith("Tile_", StringComparison.Ordinal));
+                Assert.That(tileCount, Is.EqualTo(width * height), assetPath);
+
+                GameObject battle = temporaryScene.GetRootGameObjects()
+                    .Single(root => root.name == "[Battle]");
+                BattlePrototypeInstaller installer = battle.GetComponent<BattlePrototypeInstaller>();
+                Assert.That(installer, Is.Not.Null);
+                var installerObject = new SerializedObject(installer);
+                Assert.That(installerObject.FindProperty("levelDefinition").objectReferenceValue,
+                    Is.SameAs(asset), "Installer must reference the selected asset.");
+
+                GameObject deployment = temporaryScene.GetRootGameObjects()
+                    .Single(root => root.name == "[Deployment]");
+                int legalCount = 0;
+                for (int z = 0; z < map.Height; z++)
+                    for (int x = 0; x < map.Width; x++)
+                        if (map.IsPathfinderLegal(new GridCoord(x, z))) legalCount++;
+                Assert.That(deployment.transform.Find("LegalHints").childCount,
+                    Is.EqualTo(legalCount), "Legal hints must match the compiled map.");
+                Assert.That(deployment.transform.Find("Selection"), Is.Not.Null);
+
+                RouteTelegraphView telegraph = battle.GetComponentInChildren<RouteTelegraphView>();
+                Assert.That(telegraph, Is.Not.Null);
+                Assert.That(temporaryScene.GetRootGameObjects()
+                    .SelectMany(root => root.GetComponentsInChildren<BattlefieldInputSurface>(true))
+                    .ToArray(),
+                    Has.Length.EqualTo(1));
+
+                Assert.That(Quaternion.Angle(cameraObject.transform.rotation, rotationBefore),
+                    Is.LessThan(0.01f), "Camera rotation must be preserved.");
+                Assert.That(camera.fieldOfView, Is.EqualTo(38f));
+
+                camera.aspect = 16f / 9f;
+                const float minX = 0.225f, maxX = 0.775f, minY = 0.155f, maxY = 0.89f;
+                float pad = BattleGridGeometry.CellSize * 0.5f;
+                float halfW = map.Width * BattleGridGeometry.CellSize * 0.5f + pad;
+                float halfH = map.Height * BattleGridGeometry.CellSize * 0.5f + pad;
+                Vector3[] corners =
+                {
+                    new Vector3(-halfW, 0f, -halfH),
+                    new Vector3(halfW, 0f, -halfH),
+                    new Vector3(halfW, 0f, halfH),
+                    new Vector3(-halfW, 0f, halfH)
+                };
+                foreach (Vector3 corner in corners)
+                {
+                    Vector3 local = Quaternion.Inverse(cameraObject.transform.rotation) *
+                        (corner - cameraObject.transform.position);
+                    float halfHeightTan = Mathf.Tan(camera.fieldOfView * 0.5f * Mathf.Deg2Rad);
+                    float halfWidthTan = halfHeightTan * camera.aspect;
+                    float viewportX = (local.x / local.z) / (2f * halfWidthTan) + 0.5f;
+                    float viewportY = (local.y / local.z) / (2f * halfHeightTan) + 0.5f;
+                    Assert.That(local.z, Is.GreaterThan(0f), assetPath + " corner z");
+                    Assert.That(viewportX, Is.InRange(minX, maxX), assetPath + " corner x");
+                    Assert.That(viewportY, Is.InRange(minY, maxY), assetPath + " corner y");
+                }
+
+                foreach (GridCoord cell in new[] { new GridCoord(0, 0), new GridCoord(width - 1, height - 1) })
+                {
+                    Vector3 center = WorldCenter(map, cell);
+                    Vector3 origin = cameraObject.transform.position;
+                    Vector3 direction = (center - origin).normalized;
+                    var plane = new Plane(Vector3.up, Vector3.zero);
+                    Assert.That(plane.Raycast(new Ray(origin, direction), out float distance), Is.True,
+                        assetPath + " edge cell in front of camera");
+                    Vector3 hit = origin + direction * distance;
+                    Assert.That(hit.x, Is.EqualTo(center.x).Within(0.001f), assetPath + " edge x");
+                    Assert.That(hit.z, Is.EqualTo(center.z).Within(0.001f), assetPath + " edge z");
+                }
+            }
+            finally
+            {
+                if (temporaryScene.IsValid() && temporaryScene.isLoaded)
+                    EditorSceneManager.ClosePreviewScene(temporaryScene);
+                EditorSceneManager.RestoreSceneManagerSetup(originalSetup);
+            }
+        }
+
+        private static Vector3 WorldCenter(BattleMapDefinition map, GridCoord cell)
+        {
+            Bastion.Core.Math.Float2 center = map.Grid.GetWorldCenter(cell);
+            return new Vector3(center.X, 0f, center.Y);
+        }
+
+        private static LevelDefinitionAsset LoadCanonicalAsset()
+        {
+            LevelDefinitionAsset asset = AssetDatabase.LoadAssetAtPath<LevelDefinitionAsset>(
+                "Assets/Bastion/Levels/Level_BattlePrototype.asset");
+            Assert.That(asset, Is.Not.Null);
+            return asset;
+        }
+
+        private static BattleMapDefinition CompileAsset(LevelDefinitionAsset asset)
+        {
+            LevelDefinitionData data = asset.ToData();
+            LevelValidationResult validation = LevelDefinitionValidator.Validate(
+                data, Array.Empty<string>());
+            Assert.That(validation.HasErrors, Is.False,
+                () => string.Join("; ", validation.Errors));
+            return LevelDefinitionCompiler.Compile(data, validation);
+        }
+
+        private static string ReadFile(string path)
+        {
+            return File.ReadAllText(path);
+        }
+
+        private const string BattlePrototypeScenePath = "Assets/Bastion/Scenes/BattlePrototype.unity";
+        private const string BootstrapScenePath = "Assets/Bastion/Scenes/Bootstrap.unity";
+
+        private static Type BattlePrototypeBuilderForTests => Type.GetType(
+            "Bastion.Editor.Battle.BattlePrototypeBuilder, Bastion.Editor");
 
         private static string CreateTransactionTestFolder()
         {

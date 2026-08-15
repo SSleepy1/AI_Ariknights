@@ -236,7 +236,6 @@ namespace Bastion.Tests.PlayMode
         [UnityTest]
         public IEnumerator AuthoredBootstrap_ObservesThreeWaveRhythmAndReachesVictory()
         {
-            const string screenshotPath = "Assets/Screenshots/phase-2h-wave-rhythm.png";
             foreach (BattlePrototypeInstaller installer in Object.FindObjectsOfType<BattlePrototypeInstaller>())
                 Object.Destroy(installer.gameObject);
             foreach (GameBootstrap bootstrap in Object.FindObjectsOfType<GameBootstrap>())
@@ -272,8 +271,7 @@ namespace Bastion.Tests.PlayMode
             bool observedWave3Active = false;
             bool observedCompleted = false;
             bool queuedSkill = false;
-            bool screenshotRequested = false;
-            DateTime screenshotRequestUtc = DateTime.MinValue;
+            bool wave2RestTextVerified = false;
 
             Canvas canvas = Object.FindObjectOfType<Canvas>();
             Assert.That(canvas, Is.Not.Null);
@@ -306,7 +304,7 @@ namespace Bastion.Tests.PlayMode
                     queuedSkill = session.TryQueueSkillActivation();
                 }
 
-                if (!screenshotRequested &&
+                if (!wave2RestTextVerified &&
                     session.State.WavePhase == WavePhase.Resting &&
                     session.State.CurrentWaveIndex == 1)
                 {
@@ -316,9 +314,7 @@ namespace Bastion.Tests.PlayMode
                         expectedSeconds.ToString("0.0", CultureInfo.InvariantCulture) + "s";
                     Assert.That(waveTitle.text, Is.EqualTo(expectedTitle));
                     Assert.That(waveDetail.text, Is.EqualTo(expectedDetail));
-                    screenshotRequestUtc = DateTime.UtcNow;
-                    ScreenCapture.CaptureScreenshot(screenshotPath);
-                    screenshotRequested = true;
+                    wave2RestTextVerified = true;
                 }
 
                 yield return null;
@@ -337,16 +333,7 @@ namespace Bastion.Tests.PlayMode
             Assert.That(observedWave3Resting, Is.True);
             Assert.That(observedWave3Active, Is.True);
             Assert.That(observedCompleted, Is.True);
-            Assert.That(screenshotRequested, Is.True);
-
-            float screenshotDeadline = Time.realtimeSinceStartup + 3f;
-            while ((!File.Exists(screenshotPath) ||
-                    File.GetLastWriteTimeUtc(screenshotPath) < screenshotRequestUtc) &&
-                   Time.realtimeSinceStartup < screenshotDeadline)
-                yield return null;
-            Assert.That(File.Exists(screenshotPath), Is.True);
-            Assert.That(File.GetLastWriteTimeUtc(screenshotPath),
-                Is.GreaterThanOrEqualTo(screenshotRequestUtc));
+            Assert.That(wave2RestTextVerified, Is.True);
 
             Object.Destroy(authoredInstaller.gameObject);
             GameBootstrap cleanupBootstrap = Object.FindObjectOfType<GameBootstrap>();

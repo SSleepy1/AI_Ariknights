@@ -56,6 +56,8 @@ namespace Bastion.Editor.Battle
             "Assets/Bastion/Art/Materials/Prototype/MAT_RouteTelegraph.mat";
         private const string RouteTelegraphBaseMaterialPath =
             "Assets/Bastion/Art/Materials/Prototype/MAT_RouteTelegraphBase.mat";
+        private const string BlockedMaterialPath =
+            "Assets/Bastion/Art/Materials/Prototype/MAT_Blocked.mat";
 
         private static readonly Quaternion RightFacingUprightMarkerRotation =
             Quaternion.Euler(0f, 90f, 0f) * Quaternion.Euler(-90f, 0f, 0f);
@@ -69,13 +71,49 @@ namespace Bastion.Editor.Battle
             "[UI]"
         };
 
+        internal static Exception ForcedFailureAfterTransactionStart;
+
         [MenuItem("Bastion/Battle/Rebuild Movement Prototype")]
         private static void Rebuild()
         {
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
                 return;
 
+            LevelDefinitionAsset asset = RequireAsset<LevelDefinitionAsset>(
+                LevelDefinitionAssetFactory.CanonicalDefaultPath);
+            BattleBuildResult result = RebuildLevel(asset);
+            if (!result.Success)
+                throw new InvalidOperationException(result.Message);
+
+            Debug.Log("Battle movement prototype rebuilt successfully.");
+        }
+
+        internal static BattleBuildResult RebuildLevel(LevelDefinitionAsset asset)
+        {
             (GameObject drifterPrefab, GameObject pathfinderPrefab) = ValidateInputs();
+            return RebuildLevel(asset, drifterPrefab, pathfinderPrefab);
+        }
+
+        internal static BattleBuildResult RebuildLevel(
+            LevelDefinitionAsset asset,
+            GameObject drifterPrefab,
+            GameObject pathfinderPrefab)
+        {
+            if (asset == null)
+                return BattleBuildResult.Failed("Selected level asset is null.");
+
+            LevelDefinitionData data = asset.ToData();
+            LevelValidationResult validation = LevelDefinitionValidator.Validate(
+                data, CollectOtherLevelIds(asset));
+            if (validation.HasErrors)
+            {
+                return BattleBuildResult.Failed(
+                    "Level has validation errors: " +
+                    string.Join("; ", validation.Errors.Select(error => error.Code + ": " + error.Message)),
+                    validation.Warnings.Select(warning => warning.Code + ": " + warning.Message).ToArray());
+            }
+
+            BattleMapDefinition map = LevelDefinitionCompiler.Compile(data, validation);
             EditorBuildSettingsScene[] originalBuildSettings = EditorBuildSettings.scenes;
             bool targetExisted = AssetDatabase.LoadAssetAtPath<SceneAsset>(BattlePrototypePath) != null;
             string suffix = Guid.NewGuid().ToString("N");
@@ -94,8 +132,15 @@ namespace Bastion.Editor.Battle
                 CopyAsset(BootstrapPath, bootstrapBackupPath);
                 transactionStarted = true;
 
+                if (ForcedFailureAfterTransactionStart != null)
+                {
+                    Exception forced = ForcedFailureAfterTransactionStart;
+                    ForcedFailureAfterTransactionStart = null;
+                    throw forced;
+                }
+
                 CopyAsset(ArtReviewPath, workingPath);
-                BuildBattlePrototype(workingPath, drifterPrefab, pathfinderPrefab);
+                BuildBattlePrototype(workingPath, drifterPrefab, pathfinderPrefab, map, asset);
                 ConfigureBootstrap();
                 ConfigureBuildSettings();
 
@@ -106,7 +151,9 @@ namespace Bastion.Editor.Battle
                 AssetDatabase.SaveAssets();
                 AssetDatabase.Refresh();
                 transactionSucceeded = true;
-                Debug.Log("Battle movement prototype rebuilt successfully.");
+                return BattleBuildResult.Ok(
+                    BattlePrototypePath,
+                    validation.Warnings.Select(warning => warning.Code + ": " + warning.Message).ToArray());
             }
             catch (Exception rebuildException)
             {
@@ -127,9 +174,8 @@ namespace Bastion.Editor.Battle
                         string recoveryMessage = CreateRecoveryAssetMessage(
                             new[] { targetBackupPath, bootstrapBackupPath },
                             AssetExists);
-                        throw new AggregateException(
-                            $"Rebuild failed and rollback was incomplete. {recoveryMessage}",
-                            errors);
+                        return BattleBuildResult.Failed(
+                            $"Rebuild failed and rollback was incomplete. {recoveryMessage}");
                     }
                 }
                 else
@@ -137,7 +183,7 @@ namespace Bastion.Editor.Battle
                     rollbackSucceeded = true;
                 }
 
-                throw;
+                return BattleBuildResult.Failed(rebuildException.Message);
             }
             finally
             {
@@ -150,6 +196,21 @@ namespace Bastion.Editor.Battle
 
                 AssetDatabase.Refresh();
             }
+        }
+
+        private static IReadOnlyCollection<string> CollectOtherLevelIds(LevelDefinitionAsset asset)
+        {
+            var ids = new List<string>();
+            foreach (string guid in AssetDatabase.FindAssets("t:LevelDefinitionAsset"))
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guid);
+                LevelDefinitionAsset candidate =
+                    AssetDatabase.LoadAssetAtPath<LevelDefinitionAsset>(path);
+                if (candidate != null && candidate != asset)
+                    ids.Add(candidate.LevelId);
+            }
+
+            return ids;
         }
 
         private static (GameObject drifterPrefab, GameObject pathfinderPrefab) ValidateInputs()
@@ -304,10 +365,12 @@ namespace Bastion.Editor.Battle
         private static void BuildBattlePrototype(
             string workingPath,
             GameObject drifterPrefab,
-            GameObject pathfinderPrefab)
+            GameObject pathfinderPrefab,
+            BattleMapDefinition map,
+            LevelDefinitionAsset asset)
         {
             Scene scene = EditorSceneManager.OpenScene(workingPath, OpenSceneMode.Single);
-            PopulateBattlePrototype(scene, drifterPrefab, pathfinderPrefab);
+            PopulateBattlePrototype(scene, drifterPrefab, pathfinderPrefab, map, asset);
             EditorSceneManager.MarkSceneDirty(scene);
             SaveScene(scene, BattlePrototypePath);
         }
@@ -315,10 +378,12 @@ namespace Bastion.Editor.Battle
         private static void PopulateBattlePrototype(
             Scene scene,
             GameObject drifterPrefab,
-            GameObject pathfinderPrefab)
+            GameObject pathfinderPrefab,
+            BattleMapDefinition map,
+            LevelDefinitionAsset asset)
         {
             RemoveManagedRoots(scene);
-            RebuildEnvironmentTiles(scene);
+            RebuildEnvironmentTiles(scene, map);
 
             var agentRoot = new GameObject("[Agents]");
             SceneManager.MoveGameObjectToScene(agentRoot, scene);
@@ -326,7 +391,7 @@ namespace Bastion.Editor.Battle
             SceneManager.MoveGameObjectToScene(enemyRoot, scene);
             var deploymentRoot = new GameObject("[Deployment]");
             SceneManager.MoveGameObjectToScene(deploymentRoot, scene);
-            DeploymentObjects deployment = CreateDeploymentHierarchy(deploymentRoot.transform, scene);
+            DeploymentObjects deployment = CreateDeploymentHierarchy(deploymentRoot.transform, scene, map);
             GameObject highlight = deployment.Highlight;
             GameObject[] rangePreviews = deployment.RangePreviews;
             GameObject[] legalHints = deployment.LegalHints;
@@ -340,6 +405,21 @@ namespace Bastion.Editor.Battle
             Camera battleCamera = battleCameras[0];
             if (battleCamera.GetComponent<PhysicsRaycaster>() == null)
                 battleCamera.gameObject.AddComponent<PhysicsRaycaster>();
+
+            float originalAspect = battleCamera.aspect;
+            battleCamera.aspect = BattleCameraFraming.FramingAspect;
+            try
+            {
+                BattleCameraFraming.FramingResult framing = BattleCameraFraming.Fit(
+                    battleCamera, map.Grid, 0f);
+                if (!framing.Success)
+                    throw new InvalidOperationException(framing.Diagnostic);
+                battleCamera.transform.position = framing.CameraPosition;
+            }
+            finally
+            {
+                battleCamera.aspect = originalAspect;
+            }
 
             var uiRoot = new GameObject("[UI]", typeof(RectTransform));
             SceneManager.MoveGameObjectToScene(uiRoot, scene);
@@ -482,6 +562,7 @@ namespace Bastion.Editor.Battle
             SetObjectReference(installerObject, "controls", controls);
             SetObjectReference(installerObject, "battleCamera", battleCamera);
             SetObjectReference(installerObject, "routeTelegraph", routeTelegraph);
+            SetObjectReference(installerObject, "levelDefinition", asset);
             SetFloat(installerObject, "worldY", 0.2f);
             installerObject.ApplyModifiedPropertiesWithoutUndo();
 
@@ -550,7 +631,6 @@ namespace Bastion.Editor.Battle
             outcomeShade.SetActive(false);
             outcomePanel.SetActive(false);
 
-            BattleMapDefinition map = LoadCanonicalMap();
             Float2 entryEndpoint = map.Path[0].Position;
             Float2 goalEndpoint = map.Path[map.Path.NodeCount - 1].Position;
             Transform entry = RequireSceneObject(scene, "[Environment]/Entry").transform;
@@ -594,7 +674,7 @@ namespace Bastion.Editor.Battle
             preview.SetActive(active);
         }
 
-        private static void RebuildEnvironmentTiles(Scene scene)
+        private static void RebuildEnvironmentTiles(Scene scene, BattleMapDefinition map)
         {
             Transform environment = RequireSceneObject(scene, "[Environment]").transform;
             var staleTiles = new List<Transform>();
@@ -610,8 +690,8 @@ namespace Bastion.Editor.Battle
             Material groundMaterial = RequireAsset<Material>(GroundMaterialPath);
             Material roadMaterial = RequireAsset<Material>(RoadMaterialPath);
             Material highGroundMaterial = RequireAsset<Material>(HighGroundMaterialPath);
+            Material blockedMaterial = RequireAsset<Material>(BlockedMaterialPath);
 
-            BattleMapDefinition map = LoadCanonicalMap();
             for (int z = 0; z < map.Height; z++)
             {
                 for (int x = 0; x < map.Width; x++)
@@ -628,7 +708,9 @@ namespace Bastion.Editor.Battle
                         ? highGroundMaterial
                         : onRoute
                             ? roadMaterial
-                            : groundMaterial;
+                            : terrain == LevelTerrain.Blocked
+                                ? blockedMaterial
+                                : groundMaterial;
 
                     GameObject tile = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
                     tile.name = "Tile_" + x + "_" + z;
@@ -642,7 +724,8 @@ namespace Bastion.Editor.Battle
             }
         }
 
-        private static DeploymentObjects CreateDeploymentHierarchy(Transform parent, Scene scene)
+        private static DeploymentObjects CreateDeploymentHierarchy(
+            Transform parent, Scene scene, BattleMapDefinition map)
         {
             var selection = new GameObject("Selection").transform;
             selection.SetParent(parent, false);
@@ -663,7 +746,6 @@ namespace Bastion.Editor.Battle
 
             var legalParent = new GameObject("LegalHints");
             legalParent.transform.SetParent(parent, false);
-            BattleMapDefinition map = LoadCanonicalMap();
             var hints = new List<GameObject>(42);
             for (int z = 0; z < map.Height; z++)
             {
@@ -1222,23 +1304,6 @@ namespace Bastion.Editor.Battle
             return gameObject.GetComponent<Button>();
         }
 
-        private static BattleMapDefinition LoadCanonicalMap()
-        {
-            LevelDefinitionAsset asset = RequireAsset<LevelDefinitionAsset>(
-                LevelDefinitionAssetFactory.CanonicalDefaultPath);
-            LevelDefinitionData data = asset.ToData();
-            LevelValidationResult validation = LevelDefinitionValidator.Validate(
-                data, Array.Empty<string>());
-            if (validation.HasErrors)
-            {
-                throw new InvalidOperationException(
-                    "Canonical level asset has validation errors: " +
-                    string.Join("; ", validation.Errors.Select(error => error.Code.ToString())));
-            }
-
-            return LevelDefinitionCompiler.Compile(data, validation);
-        }
-
         private static void ConfigureBootstrap()
         {
             Scene scene = EditorSceneManager.OpenScene(BootstrapPath, OpenSceneMode.Single);
@@ -1466,6 +1531,40 @@ namespace Bastion.Editor.Battle
         {
             if (!AssetDatabase.DeleteAsset(path) && AssetDatabase.LoadMainAssetAtPath(path) != null)
                 Debug.LogError($"Failed to delete temporary asset: {path}");
+        }
+    }
+
+    internal sealed class BattleBuildResult
+    {
+        private BattleBuildResult()
+        {
+        }
+
+        public bool Success { get; private set; }
+        public string ScenePath { get; private set; }
+        public string Message { get; private set; }
+        public string[] Warnings { get; private set; }
+
+        public static BattleBuildResult Ok(string scenePath, string[] warnings)
+        {
+            return new BattleBuildResult
+            {
+                Success = true,
+                ScenePath = scenePath,
+                Message = "Build succeeded.",
+                Warnings = warnings ?? Array.Empty<string>()
+            };
+        }
+
+        public static BattleBuildResult Failed(string message, string[] warnings = null)
+        {
+            return new BattleBuildResult
+            {
+                Success = false,
+                ScenePath = null,
+                Message = message,
+                Warnings = warnings ?? Array.Empty<string>()
+            };
         }
     }
 }

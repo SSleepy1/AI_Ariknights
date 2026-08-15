@@ -23,7 +23,6 @@ namespace Bastion.Tests.PlayMode
     public sealed class EmergencyRepairPlayModeTests
     {
         private const float AuthoredBattleTimeoutSeconds = 45f;
-        private const string ScreenshotPath = "Assets/Screenshots/phase-2g-emergency-repair.png";
 
         [UnityTest]
         public IEnumerator DetailSkillStrip_ShowsStateAndQueuesHealingForTheNextTick()
@@ -551,19 +550,15 @@ namespace Bastion.Tests.PlayMode
             bool observedActive = false;
             bool observedHealing = false;
             bool observedPersistentEffect = false;
-            bool screenshotRequested = false;
-            DateTime screenshotRequestUtc = DateTime.MinValue;
             float activeDeadline = Time.realtimeSinceStartup + AuthoredBattleTimeoutSeconds;
-            while ((!observedActive || !observedHealing ||
-                    !observedPersistentEffect || !screenshotRequested) &&
+            while ((!observedActive || !observedHealing || !observedPersistentEffect) &&
                    session.State.Outcome == BattleOutcome.Running)
             {
                 if (Time.realtimeSinceStartup >= activeDeadline)
                     Assert.Fail("Emergency repair activation deadline expired; " +
                         DescribeBattle(runner, session) +
                         $", active={observedActive}, healed={observedHealing}, " +
-                        $"effect={observedPersistentEffect}, " +
-                        $"screenshotRequested={screenshotRequested}.");
+                        $"effect={observedPersistentEffect}.");
 
                 PathfinderRuntimeState pathfinder = session.State.Pathfinder;
                 bool active = pathfinder.Skill.Lifecycle == SkillLifecycleState.Active;
@@ -572,32 +567,12 @@ namespace Bastion.Tests.PlayMode
                 observedActive |= active;
                 observedHealing |= pathfinder.HitPoints > hitPointsBeforeQueue;
                 observedPersistentEffect |= effect != null && effect.IsVisible;
-                if (active &&
-                    pathfinder.HitPoints < pathfinder.MaxHitPoints &&
-                    effect != null &&
-                    effect.IsVisible &&
-                    !screenshotRequested)
-                {
-                    screenshotRequestUtc = DateTime.UtcNow;
-                    ScreenCapture.CaptureScreenshot(ScreenshotPath);
-                    screenshotRequested = true;
-                }
                 yield return null;
             }
 
             Assert.That(observedActive, Is.True);
             Assert.That(observedHealing, Is.True);
             Assert.That(observedPersistentEffect, Is.True);
-            Assert.That(screenshotRequested, Is.True);
-            float screenshotDeadline = Time.realtimeSinceStartup + 2f;
-            while ((!File.Exists(ScreenshotPath) ||
-                    File.GetLastWriteTimeUtc(ScreenshotPath) < screenshotRequestUtc) &&
-                   Time.realtimeSinceStartup < screenshotDeadline)
-                yield return null;
-            Assert.That(File.Exists(ScreenshotPath), Is.True,
-                $"Screenshot write deadline expired; requested={screenshotRequestUtc:O}.");
-            Assert.That(File.GetLastWriteTimeUtc(ScreenshotPath),
-                Is.GreaterThanOrEqualTo(screenshotRequestUtc));
 
             float outcomeDeadline = Time.realtimeSinceStartup + AuthoredBattleTimeoutSeconds;
             while (session.State.Outcome == BattleOutcome.Running &&

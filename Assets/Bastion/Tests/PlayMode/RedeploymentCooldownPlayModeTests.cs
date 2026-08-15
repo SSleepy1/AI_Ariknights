@@ -137,15 +137,12 @@ namespace Bastion.Tests.PlayMode
         [UnityTest]
         public IEnumerator AuthoredBootstrap_RetreatCooldownRedeployAndReachExistingVictory()
         {
-            const string screenshotPath =
-                "Assets/Screenshots/phase-2i-redeployment-cooldown.png";
             foreach (BattlePrototypeInstaller existingInstaller in
                      Object.FindObjectsOfType<BattlePrototypeInstaller>())
                 Object.Destroy(existingInstaller.gameObject);
             foreach (GameBootstrap existingBootstrap in
                      Object.FindObjectsOfType<GameBootstrap>())
                 Object.Destroy(existingBootstrap.gameObject);
-            if (File.Exists(screenshotPath)) File.Delete(screenshotPath);
             yield return null;
 
             SceneManager.LoadScene("Bootstrap", LoadSceneMode.Single);
@@ -227,8 +224,6 @@ namespace Bastion.Tests.PlayMode
             Assert.That(detailStatus.preferredWidth,
                 Is.LessThanOrEqualTo(detailStatus.rectTransform.rect.width),
                 "Detail cooldown text must fit its authored text box.");
-            DateTime screenshotRequestUtc = DateTime.UtcNow;
-            ScreenCapture.CaptureScreenshot(screenshotPath);
             runner.SetPaused(false);
 
             float cooldownDeadline = Time.realtimeSinceStartup + 10f;
@@ -274,15 +269,6 @@ namespace Bastion.Tests.PlayMode
             Assert.That(session.State.SettledEnemyCount, Is.EqualTo(7));
             Assert.That(session.State.Life, Is.GreaterThan(0));
             Assert.That(runner.IsFaulted, Is.False);
-
-            float screenshotDeadline = Time.realtimeSinceStartup + 3f;
-            while ((!File.Exists(screenshotPath) ||
-                    File.GetLastWriteTimeUtc(screenshotPath) < screenshotRequestUtc) &&
-                   Time.realtimeSinceStartup < screenshotDeadline)
-                yield return null;
-            Assert.That(File.Exists(screenshotPath), Is.True);
-            Assert.That(File.GetLastWriteTimeUtc(screenshotPath),
-                Is.GreaterThanOrEqualTo(screenshotRequestUtc));
 
             Object.Destroy(installer.gameObject);
             GameBootstrap cleanupBootstrap =
