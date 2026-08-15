@@ -655,10 +655,10 @@ namespace Bastion.Editor.Battle
                 line.positionCount = 4;
                 line.widthMultiplier = 0.035f;
                 line.sharedMaterial = hintMaterial;
-                line.SetPosition(0, new Vector3(center.X - half, 0.06f, center.Y - half));
-                line.SetPosition(1, new Vector3(center.X + half, 0.06f, center.Y - half));
-                line.SetPosition(2, new Vector3(center.X + half, 0.06f, center.Y + half));
-                line.SetPosition(3, new Vector3(center.X - half, 0.06f, center.Y + half));
+                line.SetPosition(0, new Vector3(center.X - half, 0.12f, center.Y - half));
+                line.SetPosition(1, new Vector3(center.X + half, 0.12f, center.Y - half));
+                line.SetPosition(2, new Vector3(center.X + half, 0.12f, center.Y + half));
+                line.SetPosition(3, new Vector3(center.X - half, 0.12f, center.Y + half));
                 hint.SetActive(false);
                 hints.Add(hint);
             }
@@ -689,7 +689,7 @@ namespace Bastion.Editor.Battle
             routeObject.transform.SetParent(parent, false);
             LineRenderer line = routeObject.AddComponent<LineRenderer>();
             line.useWorldSpace = true;
-            line.widthMultiplier = 0.06f;
+            line.widthMultiplier = 0.10f;
             line.sharedMaterial = RequireAsset<Material>(RouteTelegraphMaterialPath);
             line.positionCount = 0;
             line.enabled = false;

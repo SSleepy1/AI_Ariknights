@@ -176,7 +176,13 @@ namespace Bastion.Runtime.Battle
         private void RefreshDetailVisibility()
         {
             if (operatorDetail != null) operatorDetail.SetActive(_detailOpen);
-            if (dismissDetailButton != null) dismissDetailButton.gameObject.SetActive(_detailOpen);
+            bool placementActive = _detailOpen && _session != null &&
+                _session.State.Outcome == BattleOutcome.Running &&
+                !_session.State.Pathfinder.IsDeployed &&
+                _session.State.Pathfinder.RemainingRedeployTicks == 0 &&
+                _session.State.CommandPoints >= _session.State.Pathfinder.NextDeploymentCost;
+            if (dismissDetailButton != null)
+                dismissDetailButton.gameObject.SetActive(_detailOpen && !placementActive);
             if (cardSelection != null) cardSelection.SetActive(_detailOpen);
         }
 
