@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Bastion.Core.Grid;
 using Bastion.Editor.Levels;
+using Bastion.Gameplay.Battle;
 using Bastion.Gameplay.Levels;
 using Bastion.Runtime.Levels;
 using NUnit.Framework;
@@ -246,6 +247,31 @@ namespace Bastion.Tests.EditMode.Levels
             Assert.That(largeMap.Height, Is.EqualTo(12));
             Assert.That(largeMap.Grid.Minimum, Is.EqualTo(new Bastion.Core.Math.Float2(-12f, -9f)));
             Assert.That(largeMap.IsPathfinderLegal(new GridCoord(8, 6)), Is.True);
+        }
+
+        [Test]
+        public void FreshSessionsFromSavedAsset_UseTheSameCompiledMap()
+        {
+            LevelDefinitionAsset asset = LevelDefinitionAssetFactory.EnsureCanonicalDefault();
+            LevelDefinitionData data = asset.ToData();
+            LevelValidationResult result = LevelDefinitionValidator.Validate(data, Array.Empty<string>());
+            BattleMapDefinition map = LevelDefinitionCompiler.Compile(data, result);
+
+            BattleSession first = BattleSession.CreateWithoutAutomaticWavesForTests(
+                BattleRules.CreatePrototype(map));
+            BattleSession second = BattleSession.CreateWithoutAutomaticWavesForTests(
+                BattleRules.CreatePrototype(map));
+
+            Assert.That(first.Rules.Map, Is.SameAs(map));
+            Assert.That(second.Rules.Map, Is.SameAs(map));
+            Assert.That(first.Rules.Map.Grid.GetCell(new Bastion.Core.Math.Float2(-0.75f, -0.75f)),
+                Is.EqualTo(new GridCoord(3, 2)));
+            Assert.That(second.Rules.Map.Grid.GetCell(new Bastion.Core.Math.Float2(-0.75f, -0.75f)),
+                Is.EqualTo(new GridCoord(3, 2)));
+
+            first.Tick();
+            Assert.That(first.State.CurrentTick, Is.EqualTo(1));
+            Assert.That(second.State.CurrentTick, Is.Zero);
         }
 
         private static void SetRouteNode(SerializedProperty element, int x, int z)
