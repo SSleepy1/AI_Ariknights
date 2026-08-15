@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using Bastion.Core.Math;
-using Bastion.Core.Time;
 using Bastion.Gameplay.Battle;
 using Bastion.Gameplay.Pathing;
 using UnityEngine;
@@ -61,7 +60,7 @@ namespace Bastion.Runtime.Battle
 
         private void Update() => AdvancePresentation(Time.unscaledDeltaTime);
 
-        internal void AdvancePresentation(float unscaledDeltaTime)
+        internal void AdvancePresentation(float _)
         {
             if (!IsConfigured || _session == null || _runner == null)
             {
@@ -95,19 +94,14 @@ namespace Bastion.Runtime.Battle
                 BuildPointCache();
             }
 
-            if (_runner.IsPaused)
-            {
-                DrawCurrentProgress();
-                return;
-            }
-
             int phaseDurationTicks = phase == WavePhase.Preparing
                 ? _session.Rules.InitialPreparationTicks
                 : _session.Rules.InterWaveRestTicks;
-            float phaseDurationSeconds = phaseDurationTicks / 30f;
-            float scaleMultiplier = GetScaleMultiplier(_runner.CurrentScale);
-            _normalizedProgress = Mathf.Clamp01(_normalizedProgress +
-                unscaledDeltaTime * scaleMultiplier / phaseDurationSeconds);
+            int remainingTicks = Mathf.Clamp(
+                _session.State.RemainingPhaseTicks, 0, phaseDurationTicks);
+            _normalizedProgress = phaseDurationTicks > 0
+                ? 1f - remainingTicks / (float)phaseDurationTicks
+                : 1f;
             DrawCurrentProgress();
         }
 
@@ -279,17 +273,6 @@ namespace Bastion.Runtime.Battle
 
             renderer.positionCount = 0;
             renderer.enabled = false;
-        }
-
-        private static float GetScaleMultiplier(BattleTimeScale scale)
-        {
-            switch (scale)
-            {
-                case BattleTimeScale.Tactical: return 0.5f;
-                case BattleTimeScale.Normal: return 1f;
-                case BattleTimeScale.Fast: return 2f;
-                default: return 1f;
-            }
         }
 
         private void OnDisable() => ResetPresentation();

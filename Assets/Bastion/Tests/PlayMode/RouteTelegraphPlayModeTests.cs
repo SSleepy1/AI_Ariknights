@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using System.Reflection;
-using Bastion.Core.Time;
 using Bastion.Gameplay.Battle;
 using Bastion.Runtime.Battle;
 using NUnit.Framework;
@@ -12,7 +11,22 @@ namespace Bastion.Tests.PlayMode
     public sealed class RouteTelegraphPlayModeTests
     {
         [Test]
-        public void Bind_PreparingStartsHiddenToGrowingEntryFirstLine()
+        public void LargeFirstFrameDelta_DoesNotFinishWhilePreparationTicksAreUnchanged()
+        {
+            using (TelegraphFixture fixture = CreateFixture())
+            {
+                fixture.View.AdvancePresentation(10f);
+
+                Assert.That(fixture.Session.State.WavePhase, Is.EqualTo(WavePhase.Preparing));
+                Assert.That(fixture.Session.State.RemainingPhaseTicks,
+                    Is.EqualTo(fixture.Session.Rules.InitialPreparationTicks));
+                Assert.That(fixture.View.NormalizedProgress, Is.Zero);
+                Assert.That(fixture.View.IsVisible, Is.True);
+            }
+        }
+
+        [Test]
+        public void Bind_PreparingStartsHiddenUntilFirstStateProjection()
         {
             using (TelegraphFixture fixture = CreateFixture())
             {
@@ -21,29 +35,40 @@ namespace Bastion.Tests.PlayMode
 
                 fixture.View.AdvancePresentation(1f);
 
-                Assert.That(fixture.View.NormalizedProgress, Is.GreaterThan(0f));
+                Assert.That(fixture.View.NormalizedProgress, Is.Zero);
                 Assert.That(fixture.View.IsVisible, Is.True);
+                Assert.That(fixture.BaseLine.enabled, Is.True);
+                Assert.That(fixture.PulseLine.enabled, Is.False);
             }
         }
 
         [Test]
-        public void Advance_DrawHoldFadeUsesSeventyFifteenFifteenTimeline()
+        public void RemainingTicks_DrawHoldFadeUsesSeventyFifteenFifteenTimeline()
         {
             using (TelegraphFixture fixture = CreateFixture())
             {
-                fixture.View.AdvancePresentation(2.1f);
+                fixture.Session.State.RemainingPhaseTicks = 27;
+                fixture.View.AdvancePresentation(100f);
                 Assert.That(fixture.View.NormalizedProgress, Is.EqualTo(0.7f).Within(0.001f));
                 Assert.That(fixture.BaseLine.startColor.a, Is.GreaterThan(0f));
                 Assert.That(fixture.PulseLine.startColor.a,
                     Is.GreaterThan(fixture.BaseLine.startColor.a));
 
-                fixture.View.AdvancePresentation(0.45f);
-                Assert.That(fixture.View.NormalizedProgress, Is.EqualTo(0.85f).Within(0.001f));
+                fixture.Session.State.RemainingPhaseTicks = 14;
+                fixture.View.AdvancePresentation(0f);
+                Assert.That(fixture.View.NormalizedProgress, Is.LessThan(0.85f));
                 Assert.That(fixture.BaseLine.startColor.a, Is.GreaterThan(0f));
                 Assert.That(fixture.PulseLine.startColor.a,
                     Is.GreaterThan(fixture.BaseLine.startColor.a));
+                float holdAlpha = fixture.BaseLine.startColor.a;
 
-                fixture.View.AdvancePresentation(0.45f);
+                fixture.Session.State.RemainingPhaseTicks = 13;
+                fixture.View.AdvancePresentation(0f);
+                Assert.That(fixture.View.NormalizedProgress, Is.GreaterThan(0.85f));
+                Assert.That(fixture.BaseLine.startColor.a, Is.LessThan(holdAlpha));
+
+                fixture.Session.State.RemainingPhaseTicks = 0;
+                fixture.View.AdvancePresentation(0f);
                 Assert.That(fixture.View.NormalizedProgress, Is.EqualTo(1f).Within(0.001f));
                 Assert.That(fixture.BaseLine.startColor.a, Is.EqualTo(0f).Within(0.02f));
                 Assert.That(fixture.PulseLine.startColor.a, Is.EqualTo(0f).Within(0.02f));
@@ -51,11 +76,12 @@ namespace Bastion.Tests.PlayMode
         }
 
         [Test]
-        public void Advance_ShowsFullBaseAndMovesShortPulseFromEntryTowardGoal()
+        public void RemainingTicks_ShowFullBaseAndMoveShortPulseFromEntryTowardGoal()
         {
             using (TelegraphFixture fixture = CreateFixture())
             {
-                fixture.View.AdvancePresentation(0.3f);
+                fixture.Session.State.RemainingPhaseTicks = 81;
+                fixture.View.AdvancePresentation(100f);
 
                 Assert.That(fixture.BaseLine.enabled, Is.True);
                 Assert.That(fixture.BaseLine.positionCount, Is.GreaterThanOrEqualTo(2));
@@ -71,7 +97,8 @@ namespace Bastion.Tests.PlayMode
                 Assert.That(Vector3.Distance(fixture.PulseLine.GetPosition(0), firstHead),
                     Is.LessThanOrEqualTo(1.5f));
 
-                fixture.View.AdvancePresentation(0.3f);
+                fixture.Session.State.RemainingPhaseTicks = 72;
+                fixture.View.AdvancePresentation(0f);
                 Vector3 secondHead = fixture.PulseLine.GetPosition(
                     fixture.PulseLine.positionCount - 1);
                 Assert.That(Vector3.Distance(baseStart, secondHead),
@@ -82,31 +109,25 @@ namespace Bastion.Tests.PlayMode
         }
 
         [Test]
-        public void Advance_PauseFreezesAndTacticalNormalFastUseHalfOneTwoScale()
+        public void Advance_UnchangedTicksFreezeAndDomainTickChangeAdvances()
         {
             using (TelegraphFixture fixture = CreateFixture())
             {
                 fixture.Runner.SetPaused(true);
-                fixture.View.AdvancePresentation(1f);
+                fixture.View.AdvancePresentation(100f);
                 Assert.That(fixture.View.NormalizedProgress, Is.Zero);
 
                 fixture.Runner.SetPaused(false);
-                fixture.Runner.SetScale(BattleTimeScale.Tactical);
-                fixture.View.AdvancePresentation(1f);
-                float tactical = fixture.View.NormalizedProgress;
-                fixture.View.Unbind();
-                fixture.View.Bind(fixture.Session, fixture.Runner);
-                fixture.Runner.SetScale(BattleTimeScale.Normal);
-                fixture.View.AdvancePresentation(1f);
-                float normal = fixture.View.NormalizedProgress;
-                fixture.View.Unbind();
-                fixture.View.Bind(fixture.Session, fixture.Runner);
-                fixture.Runner.SetScale(BattleTimeScale.Fast);
-                fixture.View.AdvancePresentation(1f);
-                float fast = fixture.View.NormalizedProgress;
+                fixture.Session.State.RemainingPhaseTicks = 60;
+                fixture.View.AdvancePresentation(0f);
+                float projected = fixture.View.NormalizedProgress;
 
-                Assert.That(tactical, Is.LessThan(normal));
-                Assert.That(normal, Is.LessThan(fast));
+                fixture.View.AdvancePresentation(100f);
+                Assert.That(fixture.View.NormalizedProgress, Is.EqualTo(projected));
+
+                fixture.Session.Tick();
+                fixture.View.AdvancePresentation(0f);
+                Assert.That(fixture.View.NormalizedProgress, Is.GreaterThan(projected));
             }
         }
 
@@ -115,11 +136,14 @@ namespace Bastion.Tests.PlayMode
         {
             using (TelegraphFixture fixture = CreateFixture())
             {
+                fixture.Session.State.RemainingPhaseTicks = 60;
                 fixture.View.AdvancePresentation(1f);
                 Assert.That(fixture.View.NormalizedProgress, Is.GreaterThan(0f));
 
                 fixture.Session.State.WavePhase = WavePhase.Resting;
                 fixture.Session.State.CurrentWaveIndex = 1;
+                fixture.Session.State.RemainingPhaseTicks =
+                    fixture.Session.Rules.InterWaveRestTicks;
                 fixture.View.AdvancePresentation(0f);
                 Assert.That(fixture.View.NormalizedProgress, Is.Zero);
                 Assert.That(fixture.View.IsVisible, Is.True);
@@ -136,6 +160,7 @@ namespace Bastion.Tests.PlayMode
         {
             using (TelegraphFixture fixture = CreateFixture())
             {
+                fixture.Session.State.RemainingPhaseTicks = 60;
                 fixture.View.AdvancePresentation(1f);
                 Assert.That(fixture.View.NormalizedProgress, Is.GreaterThan(0f));
 
@@ -157,6 +182,7 @@ namespace Bastion.Tests.PlayMode
         {
             using (TelegraphFixture fixture = CreateFixture())
             {
+                fixture.Session.State.RemainingPhaseTicks = 60;
                 long tick = fixture.Session.State.CurrentTick;
                 WavePhase phase = fixture.Session.State.WavePhase;
                 int remaining = fixture.Session.State.RemainingPhaseTicks;
