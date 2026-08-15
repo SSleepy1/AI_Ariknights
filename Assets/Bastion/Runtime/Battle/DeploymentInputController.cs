@@ -132,7 +132,8 @@ namespace Bastion.Runtime.Battle
 
         internal bool TrySelectScreenPosition(Vector2 screenPosition)
         {
-            if (!_placementActive || !CanBeginPlacement()) return false;
+            if (!_placementActive || !CanBeginPlacement() || _session.HasPendingDeployment)
+                return false;
             Ray ray = battleCamera.ScreenPointToRay(screenPosition);
             var plane = new Plane(Vector3.up, Vector3.zero);
             if (!plane.Raycast(ray, out float distance)) return false;

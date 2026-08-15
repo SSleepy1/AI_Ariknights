@@ -28,6 +28,7 @@
 | Phase 2G remaining work | RMB 156.19 | RMB 80 | RMB 172.00 | RMB 15.81 | RMB 484.19 | Settled from the owner's reported cumulative bill after implementation, verification, review, and local completion. Used 19.8% of the module cap. |
 | Phase 2H wave rhythm | RMB 172.00 | RMB 80 | RMB 178.00 | RMB 6.00 | RMB 478.19 | Settled from the owner's reported Phase 2H incremental spend after implementation, verification, four review rounds, and consolidated review. Used 7.5% of the module cap. |
 | Phase 2I redeployment cooldown | RMB 178.00 | RMB 80 | RMB 183.00 | RMB 5.00 | RMB 473.19 | Settled from the owner's reported Phase 2I incremental spend after implementation, verification, four review rounds, and consolidated review. Used 6.25% of the module cap. |
+| Phase 2J multi-cell deployment | RMB 183.00 | RMB 80 | RMB 201.00 | RMB 18.00 | RMB 455.19 | Settled from the owner's reported Phase 2J incremental spend after implementation, verification, four review rounds, and consolidated review. Used 22.5% of the module cap. |
 
 ## Update Formula
 

@@ -33,6 +33,7 @@ namespace Bastion.Gameplay.Battle
 
         public BattleRules Rules { get; }
         public BattleState State { get; }
+        public bool HasPendingDeployment => _pendingDeployment.HasValue;
         public bool HasPendingSkillActivation => _pendingSkillActivation;
 
         public bool TryQueueDeploy(GridCoord cell, GridDirection direction)

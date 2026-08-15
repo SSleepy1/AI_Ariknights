@@ -127,6 +127,32 @@ namespace Bastion.Tests.PlayMode
             }
         }
 
+        [UnityTest]
+        public IEnumerator ConfirmedDirection_LocksSelectionUntilQueuedDeploymentApplies()
+        {
+            using (InputFixture fixture = CreateInputFixture())
+            {
+                var confirmedCell = new GridCoord(3, 3);
+                var laterCell = new GridCoord(6, 3);
+                fixture.Input.BeginPlacement();
+                Assert.That(fixture.Input.TrySelectScreenPosition(
+                    ScreenCenter(fixture.Camera, confirmedCell)), Is.True);
+                fixture.Directions[(int)GridDirection.West].onClick.Invoke();
+
+                Assert.That(fixture.Input.TrySelectScreenPosition(
+                    ScreenCenter(fixture.Camera, laterCell)), Is.False);
+                Assert.That(fixture.Selection.position,
+                    Is.EqualTo(WorldCenter(fixture.Selection.position.y, confirmedCell)));
+
+                fixture.Session.Tick();
+                yield return null;
+
+                Assert.That(fixture.Session.State.Pathfinder.IsDeployed, Is.True);
+                Assert.That(fixture.Session.State.Pathfinder.Cell, Is.EqualTo(confirmedCell));
+                Assert.That(fixture.Session.State.Pathfinder.Facing, Is.EqualTo(GridDirection.West));
+            }
+        }
+
         [Test]
         public void HudRaycastAboveSurface_DoesNotForwardBattlefieldClick()
         {

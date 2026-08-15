@@ -1,13 +1,22 @@
 # Phase 2J Multi-Cell Deployment And Route Telegraph - Verification Evidence
 
 ## Progressive Review Status
-- Status: `Not started`
-- Round 1 (behavior and principles): Pending Sol review
-- Round 2 (Bastion implementation and key code): Pending Sol review
-- Round 3 (real bugs, evidence, trade-offs): Pending Sol review
-- Round 4 (teach-back and career evidence): Pending Sol review
-- Final consolidated owner-facing review: Pending Sol review
-- Question budget: 0 / 2
+- Status: `Complete`
+- Round 1 (behavior and principles): Confirmed; owner correctly explained that a complete A command is applied on the next Tick and B cannot replace it while pending
+- Round 2 (Bastion implementation and key code): Confirmed; owner reasoned about route start, timing, proportional speed, and the long-phase presentation limitation
+- Round 3 (real bugs, evidence, trade-offs): Confirmed; owner explained why presentation must follow BattleSession Tick state instead of Unity frame time
+- Round 4 (teach-back and career evidence): Confirmed; owner correctly restated the queued-command boundary and next-Tick authoritative deployment
+- Final consolidated owner-facing review: Delivered in owner-facing response
+- Question budget: 2 / 2
+
+### Review Coverage Ledger
+- Legal cells, temporary selection, and complete deployment command: `Confirmed`
+- Route-cell blocking versus off-route attacking: `Confirmed`
+- Route telegraph driven by remaining phase Tick state: `Confirmed` (owner identified that proportional timing becomes too slow for long phases and deferred a future fixed-speed presentation)
+- Bastion class/data flow and key code: `Confirmed`
+- Real bugs, verification evidence, and trade-offs: `Confirmed`
+- Teach-back, interview wording, contribution boundary, and portfolio evidence: `Confirmed`
+- Vocabulary introduced: domain truth (`Confirmed`), pending command (`Confirmed`), RED test (`Explained`), regression test (`Explained with first-wave route example after owner requested clarification`)
 
 ## Player-Visible Result
 - Selecting Pathfinder exposes 42 legal ordinary/route deployment cells; the four high-ground cells,
@@ -27,7 +36,8 @@
 - `BattleSession` remains the only deployment, blocking, targeting, and outcome authority.
 - `DeploymentInputController` owns only temporary pointer selection; `BattlefieldInputSurface` forwards
   left-click screen coordinates.
-- `RouteTelegraphView` reads wave phase, path, and runner state and never writes combat state.
+- `RouteTelegraphView` reads wave phase, path, and remaining phase Tick state; the runner controls whether and how
+  quickly those Ticks advance. The view never writes combat state.
 
 ## Engineering Story
 - Authoritative spatial truth stays in plain C#. Views and input only read it.
@@ -60,9 +70,19 @@
    `y=0.135`, below the authored tile top. A failing Builder height assertion captured the issue; hints now
    sit at `y=0.215`, then their alpha/arm length was reduced after a second screenshot showed excessive
    cyan noise.
+8. Live first-wave review found the route absent even though the domain was still Preparing. The view had consumed
+   Unity's unusually large first-frame delta while `BattleRunner` intentionally discarded that delta, so visual
+   progress jumped to complete while phase Ticks remained unchanged. The view now projects progress from
+   `RemainingPhaseTicks`; RED reproduced `Expected 0, got 1`, the focused route class is 8/8, and the authored first
+   wave visibly retains its base route.
+9. Final Sol review found that after confirming cell A, the full-screen input surface still accepted cell B before
+   the next Tick. The pending command already contained A, so the highlight could show B while the domain deployed
+   A. Input now rejects cell changes while `BattleSession.HasPendingDeployment` is true. RED `b5237c98` failed 0/1
+   with `Expected false, got true`; GREEN `f2893107` passed 1/1 and the complete multi-cell PlayMode class passed
+   9/9 (`0b46a57e`).
 
-The original execution report found no production runtime bug. The later owner-visible review added the
-three presentation bugs above; none changes combat-domain behavior.
+The original execution report found no production runtime bug. Later live and final Sol review found the
+presentation/readability issues, the first-frame synchronization bug, and the pending-command selection bug above.
 
 ## 30-60 Second Interview Version
 - This increment replaces one hard-coded deployment tile with a deterministic 48-cell map, 42 legal
@@ -75,6 +95,9 @@ three presentation bugs above; none changes combat-domain behavior.
   timing, and deferred Rusher. AI-assisted implementation, Builder/scene/material authoring, tests, and
   verification produced this evidence. Sol owns final diff review, beginner review rounds, and cost
   settlement.
+- In the teach-back, the owner correctly described that a complete deployment command is stored in
+  `BattleSession`, input is locked while it is pending, and the session applies it on the next Tick. The
+  owner also identified the long-preparation route-pulse timing as a future fixed-speed polish item.
 
 ## Resume Material
 - Built a deterministic multi-cell deployment and route-preview system in a Unity tower-defense prototype
@@ -123,7 +146,26 @@ three presentation bugs above; none changes combat-domain behavior.
 - Final screenshot is a valid 1920x1080 PNG and was manually inspected. Legal cells use restrained corner
   markers, the selected cell and two range cells are distinct, and the route base/pulse remain readable
   without incoherent HUD overlap.
-- Closing cumulative RMB bill is still owner-pending; `project-cost-budget.md` was not changed.
+- The owner reported RMB 18.00 incremental spend, settling Phase 2J at RMB 201.00 cumulative;
+  `project-cost-budget.md` records the resulting RMB 455.19 remaining trial budget.
+
+### Final Sol review and first-wave follow-up
+
+- Reviewed the complete `c971368..3759f6e` commit range against the approved Phase 2J specification and Task 7
+  boundaries. Exact node mappings, passed-node no-recapture, Tick-time command revalidation, HUD/input sibling
+  ordering, route-view one-way state, condition-based waits, and commit hygiene were retained.
+- Latest committed first-wave fix: `3759f6e fix: synchronize first wave route telegraph`.
+- Fresh compile after the final input fix: 0 errors, 0 warnings.
+- Fresh route class: 8/8 (`6a822d1e`).
+- Fresh authored smoke before the input fix: 1/1 (`06665f2f`).
+- RED/GREEN pending-command regression: 0/1 (`b5237c98`) then 1/1 (`f2893107`).
+- Fresh complete multi-cell PlayMode class after the input fix, including authored Bootstrap smoke: 9/9
+  (`0b46a57e`).
+- Unity Console after the final class: 0 errors. `git diff --check` is clean.
+- The newly generated 1920x1080 screenshot was manually inspected: first-wave dark-red route and orange pulse are
+  visible with 42 restrained cyan hints, selection/range controls, Chinese HUD, and no incoherent overlap.
+- One non-player-reachable legacy Installer strictness issue is recorded in
+  `docs/backlog/technical-risks.md`; the current Builder-authored scene is fully configured and covered by smoke.
 
 ## Intentional Limits
 - Single Pathfinder, single fixed 8x6 map, one path, one entry, one goal.
