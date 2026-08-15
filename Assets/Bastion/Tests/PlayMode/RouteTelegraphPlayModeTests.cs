@@ -33,15 +33,51 @@ namespace Bastion.Tests.PlayMode
             {
                 fixture.View.AdvancePresentation(2.1f);
                 Assert.That(fixture.View.NormalizedProgress, Is.EqualTo(0.7f).Within(0.001f));
-                Assert.That(fixture.Line.startColor.a, Is.EqualTo(0.9f).Within(0.02f));
+                Assert.That(fixture.BaseLine.startColor.a, Is.GreaterThan(0f));
+                Assert.That(fixture.PulseLine.startColor.a,
+                    Is.GreaterThan(fixture.BaseLine.startColor.a));
 
                 fixture.View.AdvancePresentation(0.45f);
                 Assert.That(fixture.View.NormalizedProgress, Is.EqualTo(0.85f).Within(0.001f));
-                Assert.That(fixture.Line.startColor.a, Is.EqualTo(0.9f).Within(0.02f));
+                Assert.That(fixture.BaseLine.startColor.a, Is.GreaterThan(0f));
+                Assert.That(fixture.PulseLine.startColor.a,
+                    Is.GreaterThan(fixture.BaseLine.startColor.a));
 
                 fixture.View.AdvancePresentation(0.45f);
                 Assert.That(fixture.View.NormalizedProgress, Is.EqualTo(1f).Within(0.001f));
-                Assert.That(fixture.Line.startColor.a, Is.EqualTo(0f).Within(0.02f));
+                Assert.That(fixture.BaseLine.startColor.a, Is.EqualTo(0f).Within(0.02f));
+                Assert.That(fixture.PulseLine.startColor.a, Is.EqualTo(0f).Within(0.02f));
+            }
+        }
+
+        [Test]
+        public void Advance_ShowsFullBaseAndMovesShortPulseFromEntryTowardGoal()
+        {
+            using (TelegraphFixture fixture = CreateFixture())
+            {
+                fixture.View.AdvancePresentation(0.3f);
+
+                Assert.That(fixture.BaseLine.enabled, Is.True);
+                Assert.That(fixture.BaseLine.positionCount, Is.GreaterThanOrEqualTo(2));
+                Vector3 baseStart = fixture.BaseLine.GetPosition(0);
+                Vector3 baseEnd = fixture.BaseLine.GetPosition(
+                    fixture.BaseLine.positionCount - 1);
+                Assert.That(baseStart.x, Is.LessThan(baseEnd.x));
+
+                Assert.That(fixture.PulseLine.enabled, Is.True);
+                Assert.That(fixture.PulseLine.positionCount, Is.GreaterThanOrEqualTo(2));
+                Vector3 firstHead = fixture.PulseLine.GetPosition(
+                    fixture.PulseLine.positionCount - 1);
+                Assert.That(Vector3.Distance(fixture.PulseLine.GetPosition(0), firstHead),
+                    Is.LessThanOrEqualTo(1.5f));
+
+                fixture.View.AdvancePresentation(0.3f);
+                Vector3 secondHead = fixture.PulseLine.GetPosition(
+                    fixture.PulseLine.positionCount - 1);
+                Assert.That(Vector3.Distance(baseStart, secondHead),
+                    Is.GreaterThan(Vector3.Distance(baseStart, firstHead)));
+                Assert.That(Vector3.Distance(secondHead, baseEnd),
+                    Is.LessThan(Vector3.Distance(firstHead, baseEnd)));
             }
         }
 
@@ -148,37 +184,53 @@ namespace Bastion.Tests.PlayMode
             BattleSession session = new BattleSession(
                 BattleRules.CreatePrototype(PrototypeBattleMap.CreatePath()));
             var view = root.AddComponent<RouteTelegraphView>();
-            var lineObject = new GameObject("RouteLine");
-            lineObject.transform.SetParent(root.transform, false);
-            LineRenderer line = lineObject.AddComponent<LineRenderer>();
-            line.useWorldSpace = true;
-            SetField(view, "lineRenderer", line);
-            SetField(view, "yOffset", 0.08f);
+            LineRenderer baseLine = CreateLine("RouteBase", root.transform);
+            LineRenderer pulseLine = CreateLine("RoutePulse", root.transform);
+            SetField(view, "baseLineRenderer", baseLine);
+            SetField(view, "pulseLineRenderer", pulseLine);
+            SetField(view, "baseYOffset", 0.08f);
+            SetField(view, "pulseYOffset", 0.12f);
             view.Bind(session, runner);
-            return new TelegraphFixture(root, runner, session, view, line);
+            return new TelegraphFixture(root, runner, session, view, baseLine, pulseLine);
         }
 
-        private static void SetField<T>(object target, string name, T value) =>
-            target.GetType().GetField(name,
-                BindingFlags.Instance | BindingFlags.NonPublic).SetValue(target, value);
+        private static LineRenderer CreateLine(string name, Transform parent)
+        {
+            var lineObject = new GameObject(name);
+            lineObject.transform.SetParent(parent, false);
+            LineRenderer line = lineObject.AddComponent<LineRenderer>();
+            line.useWorldSpace = true;
+            return line;
+        }
+
+        private static void SetField<T>(object target, string name, T value)
+        {
+            FieldInfo field = target.GetType().GetField(name,
+                BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(field, Is.Not.Null, $"Missing layered route field {name}");
+            field.SetValue(target, value);
+        }
 
         private sealed class TelegraphFixture : System.IDisposable
         {
             public TelegraphFixture(GameObject root, BattleRunner runner,
-                BattleSession session, RouteTelegraphView view, LineRenderer line)
+                BattleSession session, RouteTelegraphView view,
+                LineRenderer baseLine, LineRenderer pulseLine)
             {
                 Root = root;
                 Runner = runner;
                 Session = session;
                 View = view;
-                Line = line;
+                BaseLine = baseLine;
+                PulseLine = pulseLine;
             }
 
             public GameObject Root { get; }
             public BattleRunner Runner { get; }
             public BattleSession Session { get; }
             public RouteTelegraphView View { get; }
-            public LineRenderer Line { get; }
+            public LineRenderer BaseLine { get; }
+            public LineRenderer PulseLine { get; }
 
             public void Dispose() => Object.DestroyImmediate(Root);
         }

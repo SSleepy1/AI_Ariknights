@@ -43,8 +43,16 @@ namespace Bastion.Editor.Battle
             "Assets/Bastion/Art/Materials/Prototype/MAT_HighGround.mat";
         private const string DeploymentHintMaterialPath =
             "Assets/Bastion/Art/Materials/Prototype/MAT_DeploymentHint.mat";
+        private const string DeploymentSelectionMaterialPath =
+            "Assets/Bastion/Art/Materials/Prototype/MAT_DeploymentSelection.mat";
+        private const string DeploymentRangeMaterialPath =
+            "Assets/Bastion/Art/Materials/Prototype/MAT_DeploymentRange.mat";
+        private const string DeploymentCornerMeshPath =
+            "Assets/Bastion/Art/Models/Environment/Prototype/MSH_DeploymentCorner.asset";
         private const string RouteTelegraphMaterialPath =
             "Assets/Bastion/Art/Materials/Prototype/MAT_RouteTelegraph.mat";
+        private const string RouteTelegraphBaseMaterialPath =
+            "Assets/Bastion/Art/Materials/Prototype/MAT_RouteTelegraphBase.mat";
 
         private static readonly Quaternion RightFacingUprightMarkerRotation =
             Quaternion.Euler(0f, 90f, 0f) * Quaternion.Euler(-90f, 0f, 0f);
@@ -625,19 +633,23 @@ namespace Bastion.Editor.Battle
         {
             var selection = new GameObject("Selection").transform;
             selection.SetParent(parent, false);
-            var highlight = new GameObject("Highlight");
-            highlight.transform.SetParent(parent, false);
+            selection.position = new Vector3(0f, 0.225f, 0f);
+
+            Material hintMaterial = RequireAsset<Material>(DeploymentHintMaterialPath);
+            Material selectionMaterial = RequireAsset<Material>(DeploymentSelectionMaterialPath);
+            Material rangeMaterial = RequireAsset<Material>(DeploymentRangeMaterialPath);
+            Mesh cornerMesh = RequireAsset<Mesh>(DeploymentCornerMeshPath);
+
+            GameObject highlight = CreateSelectionHighlight(
+                parent, selectionMaterial, hintMaterial);
             var rangePreviews = new[]
             {
-                new GameObject("RangePreview0"),
-                new GameObject("RangePreview1")
+                CreateTileFill("RangePreview0", parent, rangeMaterial),
+                CreateTileFill("RangePreview1", parent, rangeMaterial)
             };
-            rangePreviews[0].transform.SetParent(parent, false);
-            rangePreviews[1].transform.SetParent(parent, false);
 
             var legalParent = new GameObject("LegalHints");
             legalParent.transform.SetParent(parent, false);
-            Material hintMaterial = RequireAsset<Material>(DeploymentHintMaterialPath);
             PrototypeBattleMap map = PrototypeBattleMap.Create(PrototypeBattleMap.CreatePath());
             var hints = new List<GameObject>(42);
             foreach (PrototypeCellDefinition definition in map.Cells)
@@ -648,17 +660,13 @@ namespace Bastion.Editor.Battle
                 var hint = new GameObject("Hint_" + definition.Cell.X + "_" + definition.Cell.Z);
                 hint.transform.SetParent(legalParent.transform, false);
                 Float2 center = BattleGrid.GetWorldCenter(definition.Cell);
-                float half = BattleGrid.CellSize / 2f;
-                LineRenderer line = hint.AddComponent<LineRenderer>();
-                line.useWorldSpace = true;
-                line.loop = true;
-                line.positionCount = 4;
-                line.widthMultiplier = 0.035f;
-                line.sharedMaterial = hintMaterial;
-                line.SetPosition(0, new Vector3(center.X - half, 0.12f, center.Y - half));
-                line.SetPosition(1, new Vector3(center.X + half, 0.12f, center.Y - half));
-                line.SetPosition(2, new Vector3(center.X + half, 0.12f, center.Y + half));
-                line.SetPosition(3, new Vector3(center.X - half, 0.12f, center.Y + half));
+                hint.transform.position = new Vector3(center.X, 0.215f, center.Y);
+                MeshFilter filter = hint.AddComponent<MeshFilter>();
+                filter.sharedMesh = cornerMesh;
+                MeshRenderer renderer = hint.AddComponent<MeshRenderer>();
+                renderer.sharedMaterial = hintMaterial;
+                renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                renderer.receiveShadows = false;
                 hint.SetActive(false);
                 hints.Add(hint);
             }
@@ -687,18 +695,93 @@ namespace Bastion.Editor.Battle
         {
             var routeObject = new GameObject("RouteTelegraph");
             routeObject.transform.SetParent(parent, false);
-            LineRenderer line = routeObject.AddComponent<LineRenderer>();
-            line.useWorldSpace = true;
-            line.widthMultiplier = 0.14f;
-            line.sharedMaterial = RequireAsset<Material>(RouteTelegraphMaterialPath);
-            line.positionCount = 0;
-            line.enabled = false;
+            LineRenderer baseLine = CreateRouteLine("RouteBase", routeObject.transform,
+                0.38f, RequireAsset<Material>(RouteTelegraphBaseMaterialPath));
+            LineRenderer pulseLine = CreateRouteLine("RoutePulse", routeObject.transform,
+                0.11f, RequireAsset<Material>(RouteTelegraphMaterialPath));
             var view = routeObject.AddComponent<RouteTelegraphView>();
             var serializedObject = new SerializedObject(view);
-            SetObjectReference(serializedObject, "lineRenderer", line);
-            SetFloat(serializedObject, "yOffset", 0.16f);
+            SetObjectReference(serializedObject, "baseLineRenderer", baseLine);
+            SetObjectReference(serializedObject, "pulseLineRenderer", pulseLine);
+            SetFloat(serializedObject, "baseYOffset", 0.14f);
+            SetFloat(serializedObject, "pulseYOffset", 0.18f);
+            SetFloat(serializedObject, "pulseLength", 1.35f);
             serializedObject.ApplyModifiedPropertiesWithoutUndo();
             return view;
+        }
+
+        private static GameObject CreateSelectionHighlight(
+            Transform parent, Material fillMaterial, Material outlineMaterial)
+        {
+            var highlight = new GameObject("Highlight");
+            highlight.transform.SetParent(parent, false);
+            CreateTileFillChild(highlight.transform, fillMaterial);
+
+            var outlineObject = new GameObject("Outline");
+            outlineObject.transform.SetParent(highlight.transform, false);
+            LineRenderer outline = outlineObject.AddComponent<LineRenderer>();
+            ConfigureWorldPreviewLine(outline, outlineMaterial, 0.055f);
+            outline.useWorldSpace = false;
+            outline.loop = true;
+            outline.positionCount = 4;
+            float half = BattleGrid.CellSize * 0.42f;
+            outline.SetPosition(0, new Vector3(-half, 0.025f, -half));
+            outline.SetPosition(1, new Vector3(half, 0.025f, -half));
+            outline.SetPosition(2, new Vector3(half, 0.025f, half));
+            outline.SetPosition(3, new Vector3(-half, 0.025f, half));
+            highlight.SetActive(false);
+            return highlight;
+        }
+
+        private static GameObject CreateTileFill(
+            string name, Transform parent, Material material)
+        {
+            var root = new GameObject(name);
+            root.transform.SetParent(parent, false);
+            CreateTileFillChild(root.transform, material);
+            root.SetActive(false);
+            return root;
+        }
+
+        private static void CreateTileFillChild(Transform parent, Material material)
+        {
+            GameObject fill = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            fill.name = "Fill";
+            fill.transform.SetParent(parent, false);
+            fill.transform.localScale = new Vector3(
+                BattleGrid.CellSize * 0.84f, 0.025f, BattleGrid.CellSize * 0.84f);
+            Collider collider = fill.GetComponent<Collider>();
+            if (collider != null)
+                UnityEngine.Object.DestroyImmediate(collider);
+            Renderer renderer = fill.GetComponent<Renderer>();
+            renderer.sharedMaterial = material;
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+        }
+
+        private static LineRenderer CreateRouteLine(
+            string name, Transform parent, float width, Material material)
+        {
+            var lineObject = new GameObject(name);
+            lineObject.transform.SetParent(parent, false);
+            LineRenderer line = lineObject.AddComponent<LineRenderer>();
+            ConfigureWorldPreviewLine(line, material, width);
+            line.useWorldSpace = true;
+            line.positionCount = 0;
+            line.enabled = false;
+            return line;
+        }
+
+        private static void ConfigureWorldPreviewLine(
+            LineRenderer line, Material material, float width)
+        {
+            line.alignment = LineAlignment.View;
+            line.widthMultiplier = width;
+            line.numCapVertices = 4;
+            line.numCornerVertices = 3;
+            line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            line.receiveShadows = false;
+            line.sharedMaterial = material;
         }
 
         private sealed class DeploymentObjects

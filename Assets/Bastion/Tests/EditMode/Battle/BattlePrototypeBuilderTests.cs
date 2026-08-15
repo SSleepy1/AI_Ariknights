@@ -379,6 +379,11 @@ namespace Bastion.Tests.EditMode.Battle
                 Assert.That(deployment.Find("RangePreview1"), Is.Not.Null);
                 Assert.That(deployment.Find("LegalHints"), Is.Not.Null);
                 Assert.That(deployment.Find("LegalHints").childCount, Is.EqualTo(42));
+                AssertDeploymentVisualHierarchy(deployment);
+
+                Transform route = battle.transform.Find("RouteTelegraph");
+                Assert.That(route, Is.Not.Null);
+                AssertRouteTelegraphVisualHierarchy(route);
 
                 Assert.That(Object.FindObjectsOfType<EventSystem>(), Has.Length.EqualTo(1));
                 Camera battleCamera = scene.GetRootGameObjects()
@@ -676,6 +681,68 @@ namespace Bastion.Tests.EditMode.Battle
             Assert.That(rect.pivot, Is.EqualTo(new Vector2(0f, 1f)));
             Assert.That(rect.anchoredPosition, Is.EqualTo(position));
             Assert.That(rect.sizeDelta, Is.EqualTo(size));
+        }
+
+        private static void AssertDeploymentVisualHierarchy(Transform deployment)
+        {
+            Transform legalHints = deployment.Find("LegalHints");
+            Mesh sharedCornerMesh = null;
+            foreach (Transform hint in legalHints)
+            {
+                MeshFilter filter = hint.GetComponent<MeshFilter>();
+                MeshRenderer renderer = hint.GetComponent<MeshRenderer>();
+                Assert.That(filter, Is.Not.Null, hint.name + " MeshFilter");
+                Assert.That(renderer, Is.Not.Null, hint.name + " MeshRenderer");
+                Assert.That(hint.GetComponent<LineRenderer>(), Is.Null,
+                    hint.name + " must use restrained corner geometry");
+                Assert.That(hint.GetComponent<Collider>(), Is.Null, hint.name + " collider");
+                Assert.That(AssetDatabase.GetAssetPath(renderer.sharedMaterial),
+                    Is.EqualTo("Assets/Bastion/Art/Materials/Prototype/MAT_DeploymentHint.mat"));
+                Assert.That(hint.position.y, Is.InRange(0.205f, 0.24f),
+                    hint.name + " must sit above the authored tile surface");
+                Assert.That(renderer.sharedMaterial.GetColor("_BaseColor").a,
+                    Is.InRange(0.32f, 0.45f), hint.name + " restrained alpha");
+                if (sharedCornerMesh == null) sharedCornerMesh = filter.sharedMesh;
+                Assert.That(filter.sharedMesh, Is.SameAs(sharedCornerMesh));
+                Assert.That(hint.gameObject.activeSelf, Is.False);
+            }
+            Assert.That(AssetDatabase.GetAssetPath(sharedCornerMesh), Is.EqualTo(
+                "Assets/Bastion/Art/Models/Environment/Prototype/MSH_DeploymentCorner.asset"));
+
+            Transform highlight = deployment.Find("Highlight");
+            Assert.That(deployment.Find("Selection").position.y, Is.InRange(0.21f, 0.25f));
+            Assert.That(highlight.Find("Fill")?.GetComponent<MeshRenderer>(), Is.Not.Null);
+            Assert.That(highlight.Find("Outline")?.GetComponent<LineRenderer>(), Is.Not.Null);
+            Assert.That(highlight.GetComponentsInChildren<Collider>(true), Is.Empty);
+            Assert.That(highlight.gameObject.activeSelf, Is.False);
+
+            foreach (string name in new[] { "RangePreview0", "RangePreview1" })
+            {
+                Transform preview = deployment.Find(name);
+                Assert.That(preview.Find("Fill")?.GetComponent<MeshRenderer>(), Is.Not.Null, name);
+                Assert.That(preview.GetComponentsInChildren<Collider>(true), Is.Empty, name);
+                Assert.That(preview.gameObject.activeSelf, Is.False, name);
+            }
+        }
+
+        private static void AssertRouteTelegraphVisualHierarchy(Transform route)
+        {
+            LineRenderer baseLine = route.Find("RouteBase")?.GetComponent<LineRenderer>();
+            LineRenderer pulseLine = route.Find("RoutePulse")?.GetComponent<LineRenderer>();
+            Assert.That(baseLine, Is.Not.Null);
+            Assert.That(pulseLine, Is.Not.Null);
+            Assert.That(baseLine, Is.Not.SameAs(pulseLine));
+            Assert.That(baseLine.widthMultiplier, Is.GreaterThan(pulseLine.widthMultiplier));
+            Assert.That(AssetDatabase.GetAssetPath(baseLine.sharedMaterial), Is.EqualTo(
+                "Assets/Bastion/Art/Materials/Prototype/MAT_RouteTelegraphBase.mat"));
+            Assert.That(AssetDatabase.GetAssetPath(pulseLine.sharedMaterial), Is.EqualTo(
+                "Assets/Bastion/Art/Materials/Prototype/MAT_RouteTelegraph.mat"));
+            Assert.That(baseLine.shadowCastingMode,
+                Is.EqualTo(UnityEngine.Rendering.ShadowCastingMode.Off));
+            Assert.That(pulseLine.shadowCastingMode,
+                Is.EqualTo(UnityEngine.Rendering.ShadowCastingMode.Off));
+            Assert.That(baseLine.enabled, Is.False);
+            Assert.That(pulseLine.enabled, Is.False);
         }
 
         private static void AssertOperatorCardFooterLayout(

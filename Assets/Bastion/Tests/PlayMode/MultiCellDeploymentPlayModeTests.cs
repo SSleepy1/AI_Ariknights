@@ -215,14 +215,18 @@ namespace Bastion.Tests.PlayMode
 
             input.BeginPlacement();
             GameObject[] hints = GetField<GameObject[]>(input, "legalCellHints");
+            LineRenderer routeBase = GetField<LineRenderer>(telegraph, "baseLineRenderer");
+            LineRenderer routePulse = GetField<LineRenderer>(telegraph, "pulseLineRenderer");
             float telegraphDeadline = Time.realtimeSinceStartup + 5f;
             while ((CountActive(hints) != 42 || !telegraph.IsVisible ||
-                    GetField<LineRenderer>(telegraph, "lineRenderer").positionCount < 2 ||
+                    routeBase.positionCount < 2 || routePulse.positionCount < 2 ||
                     telegraph.NormalizedProgress < 0.35f) &&
                    Time.realtimeSinceStartup < telegraphDeadline)
                 yield return null;
             Assert.That(CountActive(hints), Is.EqualTo(42));
             Assert.That(telegraph.IsVisible, Is.True);
+            Assert.That(routeBase.positionCount, Is.GreaterThanOrEqualTo(2));
+            Assert.That(routePulse.positionCount, Is.GreaterThanOrEqualTo(2));
             Assert.That(telegraph.NormalizedProgress, Is.GreaterThanOrEqualTo(0.35f));
 
             DateTime screenshotRequestUtc = DateTime.UtcNow;

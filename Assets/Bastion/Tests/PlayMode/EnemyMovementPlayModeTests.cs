@@ -155,10 +155,11 @@ namespace Bastion.Tests.PlayMode
             SetField(installer, "battleCamera", camera);
             var routeObject = new GameObject("RouteTelegraph");
             routeObject.transform.SetParent(installerObject.transform, false);
-            LineRenderer routeLine = routeObject.AddComponent<LineRenderer>();
-            routeLine.useWorldSpace = true;
+            LineRenderer routeBase = CreateRouteLine("RouteBase", routeObject.transform);
+            LineRenderer routePulse = CreateRouteLine("RoutePulse", routeObject.transform);
             var routeTelegraph = routeObject.AddComponent<RouteTelegraphView>();
-            SetField(routeTelegraph, "lineRenderer", routeLine);
+            SetField(routeTelegraph, "baseLineRenderer", routeBase);
+            SetField(routeTelegraph, "pulseLineRenderer", routePulse);
             SetField(installer, "routeTelegraph", routeTelegraph);
             installerObject.SetActive(true);
             yield return null;
@@ -169,6 +170,15 @@ namespace Bastion.Tests.PlayMode
             Object.Destroy(detailHitPoints.gameObject);
             Object.Destroy(detailHitPointsFill.gameObject);
             Object.Destroy(runnerObject);
+        }
+
+        private static LineRenderer CreateRouteLine(string name, Transform parent)
+        {
+            var lineObject = new GameObject(name);
+            lineObject.transform.SetParent(parent, false);
+            LineRenderer line = lineObject.AddComponent<LineRenderer>();
+            line.useWorldSpace = true;
+            return line;
         }
 
         private static Button CreateButton(string name)

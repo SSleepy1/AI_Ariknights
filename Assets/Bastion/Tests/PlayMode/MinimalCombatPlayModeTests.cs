@@ -2167,11 +2167,21 @@ namespace Bastion.Tests.PlayMode
         {
             var routeObject = new GameObject("RouteTelegraph");
             routeObject.transform.SetParent(parent, false);
-            LineRenderer line = routeObject.AddComponent<LineRenderer>();
-            line.useWorldSpace = true;
+            LineRenderer baseLine = CreateRouteLine("RouteBase", routeObject.transform);
+            LineRenderer pulseLine = CreateRouteLine("RoutePulse", routeObject.transform);
             var view = routeObject.AddComponent<RouteTelegraphView>();
-            SetField(view, "lineRenderer", line);
+            SetField(view, "baseLineRenderer", baseLine);
+            SetField(view, "pulseLineRenderer", pulseLine);
             return view;
+        }
+
+        private static LineRenderer CreateRouteLine(string name, Transform parent)
+        {
+            var lineObject = new GameObject(name);
+            lineObject.transform.SetParent(parent, false);
+            LineRenderer line = lineObject.AddComponent<LineRenderer>();
+            line.useWorldSpace = true;
+            return line;
         }
 
         private static void ConfigureHud(
