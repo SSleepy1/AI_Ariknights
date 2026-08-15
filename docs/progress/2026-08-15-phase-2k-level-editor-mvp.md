@@ -138,7 +138,7 @@ Sol/负责人所有。Harness 完成了计划 Tasks 1-6 的批准实现、RED/GR
 1. `1f43fd6` 修复：网格格子的点击只做了“选中”，没有接上当前地形画笔的绘制——自动测试直接调用内部方法，绕过了真实按钮路径，所以全绿也测不出来。
 2. `8549a5f` 修复：网格上方的等待徽章覆盖层（WaitOverlay，position:absolute 100%×100%）默认 pickingMode=Position，把下方所有格子按钮的点击全部拦截——隐形玻璃层。
 
-共性教训（建议 Sol 加入经验库的原文，此处先存档）：
+共性教训（2026-08-16 负责人当面授权 Harness 直接追加进 `.agents/skills/bastion-harness-collaboration-skill/references/bastion-execution-lessons.md` 的 Presentation 章节；该文件按既有规则未暂存、未提交）：
 
 - 新增任何可交互 UI 时：列出每一个新增的覆盖层/绝对定位元素，显式检查其 pickingMode（UI Toolkit）或 raycastTarget（UGUI）；空的覆盖容器默认也能拦截点击。
 - 可交互回归测试必须走真实控件路径（真实按钮/事件），不能只直调处理方法；“测试全绿”不证明“鼠标点得动”。
