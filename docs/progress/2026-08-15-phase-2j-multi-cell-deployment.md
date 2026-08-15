@@ -16,9 +16,9 @@
   rotated two-cell range; only a complete cell-plus-facing command deploys on the next Tick.
 - Route deployments at early, turn, and late cells block at their exact mapped Move nodes; off-route
   cells can attack through range but cannot block.
-- A red-orange route line plays once per Preparing/Resting phase, draws for `0.00-0.70`, holds for
-  `0.70-0.85`, fades for `0.85-1.00`, freezes on pause, follows battle scale, and hides in Active or
-  terminal states.
+- A dark-red full-path base and a short bright-orange pulse play once per Preparing/Resting phase.
+  The pulse travels entry-to-goal over `0.00-0.70`, holds over `0.70-0.85`, and both layers fade over
+  `0.85-1.00`; pause, battle scale, Active, and terminal cleanup retain their original rules.
 
 ## Principle Walkthrough
 - `PrototypeBattleMap` is an immutable pure-C# 8x6 map with 48 cell kinds and seven route-cell-to-Move-node
@@ -31,8 +31,9 @@
 
 ## Engineering Story
 - Authoritative spatial truth stays in plain C#. Views and input only read it.
-- Builder authors the exact map tiles, 42 hint LineRenderers, one input surface, one selection highlight,
-  two range previews, four direction buttons, and one route telegraph.
+- Builder authors the exact map tiles, 42 shared-mesh corner hints, one input surface, one rendered
+  selection highlight, two rendered range previews, four direction buttons, and a two-layer route
+  telegraph.
 
 ## Key Code Reading
 - `Assets/Bastion/Gameplay/Battle/PrototypeBattleMap.cs`: cell kinds, legality, blocking-node mappings.
@@ -48,8 +49,20 @@
    configured `RouteTelegraphView` and the new Installer error message.
 4. `RouteTelegraphPlayModeTests` color-alpha and scale-reset assertions had test-only precision/reset
    mistakes; corrected tolerance and re-applied Normal scale between runs.
+5. Live review found the single uniformly thick route line readable only as debug geometry. The view had
+   no persistent route context or moving visual focus. It was replaced with a wide dark-red full-path base
+   plus a fixed-length bright-orange pulse, while retaining the existing presentation clock and one-way
+   read boundary.
+6. Live review found the 42 equal full-cell outlines both noisy and weak, while authored `Highlight` and
+   `RangePreview` roots had no Renderer at all. Legal hints now share one corner-bracket mesh; selected and
+   range roots have explicit fill/outline renderers and no colliders.
+7. The first corner-mesh screenshot showed no legal hints because the horizontal mesh remained at
+   `y=0.135`, below the authored tile top. A failing Builder height assertion captured the issue; hints now
+   sit at `y=0.215`, then their alpha/arm length was reduced after a second screenshot showed excessive
+   cyan noise.
 
-No production runtime bug remained after these test-spec corrections; full suites pass.
+The original execution report found no production runtime bug. The later owner-visible review added the
+three presentation bugs above; none changes combat-domain behavior.
 
 ## 30-60 Second Interview Version
 - This increment replaces one hard-coded deployment tile with a deterministic 48-cell map, 42 legal
@@ -89,6 +102,28 @@ No production runtime bug remained after these test-spec corrections; full suite
 - Missing references: 0; missing scripts: 0; shader errors: 0.
 - Console after authored smoke: 0 errors, 0 warnings.
 - Screenshot: `Assets/Screenshots/phase-2j-multi-cell-deployment.png` (1920x1080).
+
+### Visual-polish follow-up
+
+- Design: `docs/superpowers/specs/2026-08-15-phase-2j-visual-polish-design.md`.
+- Plan: `docs/superpowers/plans/2026-08-15-phase-2j-visual-polish.md`.
+- RED route contract: 0/7 (`efe2c886`), all failed on the missing layered renderer field.
+- RED authored Builder contract: 20/21 (`892d7260`), failed on the first hint's missing MeshFilter.
+- RED old authored fixture: 7/8 (`f3ff7b27`), failed because string reflection still requested the removed
+  single `lineRenderer` field.
+- RED mesh visibility: 0/1 (`02e75bc8`) at `y=0.135`; RED restrained alpha: 0/1 (`790d16d4`) at `0.62`.
+- Focused GREEN: route 7/7 (`f1586ef8`), Builder 21/21 (`cd15ae57`), multi-cell 8/8 (`944e6ba6`),
+  MinimalCombat 29/29 (`d5599b8a`), and EnemyMovement 4/4 (`648e4f07`).
+- Full suites: PlayMode 96/96 (`04c7e9bb`); after the final Editor-only Builder cleanup,
+  EditMode reran at 398/398 (`3b00cda8`).
+- Final cleared-Console authored smoke after all code cleanup: 1/1 (`fb5b6f8c`), 0 errors and
+  0 warnings afterward.
+- Scene: 0 errors, 0 warnings, four existing duplicate-name Info entries. Missing references 0, missing
+  scripts 0, shader errors 0.
+- Final screenshot is a valid 1920x1080 PNG and was manually inspected. Legal cells use restrained corner
+  markers, the selected cell and two range cells are distinct, and the route base/pulse remain readable
+  without incoherent HUD overlap.
+- Closing cumulative RMB bill is still owner-pending; `project-cost-budget.md` was not changed.
 
 ## Intentional Limits
 - Single Pathfinder, single fixed 8x6 map, one path, one entry, one goal.
