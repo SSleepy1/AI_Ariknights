@@ -104,7 +104,7 @@ namespace Bastion.Gameplay.Enemies
                     enemy.WaitElapsed = 0.0;
                     enemy.WaitCompensation = 0.0;
                     enemy.WaitRemaining = enemy.WaitDuration;
-                    ConfigureWaitTickCount(enemy, tickDuration);
+                    ConfigureWaitTickCount(enemy, tickDuration, node.WaitTicks);
                     enemy.State = EnemyMovementState.Waiting;
                     return false;
                 }
@@ -177,8 +177,21 @@ namespace Bastion.Gameplay.Enemies
             enemy.WaitElapsed = updated;
         }
 
-        private static void ConfigureWaitTickCount(EnemyRuntimeState enemy, double tickDuration)
+        private static void ConfigureWaitTickCount(
+            EnemyRuntimeState enemy, double tickDuration, int authoredWaitTicks)
         {
+            enemy.WaitTickDuration = tickDuration;
+            enemy.WaitTickCount = 0;
+            enemy.WaitRequiredTickCount = 0;
+            enemy.WaitUsesTickCount = false;
+
+            if (authoredWaitTicks > 0 && tickDuration == 1.0 / PathNode.AuthoredTickRate)
+            {
+                enemy.WaitRequiredTickCount = authoredWaitTicks;
+                enemy.WaitUsesTickCount = true;
+                return;
+            }
+
             double ratio = enemy.WaitDuration / tickDuration;
             double rounded = Math.Round(ratio);
             enemy.WaitTickDuration = tickDuration;

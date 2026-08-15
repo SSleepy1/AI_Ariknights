@@ -149,5 +149,25 @@ namespace Bastion.Tests.EditMode.Gameplay
             Assert.Throws<ArgumentOutOfRangeException>(() => path.GetRemainingDistance(-1, new Float2(0f, 0f)));
             Assert.Throws<ArgumentOutOfRangeException>(() => path.GetRemainingDistance(path.NodeCount, new Float2(0f, 0f)));
         }
+
+        [Test]
+        public void Stop_WithAuthoredTicks_DerivesSecondsDurationAndKeepsExactTickCount()
+        {
+            PathNode stop = PathNode.Stop(new Float2(1f, 2f), 30);
+
+            Assert.That(stop.Kind, Is.EqualTo(PathNodeKind.Stop));
+            Assert.That(stop.Duration, Is.EqualTo(1f));
+            Assert.That(stop.WaitTicks, Is.EqualTo(30));
+
+            PathNode seconds = PathNode.Stop(new Float2(1f, 2f), 1f);
+            Assert.That(seconds.WaitTicks, Is.Zero);
+        }
+
+        [Test]
+        public void Stop_WithAuthoredTicks_RejectsNonPositiveCounts()
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => PathNode.Stop(new Float2(0f, 0f), 0));
+            Assert.Throws<ArgumentOutOfRangeException>(() => PathNode.Stop(new Float2(0f, 0f), -1));
+        }
     }
 }

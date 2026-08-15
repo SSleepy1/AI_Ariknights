@@ -619,7 +619,116 @@ namespace Bastion.Tests.EditMode.Gameplay
             Assert.That(enemy.Position.X, Is.GreaterThan(0.125f));
         }
 
-        private static BattlePath CreateStraightPath()
+        [Test]
+    public void Advance_AuthoredOneTickWait_ResumesAfterExactlyOneTick()
+    {
+        var path = new BattlePath("authored-one", new[]
+        {
+            PathNode.Move(new Float2(0f, 0f)),
+            PathNode.Stop(new Float2(0f, 0f), 1),
+            PathNode.Move(new Float2(1f, 0f))
+        });
+        var enemy = new EnemyRuntimeState(path, 1f);
+        var system = new EnemyMovementSystem();
+        const double tickDuration = 1.0 / 30.0;
+
+        system.Advance(enemy, tickDuration);
+        Assert.That(enemy.State, Is.EqualTo(EnemyMovementState.Waiting));
+
+        system.Advance(enemy, tickDuration);
+        Assert.That(enemy.State, Is.EqualTo(EnemyMovementState.Moving));
+        Assert.That(enemy.Position, Is.EqualTo(new Float2(0f, 0f)));
+
+        system.Advance(enemy, tickDuration);
+        Assert.That(enemy.Position.X, Is.GreaterThan(0f));
+    }
+
+    [Test]
+    public void Advance_AuthoredThirtyTickWait_MatchesExistingOneSecondStop()
+    {
+        var path = new BattlePath("authored-thirty", new[]
+        {
+            PathNode.Move(new Float2(0f, 0f)),
+            PathNode.Stop(new Float2(0f, 0f), 30),
+            PathNode.Move(new Float2(1f, 0f))
+        });
+        var enemy = new EnemyRuntimeState(path, 1f);
+        var system = new EnemyMovementSystem();
+        const double tickDuration = 1.0 / 30.0;
+
+        system.Advance(enemy, tickDuration);
+        Assert.That(enemy.State, Is.EqualTo(EnemyMovementState.Waiting));
+
+        for (int i = 0; i < 30; i++)
+        {
+            system.Advance(enemy, tickDuration);
+        }
+
+        Assert.That(enemy.State, Is.EqualTo(EnemyMovementState.Moving));
+        Assert.That(enemy.Position, Is.EqualTo(new Float2(0f, 0f)));
+
+        system.Advance(enemy, tickDuration);
+        Assert.That(enemy.Position.X, Is.GreaterThan(0f));
+    }
+
+    [Test]
+    public void Advance_Authored359TickWait_CompletesOnTheExactBoundary()
+    {
+        var path = new BattlePath("authored-359", new[]
+        {
+            PathNode.Move(new Float2(0f, 0f)),
+            PathNode.Stop(new Float2(0f, 0f), 359),
+            PathNode.Move(new Float2(1f, 0f))
+        });
+        var enemy = new EnemyRuntimeState(path, 1f);
+        var system = new EnemyMovementSystem();
+        const double tickDuration = 1.0 / 30.0;
+
+        system.Advance(enemy, tickDuration);
+        for (int i = 0; i < 358; i++)
+        {
+            system.Advance(enemy, tickDuration);
+        }
+
+        Assert.That(enemy.State, Is.EqualTo(EnemyMovementState.Waiting));
+
+        system.Advance(enemy, tickDuration);
+        Assert.That(enemy.State, Is.EqualTo(EnemyMovementState.Moving));
+        Assert.That(enemy.Position, Is.EqualTo(new Float2(0f, 0f)));
+    }
+
+    [Test]
+    public void Advance_AuthoredWait_FallsBackToSecondsAtDifferentTickRate()
+    {
+        var path = new BattlePath("authored-fallback", new[]
+        {
+            PathNode.Move(new Float2(0f, 0f)),
+            PathNode.Stop(new Float2(0f, 0f), 30),
+            PathNode.Move(new Float2(1f, 0f))
+        });
+        var enemy = new EnemyRuntimeState(path, 1f);
+        var system = new EnemyMovementSystem();
+        const double tickDuration = 1.0 / 60.0;
+
+        system.Advance(enemy, tickDuration);
+        Assert.That(enemy.State, Is.EqualTo(EnemyMovementState.Waiting));
+
+        for (int i = 0; i < 30; i++)
+        {
+            system.Advance(enemy, tickDuration);
+        }
+
+        Assert.That(enemy.State, Is.EqualTo(EnemyMovementState.Waiting));
+
+        for (int i = 0; i < 30; i++)
+        {
+            system.Advance(enemy, tickDuration);
+        }
+
+        Assert.That(enemy.State, Is.EqualTo(EnemyMovementState.Moving));
+    }
+
+    private static BattlePath CreateStraightPath()
         {
             return new BattlePath("straight", new[]
             {
