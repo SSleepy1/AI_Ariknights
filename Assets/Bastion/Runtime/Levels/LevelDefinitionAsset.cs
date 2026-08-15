@@ -1,0 +1,108 @@
+using System;
+using System.Collections.Generic;
+using Bastion.Core.Grid;
+using Bastion.Gameplay.Levels;
+using UnityEngine;
+
+namespace Bastion.Runtime.Levels
+{
+    [Serializable]
+    public sealed class LevelCellRecord
+    {
+        public int x;
+        public int z;
+        public int terrain;
+    }
+
+    [Serializable]
+    public sealed class LevelRouteNodeRecord
+    {
+        public int x;
+        public int z;
+    }
+
+    [Serializable]
+    public sealed class LevelWaitRecord
+    {
+        public int segmentIndex;
+        public int waitTicks;
+    }
+
+    public sealed class LevelDefinitionAsset : ScriptableObject
+    {
+        [SerializeField] private string levelId = "";
+        [SerializeField] private string displayName = "";
+        [SerializeField] private int width = 8;
+        [SerializeField] private int height = 6;
+        [SerializeField] private List<LevelCellRecord> cells = new List<LevelCellRecord>();
+        [SerializeField] private List<LevelRouteNodeRecord> route = new List<LevelRouteNodeRecord>();
+        [SerializeField] private List<LevelWaitRecord> waits = new List<LevelWaitRecord>();
+
+        public string LevelId => levelId;
+        public string DisplayName => displayName;
+        public int Width => width;
+        public int Height => height;
+
+        public void Initialize(string id, string newDisplayName, int newWidth, int newHeight)
+        {
+            if (id == null) throw new ArgumentNullException(nameof(id));
+            if (newDisplayName == null) throw new ArgumentNullException(nameof(newDisplayName));
+            if (newWidth < BattleGridGeometry.MinimumWidth ||
+                newWidth > BattleGridGeometry.MaximumWidth)
+            {
+                throw new ArgumentOutOfRangeException(nameof(newWidth));
+            }
+
+            if (newHeight < BattleGridGeometry.MinimumHeight ||
+                newHeight > BattleGridGeometry.MaximumHeight)
+            {
+                throw new ArgumentOutOfRangeException(nameof(newHeight));
+            }
+
+            levelId = id;
+            displayName = newDisplayName;
+            width = newWidth;
+            height = newHeight;
+
+            cells.Clear();
+            route.Clear();
+            waits.Clear();
+            for (int z = 0; z < newHeight; z++)
+            {
+                for (int x = 0; x < newWidth; x++)
+                {
+                    cells.Add(new LevelCellRecord
+                    {
+                        x = x,
+                        z = z,
+                        terrain = (int)LevelTerrain.Ground
+                    });
+                }
+            }
+        }
+
+        public LevelDefinitionData ToData()
+        {
+            var cellList = new List<LevelCellData>(cells.Count);
+            foreach (LevelCellRecord cell in cells)
+            {
+                cellList.Add(new LevelCellData(cell.x, cell.z, (LevelTerrain)cell.terrain));
+            }
+
+            var routeList = new List<GridCoord>(route.Count);
+            foreach (LevelRouteNodeRecord node in route)
+            {
+                routeList.Add(new GridCoord(node.x, node.z));
+            }
+
+            var waitList = new List<LevelWaitData>(waits.Count);
+            foreach (LevelWaitRecord wait in waits)
+            {
+                waitList.Add(new LevelWaitData(wait.segmentIndex, wait.waitTicks));
+            }
+
+            return new LevelDefinitionData(levelId, displayName, width, height,
+                cellList, routeList, waitList);
+        }
+    }
+}
