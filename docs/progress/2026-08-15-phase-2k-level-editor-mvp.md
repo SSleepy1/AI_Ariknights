@@ -129,6 +129,23 @@ URP 资产、Packages/、ProjectSettings/、README.md、project-cost-budget.md�
 Sol/负责人所有。Harness 完成了计划 Tasks 1-6 的批准实现、RED/GREEN 聚焦与回归测试、三尺寸 authored 冒烟、
 完整 EditMode/PlayMode 套件、四张截图及真实视觉检查、本地小提交（未 push）。
 
+
+
+## 复审补充教训（负责人反馈，2026-08-16）
+
+负责人在实际使用编辑器时连续发现两类“按钮能点、格子没反应”的问题，暴露出 Harness 的一个重复性盲区：
+
+1. `1f43fd6` 修复：网格格子的点击只做了“选中”，没有接上当前地形画笔的绘制——自动测试直接调用内部方法，绕过了真实按钮路径，所以全绿也测不出来。
+2. `8549a5f` 修复：网格上方的等待徽章覆盖层（WaitOverlay，position:absolute 100%×100%）默认 pickingMode=Position，把下方所有格子按钮的点击全部拦截——隐形玻璃层。
+
+共性教训（建议 Sol 加入经验库的原文，此处先存档）：
+
+- 新增任何可交互 UI 时：列出每一个新增的覆盖层/绝对定位元素，显式检查其 pickingMode（UI Toolkit）或 raycastTarget（UGUI）；空的覆盖容器默认也能拦截点击。
+- 可交互回归测试必须走真实控件路径（真实按钮/事件），不能只直调处理方法；“测试全绿”不证明“鼠标点得动”。
+- 项目经验库中已有的运行时教训（全屏 dismiss 层偷点击）必须泛化到编辑器 UI 等新表面，而不是只在新代码里重新踩一遍。
+
+Harness 自查清单（本会话起，凡涉 UI 改动）：① 每个 absolute/full-stretch 覆盖层：默认 Ignore 拾取，只有真正可点的小控件设为 Position；② 每个可点控件：回归测试经由控件本身触发，并断言拾取模式；③ 交付前人工/截图确认一次“真实点击生效”。
+
 ## 四轮复盘主题台账
 
 状态：**Pending Sol review**（Harness 不标记复盘完成）。
