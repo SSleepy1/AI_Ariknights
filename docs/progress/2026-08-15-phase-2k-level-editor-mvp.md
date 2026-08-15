@@ -1,7 +1,7 @@
 # Phase 2K：关卡编辑器 MVP — 实施与验证记录
 
 日期：2026-08-16
-状态：V4Pro Harness 实施完成（Tasks 1-6），Task 7 及最终视觉验收/复盘/成本结算待 Sol。
+状态：Tasks 1-6 + Task 7 用户问题修复完成；四轮初学者复盘/成本结算待 Sol，未 push。
 分支：`codex/phase-2k-level-editor-mvp`
 基线：`0b7c775`（计划所在提交）
 
@@ -14,6 +14,7 @@
 - `fe645aa` feat: build variable battlefields（Task 4）
 - `bda8246` feat: add bastion level editor（Task 5）
 - 待提交：test: verify phase 2k level editor vertical slice + docs 记录（Task 6）
+- 待提交：fix: repair phase 2k editor acceptance issues（Task 7）
 
 ## 按行为分组的改动
 
@@ -44,7 +45,8 @@
 ### 编辑器 UI（Task 5）
 - `Editor/Levels/BastionLevelEditorWindow.*`（UXML/USS/代码）三栏 UI Toolkit 编辑器：
   新建（默认 8×6、范围 4-16×4-12）、打开、地形画笔、路线绘制/撤回、等待标记（默认 30 Tick、秒数显示）、
-  验证（错误禁用生成、警告不阻止）、问题定位、脏状态、保存草稿、生成并试玩（调用 Builder → 打开 Bootstrap → Play）。
+  验证（错误可点击查看首个阻塞项、警告不阻止）、问题定位、脏状态、保存草稿、生成并试玩（调用 Builder → 打开 Bootstrap → Play）。
+- Task 7 修复：入口/终点画笔一次放置后自动退出，路线到达终点后自动退出；画笔/路线按钮有明确选中态；重复 Level ID 停留在新建表单并显示原因；打开资产立即重算验证；无效关卡的生成按钮可点击并定位首个错误；构建进度/异常显示在窗口，测试替身在每次测试后恢复；问题列表改为动态行高；网格尺寸加大并居中；新增可见“新建关卡”按钮和手动截图菜单。
 - 所有改动经 SerializedObject + Undo.RecordObject；`Editor/Properties/AssemblyInfo.cs` 提供测试可见性。
 
 ### 测试与证据（Task 6）
@@ -64,14 +66,19 @@
 | 4 | 编译错误（RebuildLevel/相机取景缺失成员） | Builder 26/26（含三尺寸取景与回滚） |
 | 5 | CS0246 BastionLevelEditorWindow 缺失 | 编辑器窗口 11/11 |
 | 6 | —（新增覆盖直接实现后验证） | Small/Large/Default 集成各 1/1 |
+| 7 | 18 条编辑器测试中 7 条失败；补充无效生成、打开资产重算后共 21 条 RED | 编辑器专项 21/21（job 294f9c09）；全量 EditMode 486/486（job 168ec90a）；Builder 26/26（job a7cc6753） |
 
 ## 最新验证（2026-08-16）
 
 - 编译：0 错误 / 0 警告。
-- 完整 EditMode：**476/476**（job cf33cda5）。
+- 完整 EditMode：**486/486**（job 168ec90a）。
 - 完整 PlayMode：**102 通过 / 2 跳过（三尺寸测试在统一套件中因场景为标准配置而 Ignore；聚焦运行已有证据）**（job 759b610f）。
   - 小地图：d0b308b0；大地图：b9d4ab41；默认：007713cc。
-- 清空控制台后 authored Bootstrap 冒烟：通过（job 561f0909），随后 控制台错误 0 / 警告 0。
+- 编辑器专项：**21/21**（job 294f9c09）。
+- Builder 专项：**26/26**（job a7cc6753）。
+- 清空控制台后静态校验：编译 0/0、场景 0/0、缺失引用/脚本/Shader/Console 均为 0。
+- 真实 Play 冒烟：`editor_play_capture` job 063252e2，进入 Play 10 秒、0 运行时错误、成功退出，并生成临时 runtime smoke 截图。
+- PlayMode Test Runner 聚焦重跑两次均被 UnitySkills 自身的域重载恢复器终止（jobs 79b495c5、a95d3d69，0 tests）；不是生产断言失败，需重启 UnitySkills/Unity 后再补跑统一 PlayMode 证据。
 - 场景校验 0/0、缺失引用 0、缺失脚本 0、Shader 错误 0。
 - Full 验证脚本报告的 9 条控制台错误为测试故意触发的负路径日志
   （未配置 Installer、重试失败、Runner 故障注入），清屏+冒烟后为 0，非生产缺陷。
@@ -79,10 +86,10 @@
 
 ## 截图与视觉检查（方法：claude-vision-skill，已授权任务自产截图）
 
-1. `Assets/Screenshots/phase-2k-level-editor.png`（编辑器，1920×1080 屏截）：
-   三栏齐全、8×6 网格完整、地形颜色可区分、路线编号 1-9、等待徽章与选中路段面板（30 Tick ≈ 1.0s）、
-   “验证结果”警告行可见、中文完整、无遮挡裁切。（捕获机制：编辑器浮窗 + System.Drawing 按 DPI 缩放截屏；
-   首两版因窗口在浏览器后/停靠渲染为黑、右栏未被捕获而返工，最终版通过。）
+1. `Assets/Screenshots/phase-2k-level-editor.png`（编辑器，2400×1350）：
+   三栏齐全、网格居中且格子加大、地形颜色可区分、路线编号 1-9、等待徽章、可见“新建关卡”按钮、
+   高台画笔以青色高亮、右侧中文警告按动态行高显示且无重叠。（捕获机制：显式浮动窗口 + System.Drawing 按 DPI 缩放截屏；
+   首版窗口高度不足已丢弃并修正。）
 2. `phase-2k-small-map.png`（4×4 准备阶段）：地图完整无裁切、HUD 无重叠、部署角标可见、中文完整。
 3. `phase-2k-default-map.png`（8×6 战斗阶段）：地图完整居中、HUD（波次/生命/敌人/费用/倍速）边缘无遮挡、
    干员与敌人可见、中文完整。
@@ -98,9 +105,19 @@
 - 撤销刷新后验证结果不更新（RefreshFromAsset 只刷 UI）。
   → 补 InvokeValidate。→ 编辑器窗口测试 11/11。
 - ListView 绑定顺序导致问题行不渲染。
-  → makeItem/bindItem 先于 itemsSource 并 RefreshItems + fixedItemHeight。→ 截图 1 可见警告行。
+  → makeItem/bindItem 先于 itemsSource 并 RefreshItems，改用 DynamicHeight + 行内留白。→ 截图 1 可见且不重叠。
 - 安装器 fixture 缺 levelDefinition（5 个负路径/生命周期测试）。
   → 新增运行时 CreateFromData + CreateRuntimeAsset fixture。→ 6 个相关测试 6/6。
+- 特殊画笔/路线模式在视觉上已退出但内部仍响应后续格子点击。
+  → 特殊点放置与路线到达终点后清空工具状态并退出模式；无工具点击只选中格子。→ 编辑器专项 21/21。
+- 重复 Level ID 会创建一个永远无法验证通过的第二资产，且原窗口没有返回入口。
+  → 创建前全局查重，停留在新建表单并显示原因；打开资产区增加“新建关卡”。→ 编辑器专项 21/21。
+- 生成按钮在无效关卡时被禁用，用户点击无反馈；Builder 前置检查异常也可能直接冒泡。
+  → 无效时按钮仍可点并定位首个错误；进度/异常显示在窗口；Builder preflight 返回失败结果。→ 编辑器专项/Builder 通过，真实 Play 冒烟 0 错误。
+- 测试替身未在 TearDown 恢复，测试后真实“生成并试玩”可能仍调用假 SceneOpener/PlayStarter。
+  → 增加 RestoreProductionServices 并在每次测试后调用。→ `TestServices_CanBeRestoredToProductionAfterEditorTests` + 全量 EditMode 486/486。
+- 打开已有资产沿用旧验证缓存，合法资产第一次点击生成可能只刷新不执行。
+  → OpenAsset 时立即按新资产重算 LevelValidationResult。→ `OpeningValidAsset_RevalidatesAndBuildsOnFirstClick`。
 
 ## 测试/夹具 Bug 与计划偏差
 
@@ -115,13 +132,15 @@
 
 - Windows 独立构建（计划明确省略）。
 - 运行时关卡选择、波次编辑、多路线等（非目标）。
-- 最终视觉验收、四轮初学者复盘、成本结算、push——全部交回 Sol。
+- UnitySkills Test Runner 的 PlayMode 域重载恢复需重启桥接后补跑；真实 Play 冒烟已完成。
+- 四轮初学者复盘、成本结算、push——仍交回 Sol。
 
 ## 剩余未暂存脏文件（保持原样）
 
 .gitattributes/.gitignore、六个敌人 Prefab、ArtReview.unity、旧截图、Readme/Tutorial 删除项、
 URP 资产、Packages/、ProjectSettings/、README.md、project-cost-budget.md、.agents/、
 .deepseekharness/、.superpowers/、工作流/模板/tools、Assets/Temp.meta、codex-handoff-baseline.png。
+本次取证新增但未暂存：`Assets/Screenshots/phase-2k-task7-runtime-smoke.png(.meta)`。
 
 ## 贡献边界
 
@@ -148,4 +167,4 @@ Harness 自查清单（本会话起，凡涉 UI 改动）：① 每个 absolute/
 
 ## 四轮复盘主题台账
 
-状态：**Pending Sol review**（Harness 不标记复盘完成）。
+状态：**Pending Sol review**（Task 7 技术验收证据已补，四轮复盘仍由 Sol 开启/确认）。

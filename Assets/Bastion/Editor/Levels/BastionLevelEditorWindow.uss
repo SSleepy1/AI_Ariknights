@@ -1,20 +1,26 @@
 .root { flex-direction: row; flex-grow: 1; background-color: rgb(17,20,24); }
-.side-column { width: 244px; min-width: 244px; padding: 10px; background-color: rgb(24,28,33); border-right-width: 1px; border-right-color: rgb(46,52,60); }
-.center-column { flex-grow: 1; padding: 10px; }
-.column-title { font-size: 15px; -unity-font-style: bold; color: rgb(210,216,224); margin-bottom: 8px; }
-.section { margin-bottom: 10px; padding: 8px; background-color: rgb(28,33,39); border-radius: 4px; }
-.section-title { font-size: 12px; color: rgb(140,150,160); margin-bottom: 4px; }
+.side-column { padding: 12px; background-color: rgb(24,28,33); border-right-width: 1px; border-right-color: rgb(46,52,60); }
+.left-column { width: 256px; min-width: 256px; }
+.right-column { width: 304px; min-width: 304px; border-left-width: 1px; border-left-color: rgb(46,52,60); border-right-width: 0; }
+.center-column { flex-grow: 1; padding: 14px; }
+.column-title { font-size: 15px; -unity-font-style: bold; color: rgb(224,229,235); margin-bottom: 10px; }
+.section { margin-bottom: 12px; padding: 10px; background-color: rgb(28,33,39); border-radius: 4px; }
+.section-title { font-size: 12px; color: rgb(155,165,176); margin-bottom: 6px; }
 .field { margin-bottom: 4px; }
 .info-label { font-size: 12px; color: rgb(170,180,190); white-space: normal; }
-.brush { margin-bottom: 3px; }
+.brush { margin-bottom: 4px; }
+.tool-active { background-color: rgb(58,142,160); color: rgb(255,255,255); border-left-width: 3px; border-left-color: rgb(119,225,232); }
+.secondary { border-color: rgb(84,96,109); margin-top: 6px; }
 .primary { background-color: rgb(214,120,40); color: rgb(255,255,255); }
-.status { font-size: 11px; color: rgb(240,150,90); white-space: normal; }
+.status { font-size: 12px; color: rgb(240,168,105); white-space: normal; margin-top: 4px; padding: 7px; background-color: rgb(31,35,40); border-radius: 3px; }
 .dirty { font-size: 11px; color: rgb(240,190,90); }
 .grid-scroll { flex-grow: 1; }
+.grid-scroll .unity-scroll-view__content-container { align-items: center; justify-content: center; }
 .grid-container { position: relative; }
 .grid-cells { flex-direction: row; flex-wrap: wrap; }
-.grid-cell { width: 34px; height: 34px; margin: 1px; border-radius: 3px; }
+.grid-cell { width: 42px; height: 42px; margin: 1px; border-radius: 3px; }
 .cell-selected { border-width: 2px; border-color: rgb(90,200,230); }
 .wait-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
 .wait-badge { width: 16px; height: 16px; border-radius: 8px; background-color: rgb(240,190,60); color: rgb(20,20,20); font-size: 9px; position: absolute; -unity-text-align: middle-center; }
 .issues { flex-grow: 1; }
+.issue-row { min-height: 34px; padding: 7px 6px; margin-bottom: 3px; white-space: normal; }

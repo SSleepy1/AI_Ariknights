@@ -20,7 +20,7 @@ namespace Bastion.Editor.Levels
             "Assets/Bastion/Editor/Levels/BastionLevelEditorWindow.uxml";
         private const string UssPath =
             "Assets/Bastion/Editor/Levels/BastionLevelEditorWindow.uss";
-        private const int CellPixel = 34;
+        private const int CellPixel = 42;
         private const int CellMargin = 2;
         private const int CellStep = CellPixel + CellMargin * 2;
 
@@ -40,6 +40,26 @@ namespace Bastion.Editor.Levels
         internal static Action<string> SceneOpener =
             path => EditorSceneManager.OpenScene(path, OpenSceneMode.Single);
         internal static Action PlayStarter = () => EditorApplication.isPlaying = true;
+        internal static Action<string, float> BuildProgressReporter =
+            (message, progress) => EditorUtility.DisplayProgressBar(
+                "Bastion 关卡编辑器", message, progress);
+        internal static Action BuildProgressClearer = EditorUtility.ClearProgressBar;
+        internal static Action<Action> DeferredExecutor =
+            action => EditorApplication.delayCall += () => action();
+
+        internal static void RestoreProductionServices()
+        {
+            CreationFolder = LevelDefinitionAssetFactory.DefaultFolder;
+            DirtyPrompt = (title, message, ok, alternative) =>
+                EditorUtility.DisplayDialogComplex(title, message, ok, alternative, "取消");
+            BuildExecutor = BattlePrototypeBuilder.RebuildLevel;
+            SceneOpener = path => EditorSceneManager.OpenScene(path, OpenSceneMode.Single);
+            PlayStarter = () => EditorApplication.isPlaying = true;
+            BuildProgressReporter = (message, progress) => EditorUtility.DisplayProgressBar(
+                "Bastion 关卡编辑器", message, progress);
+            BuildProgressClearer = EditorUtility.ClearProgressBar;
+            DeferredExecutor = action => EditorApplication.delayCall += () => action();
+        }
 
         private VisualElement _newLevelSection;
         private TextField _newIdField;
@@ -65,8 +85,9 @@ namespace Bastion.Editor.Levels
         private bool _routeMode;
         private GridCoord? _selectedCell;
         private int? _selectedSegment;
-        private LevelTerrain _brush = LevelTerrain.Ground;
+        private LevelTerrain? _brush;
         private bool _dirty;
+        private bool _buildInProgress;
         private string _status = string.Empty;
 
         internal LevelDefinitionAsset Asset => _asset;
@@ -124,7 +145,7 @@ namespace Bastion.Editor.Levels
             _waitTicksField = rootVisualElement.Q<TextField>("WaitTicksField");
             _waitSecondsLabel = rootVisualElement.Q<Label>("WaitSecondsLabel");
             _issuesList = rootVisualElement.Q<ListView>("IssuesList");
-            _issuesList.fixedItemHeight = 26f;
+            _issuesList.virtualizationMethod = CollectionVirtualizationMethod.DynamicHeight;
             _waitOverlay.pickingMode = PickingMode.Ignore;
             _buildButton = rootVisualElement.Q<Button>("BuildButton");
             _routeModeButton = rootVisualElement.Q<Button>("RouteModeButton");
@@ -135,6 +156,7 @@ namespace Bastion.Editor.Levels
             _newHeightField.value = DefaultHeight.ToString();
 
             rootVisualElement.Q<Button>("CreateButton").clicked += InvokeCreate;
+            rootVisualElement.Q<Button>("NewLevelButton").clicked += InvokeSwitchToNew;
             rootVisualElement.Q<Button>("OpenButton").clicked += ShowOpenMenu;
             rootVisualElement.Q<Button>("SaveButton").clicked += InvokeSave;
             rootVisualElement.Q<Button>("BrushGround").clicked += () => SetTerrainBrush(LevelTerrain.Ground);
@@ -190,6 +212,12 @@ namespace Bastion.Editor.Levels
 
             if (!ConfirmDiscardDirty())
                 return;
+
+            if (LevelIdExists(id))
+            {
+                SetStatus($"关卡 ID “{id.Trim()}” 已存在，请修改 ID 后再创建。");
+                return;
+            }
 
             try
             {
@@ -266,7 +294,11 @@ namespace Bastion.Editor.Levels
             _selectedCell = null;
             _selectedSegment = null;
             _routeMode = false;
+            _brush = null;
             _dirty = false;
+            _validation = _asset == null
+                ? null
+                : LevelDefinitionValidator.Validate(_asset.ToData(), CollectOtherLevelIds());
             RefreshAll();
         }
 
@@ -302,6 +334,14 @@ namespace Bastion.Editor.Levels
                 return;
             }
 
+            if (!_brush.HasValue)
+            {
+                SelectCell(cell);
+                return;
+            }
+
+            LevelTerrain terrain = _brush.Value;
+
             Undo.RecordObject(_asset, "Paint terrain");
             var so = new SerializedObject(_asset);
             SerializedProperty cells = so.FindProperty("cells");
@@ -312,14 +352,23 @@ namespace Bastion.Editor.Levels
                 return;
             }
 
-            if (_brush == LevelTerrain.Entry || _brush == LevelTerrain.Goal)
-                ClearPreviousSpecialTerrain(cells, _brush);
+            if (terrain == LevelTerrain.Entry || terrain == LevelTerrain.Goal)
+                ClearPreviousSpecialTerrain(cells, terrain);
             cells.GetArrayElementAtIndex(index).FindPropertyRelative("terrain").intValue =
-                (int)_brush;
+                (int)terrain;
             so.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(_asset);
             _selectedCell = cell;
+            if (terrain == LevelTerrain.Entry || terrain == LevelTerrain.Goal)
+                _brush = null;
             MarkDirtyAndRefresh();
+        }
+
+        private void SelectCell(GridCoord cell)
+        {
+            _selectedCell = cell;
+            _selectedSegment = null;
+            RefreshAll();
         }
 
         private void ClearPreviousSpecialTerrain(SerializedProperty cells, LevelTerrain terrain)
@@ -332,12 +381,19 @@ namespace Bastion.Editor.Levels
             }
         }
 
-        internal void EnterRouteMode() { _routeMode = true; RefreshAll(); }
+        internal void EnterRouteMode()
+        {
+            _brush = null;
+            _routeMode = true;
+            RefreshAll();
+        }
         internal void ExitRouteMode() { _routeMode = false; RefreshAll(); }
 
         private void ToggleRouteMode()
         {
             _routeMode = !_routeMode;
+            if (_routeMode)
+                _brush = null;
             RefreshAll();
         }
 
@@ -398,9 +454,15 @@ namespace Bastion.Editor.Levels
 
             Undo.RecordObject(_asset, "Extend route");
             AppendRouteNode(cell);
+            bool reachedGoal = cell == FindTerrainCell(LevelTerrain.Goal);
+            if (reachedGoal)
+            {
+                _routeMode = false;
+                _brush = null;
+            }
             MarkDirtyAndRefresh();
-            if (cell == FindTerrainCell(LevelTerrain.Goal))
-                SetStatus("路线已到达终点。");
+            if (reachedGoal)
+                SetStatus("路线已到达终点，已退出路线模式。");
         }
 
         internal void UndoLastRouteNode()
@@ -578,14 +640,52 @@ namespace Bastion.Editor.Levels
 
         internal void InvokeBuildAndPlay()
         {
+            if (_buildInProgress)
+                return;
+
             if (!CanBuildAndPlay)
             {
-                SetStatus("存在验证错误，生成并试玩不可用。");
+                InvokeValidate();
+                if (_validation != null && _validation.Errors.Count > 0)
+                {
+                    LevelIssue firstError = _validation.Errors[0];
+                    int issueIndex = _validation.All.ToList().IndexOf(firstError);
+                    if (issueIndex >= 0)
+                        SelectIssue(issueIndex);
+                    SetStatus("无法生成：" + firstError.Message + " 请先修复右侧错误。");
+                }
+                else
+                {
+                    SetStatus("无法生成：请先新建或打开关卡。");
+                }
                 return;
             }
 
             InvokeSave();
-            BattleBuildResult result = BuildExecutor(_asset);
+            _buildInProgress = true;
+            SetStatus("正在生成试玩场景，请稍候…");
+            RefreshAll();
+            Repaint();
+
+            BattleBuildResult result;
+            try
+            {
+                BuildProgressReporter("正在生成试玩场景…", 0.5f);
+                result = BuildExecutor(_asset);
+            }
+            catch (Exception exception)
+            {
+                SetStatus("生成失败：" + exception.Message);
+                return;
+            }
+            finally
+            {
+                _buildInProgress = false;
+                BuildProgressClearer();
+                RefreshAll();
+                Repaint();
+            }
+
             if (!result.Success)
             {
                 SetStatus("生成失败：" + result.Message);
@@ -595,8 +695,18 @@ namespace Bastion.Editor.Levels
             SetStatus("生成成功" +
                 (result.Warnings.Length > 0 ? "，警告：" + string.Join("；", result.Warnings) : "") +
                 "。正在打开试玩场景…");
-            SceneOpener(BootstrapPath);
-            PlayStarter();
+            DeferredExecutor(() =>
+            {
+                try
+                {
+                    SceneOpener(BootstrapPath);
+                    PlayStarter();
+                }
+                catch (Exception exception)
+                {
+                    SetStatus("打开试玩失败：" + exception.Message);
+                }
+            });
         }
 
         internal void RefreshFromAsset()
@@ -629,6 +739,24 @@ namespace Bastion.Editor.Levels
             return ids;
         }
 
+        private static bool LevelIdExists(string id)
+        {
+            string candidateId = id?.Trim();
+            if (string.IsNullOrWhiteSpace(candidateId))
+                return false;
+
+            foreach (string guid in AssetDatabase.FindAssets("t:LevelDefinitionAsset"))
+            {
+                LevelDefinitionAsset candidate = AssetDatabase.LoadAssetAtPath<LevelDefinitionAsset>(
+                    AssetDatabase.GUIDToAssetPath(guid));
+                if (candidate != null && string.Equals(candidate.LevelId, candidateId,
+                        StringComparison.OrdinalIgnoreCase))
+                    return true;
+            }
+
+            return false;
+        }
+
         private void SetStatus(string message)
         {
             _status = message;
@@ -642,8 +770,13 @@ namespace Bastion.Editor.Levels
                 return;
 
             _dirtyLabel.text = _dirty ? "● 未保存" : string.Empty;
-            _buildButton.SetEnabled(CanBuildAndPlay);
+            _buildButton.text = _buildInProgress ? "正在生成…" : "生成并试玩";
+            _buildButton.SetEnabled(_asset != null && !_buildInProgress);
+            _buildButton.tooltip = CanBuildAndPlay
+                ? "保存关卡、生成战斗场景并进入试玩"
+                : "点击查看阻止生成的首个错误";
             _routeModeButton.text = _routeMode ? "退出路线模式" : "绘制路线";
+            RefreshToolStates();
             _segmentPanel.style.display = _selectedSegment.HasValue
                 ? DisplayStyle.Flex
                 : DisplayStyle.None;
@@ -666,6 +799,22 @@ namespace Bastion.Editor.Levels
             RebuildGrid();
             RebuildIssues();
             RefreshSelectionPanel();
+        }
+
+        private void RefreshToolStates()
+        {
+            SetToolState("BrushGround", !_routeMode && _brush == LevelTerrain.Ground);
+            SetToolState("BrushHighGround", !_routeMode && _brush == LevelTerrain.HighGround);
+            SetToolState("BrushBlocked", !_routeMode && _brush == LevelTerrain.Blocked);
+            SetToolState("BrushEntry", !_routeMode && _brush == LevelTerrain.Entry);
+            SetToolState("BrushGoal", !_routeMode && _brush == LevelTerrain.Goal);
+            SetToolState("RouteModeButton", _routeMode);
+        }
+
+        private void SetToolState(string buttonName, bool active)
+        {
+            Button button = rootVisualElement.Q<Button>(buttonName);
+            button?.EnableInClassList("tool-active", active);
         }
 
         private void RebuildGrid()
@@ -750,7 +899,12 @@ namespace Bastion.Editor.Levels
             if (_issuesList == null)
                 return;
 
-            _issuesList.makeItem = () => new Label();
+            _issuesList.makeItem = () =>
+            {
+                var label = new Label();
+                label.AddToClassList("issue-row");
+                return label;
+            };
             _issuesList.bindItem = (element, index) =>
             {
                 if (_validation == null || index < 0 || index >= _validation.All.Count)

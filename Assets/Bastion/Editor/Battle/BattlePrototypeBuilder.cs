@@ -90,8 +90,15 @@ namespace Bastion.Editor.Battle
 
         internal static BattleBuildResult RebuildLevel(LevelDefinitionAsset asset)
         {
-            (GameObject drifterPrefab, GameObject pathfinderPrefab) = ValidateInputs();
-            return RebuildLevel(asset, drifterPrefab, pathfinderPrefab);
+            try
+            {
+                (GameObject drifterPrefab, GameObject pathfinderPrefab) = ValidateInputs();
+                return RebuildLevel(asset, drifterPrefab, pathfinderPrefab);
+            }
+            catch (Exception exception)
+            {
+                return BattleBuildResult.Failed(exception.Message);
+            }
         }
 
         internal static BattleBuildResult RebuildLevel(

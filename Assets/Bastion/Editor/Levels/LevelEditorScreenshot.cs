@@ -2,6 +2,8 @@ using System;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
+using Bastion.Gameplay.Levels;
+using Bastion.Runtime.Levels;
 using UnityEditor;
 using UnityEngine;
 
@@ -9,6 +11,38 @@ namespace Bastion.Editor.Levels
 {
     internal static class LevelEditorScreenshot
     {
+        private const string ReviewScreenshotPath =
+            "Assets/Screenshots/phase-2k-level-editor.png";
+
+        [MenuItem("Bastion/Level Editor/Capture Review Screenshot")]
+        private static void CaptureReviewScreenshot()
+        {
+            var window = ScriptableObject.CreateInstance<BastionLevelEditorWindow>();
+            window.minSize = new Vector2(1200f, 720f);
+            window.ShowUtility();
+            EditorApplication.delayCall += () =>
+            {
+                window.position = new Rect(80f, 60f, 1600f, 900f);
+                LevelDefinitionAsset asset = AssetDatabase.LoadAssetAtPath<LevelDefinitionAsset>(
+                    LevelDefinitionAssetFactory.CanonicalDefaultPath);
+                if (asset != null)
+                {
+                    window.InvokeOpen(asset);
+                    window.InvokeValidate();
+                    window.SetTerrainBrush(LevelTerrain.HighGround);
+                }
+
+                window.Focus();
+                window.Repaint();
+                EditorApplication.delayCall += () =>
+                {
+                    CaptureWindow(window, ReviewScreenshotPath);
+                    Debug.Log($"Level editor review screenshot saved to {ReviewScreenshotPath}.");
+                    window.Close();
+                };
+            };
+        }
+
         internal static void CaptureWindow(EditorWindow window, string path)
         {
             if (window == null) throw new ArgumentNullException(nameof(window));

@@ -1,6 +1,6 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements">
     <ui:VisualElement name="Root" class="root">
-        <ui:VisualElement name="LeftColumn" class="side-column">
+        <ui:VisualElement name="LeftColumn" class="side-column left-column">
             <ui:Label text="工具" class="column-title"/>
             <ui:VisualElement name="NewLevelSection" class="section">
                 <ui:Label text="新建关卡" class="section-title"/>
@@ -14,6 +14,7 @@
                 <ui:Label text="已打开关卡" class="section-title"/>
                 <ui:Label name="AssetNameLabel" text="—" class="info-label"/>
                 <ui:Label name="SizeLabel" text="尺寸 —" class="info-label"/>
+                <ui:Button name="NewLevelButton" text="新建关卡" class="secondary"/>
                 <ui:Button name="OpenButton" text="打开关卡…"/>
                 <ui:Button name="SaveButton" text="保存草稿"/>
             </ui:VisualElement>
@@ -41,7 +42,7 @@
                 </ui:VisualElement>
             </ui:ScrollView>
         </ui:VisualElement>
-        <ui:VisualElement name="RightColumn" class="side-column">
+        <ui:VisualElement name="RightColumn" class="side-column right-column">
             <ui:Label text="属性与问题" class="column-title"/>
             <ui:VisualElement name="SelectionSection" class="section">
                 <ui:Label name="SelectionLabel" text="未选中" class="section-title"/>

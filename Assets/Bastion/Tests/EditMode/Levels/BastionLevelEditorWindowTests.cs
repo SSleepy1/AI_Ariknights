@@ -30,9 +30,14 @@ namespace Bastion.Tests.EditMode.Levels
             };
             BastionLevelEditorWindow.SceneOpener = path => OpenedScenePath = path;
             BastionLevelEditorWindow.PlayStarter = () => PlayStarted = true;
+            BastionLevelEditorWindow.BuildProgressReporter = (_, _) => ProgressShown = true;
+            BastionLevelEditorWindow.BuildProgressClearer = () => ProgressCleared = true;
+            BastionLevelEditorWindow.DeferredExecutor = action => action();
             LastBuiltAsset = null;
             OpenedScenePath = null;
             PlayStarted = false;
+            ProgressShown = false;
+            ProgressCleared = false;
             foreach (BastionLevelEditorWindow window in
                      Resources.FindObjectsOfTypeAll<BastionLevelEditorWindow>())
                 window.Close();
@@ -47,11 +52,29 @@ namespace Bastion.Tests.EditMode.Levels
             if (AssetDatabase.IsValidFolder(TempFolder))
                 AssetDatabase.DeleteAsset(TempFolder);
             Undo.ClearAll();
+            BastionLevelEditorWindow.RestoreProductionServices();
         }
 
         internal static LevelDefinitionAsset LastBuiltAsset;
         internal static string OpenedScenePath;
         internal static bool PlayStarted;
+        internal static bool ProgressShown;
+        internal static bool ProgressCleared;
+
+        [Test]
+        public void TestServices_CanBeRestoredToProductionAfterEditorTests()
+        {
+            Func<LevelDefinitionAsset, BattleBuildResult> fakeBuild =
+                BastionLevelEditorWindow.BuildExecutor;
+            Action<string> fakeSceneOpen = BastionLevelEditorWindow.SceneOpener;
+
+            BastionLevelEditorWindow.RestoreProductionServices();
+
+            Assert.That(BastionLevelEditorWindow.CreationFolder,
+                Is.EqualTo(LevelDefinitionAssetFactory.DefaultFolder));
+            Assert.That(BastionLevelEditorWindow.BuildExecutor, Is.Not.SameAs(fakeBuild));
+            Assert.That(BastionLevelEditorWindow.SceneOpener, Is.Not.SameAs(fakeSceneOpen));
+        }
 
         [Test]
         public void MenuCommand_OpensOneTitledWindow()
@@ -89,20 +112,37 @@ namespace Bastion.Tests.EditMode.Levels
         }
 
         [Test]
-        public void NewLevel_CreatesUniqueAssetAndReadOnlySize()
+        public void NewLevel_DuplicateIdStaysInCreationFormInsteadOfOpeningInvalidAsset()
         {
             BastionLevelEditorWindow window = EditorWindow.GetWindow<BastionLevelEditorWindow>();
             window.SetNewLevelInputs("dup", "重复一", 4, 4);
             window.InvokeCreate();
             string first = AssetDatabase.GetAssetPath(window.Asset);
+            window.InvokeSwitchToNew();
+
             window.SetNewLevelInputs("dup", "重复二", 8, 6);
             window.InvokeCreate();
-            string second = AssetDatabase.GetAssetPath(window.Asset);
-            Assert.That(second, Is.Not.EqualTo(first));
-            Assert.That(window.Asset.Width, Is.EqualTo(8));
-            Assert.That(window.Asset.Height, Is.EqualTo(6));
-            Assert.That(window.SizeLabelText, Does.Contain("8"));
-            Assert.That(window.SizeLabelText, Does.Contain("6"));
+
+            Assert.That(window.Asset, Is.Null,
+                "A duplicate id must not open an asset that can never pass validation.");
+            Assert.That(window.NewLevelInputsVisible, Is.True,
+                "The user must remain where the duplicate id can be corrected.");
+            Assert.That(window.StatusMessage, Does.Contain("已存在"));
+            Assert.That(AssetDatabase.LoadAssetAtPath<LevelDefinitionAsset>(first), Is.Not.Null);
+            Assert.That(AssetDatabase.FindAssets("t:LevelDefinitionAsset", new[] { TempFolder })
+                .Length, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void OpenedLevel_ShowsVisibleNewLevelAction()
+        {
+            BastionLevelEditorWindow window = CreateDraft("new-action", 8, 6);
+
+            Button newLevelButton = window.rootVisualElement.Q<Button>("NewLevelButton");
+
+            Assert.That(newLevelButton, Is.Not.Null,
+                "An opened or invalid level needs a visible way back to the creation form.");
+            Assert.That(newLevelButton.text, Does.Contain("新建"));
         }
 
         [Test]
@@ -158,6 +198,42 @@ namespace Bastion.Tests.EditMode.Levels
         }
 
         [Test]
+        public void SpecialTerrainBrush_IsOneShotAndLaterClicksDoNotMoveGoal()
+        {
+            BastionLevelEditorWindow window = CreateDraft("one-shot-goal", 8, 6);
+            var firstGoal = new GridCoord(6, 3);
+            var laterClick = new GridCoord(4, 1);
+
+            window.SetTerrainBrush(LevelTerrain.Goal);
+            window.ClickCellForTests(firstGoal);
+            window.ClickCellForTests(laterClick);
+
+            Assert.That(window.TerrainAt(firstGoal), Is.EqualTo((int)LevelTerrain.Goal));
+            Assert.That(window.TerrainAt(laterClick), Is.EqualTo((int)LevelTerrain.Ground),
+                "After placing a one-off Goal, ordinary clicks must only select cells.");
+        }
+
+        [Test]
+        public void SelectedTool_HasExplicitVisualState()
+        {
+            BastionLevelEditorWindow window = CreateDraft("active-tool", 8, 6);
+
+            window.SetTerrainBrush(LevelTerrain.HighGround);
+
+            Assert.That(window.rootVisualElement.Q<Button>("BrushHighGround")
+                .ClassListContains("tool-active"), Is.True);
+            Assert.That(window.rootVisualElement.Q<Button>("BrushGround")
+                .ClassListContains("tool-active"), Is.False);
+
+            window.EnterRouteMode();
+
+            Assert.That(window.rootVisualElement.Q<Button>("RouteModeButton")
+                .ClassListContains("tool-active"), Is.True);
+            Assert.That(window.rootVisualElement.Q<Button>("BrushHighGround")
+                .ClassListContains("tool-active"), Is.False);
+        }
+
+        [Test]
         public void RouteMode_OnlyStartsAtEntryAndAcceptsOrthogonalUnusedCells()
         {
             BastionLevelEditorWindow window = CreateDraft("route", 8, 6);
@@ -189,6 +265,8 @@ namespace Bastion.Tests.EditMode.Levels
             window.ClickCellForTests(new GridCoord(6, 3));
             window.ClickCellForTests(new GridCoord(7, 3));
             Assert.That(window.RouteCount, Is.EqualTo(9));
+            Assert.That(window.RouteModeActive, Is.False,
+                "Reaching Goal completes the command, so later clicks must not extend the route.");
 
             window.UndoLastRouteNode();
             Assert.That(window.RouteCount, Is.EqualTo(8));
@@ -247,6 +325,36 @@ namespace Bastion.Tests.EditMode.Levels
         }
 
         [Test]
+        public void ValidationIssues_UseDynamicHeightForWrappedChineseMessages()
+        {
+            BastionLevelEditorWindow window = CreateDraft("issue-height", 8, 6);
+            window.InvokeValidate();
+
+            ListView issues = window.rootVisualElement.Q<ListView>("IssuesList");
+
+            Assert.That(issues.virtualizationMethod,
+                Is.EqualTo(CollectionVirtualizationMethod.DynamicHeight));
+        }
+
+        [Test]
+        public void InvalidLevel_BuildActionExplainsBlockingErrorInsteadOfIgnoringClick()
+        {
+            BastionLevelEditorWindow window = CreateDraft("blocked-build", 8, 6);
+            Button build = window.rootVisualElement.Q<Button>("BuildButton");
+
+            Assert.That(window.CanBuildAndPlay, Is.False);
+            Assert.That(build.enabledSelf, Is.True,
+                "The action stays clickable so it can explain why generation is blocked.");
+
+            window.InvokeBuildAndPlay();
+
+            Assert.That(window.StatusMessage, Does.StartWith("无法生成"));
+            Assert.That(window.StatusMessage, Does.Contain("出生点"));
+            Assert.That(OpenedScenePath, Is.Null);
+            Assert.That(PlayStarted, Is.False);
+        }
+
+        [Test]
         public void SaveDraft_PersistsEvenWithErrorsAndClearsDirtyFlag()
         {
             BastionLevelEditorWindow window = CreateDraft("dirty", 8, 6);
@@ -274,6 +382,30 @@ namespace Bastion.Tests.EditMode.Levels
             window.InvokeBuildAndPlay();
 
             Assert.That(LastBuiltAsset, Is.SameAs(window.Asset));
+            Assert.That(ProgressShown, Is.True);
+            Assert.That(ProgressCleared, Is.True);
+            Assert.That(OpenedScenePath, Is.EqualTo("Assets/Bastion/Scenes/Bootstrap.unity"));
+            Assert.That(PlayStarted, Is.True);
+        }
+
+        [Test]
+        public void OpeningValidAsset_RevalidatesAndBuildsOnFirstClick()
+        {
+            BastionLevelEditorWindow authoringWindow = CreateCanonicalDraft();
+            authoringWindow.InvokeSave();
+            LevelDefinitionAsset validAsset = authoringWindow.Asset;
+            authoringWindow.Close();
+
+            BastionLevelEditorWindow reopened =
+                EditorWindow.GetWindow<BastionLevelEditorWindow>();
+            reopened.InvokeOpen(validAsset);
+
+            Assert.That(reopened.CanBuildAndPlay, Is.True,
+                "Opening an asset must not retain null or stale validation from the previous view.");
+
+            reopened.InvokeBuildAndPlay();
+
+            Assert.That(LastBuiltAsset, Is.SameAs(validAsset));
             Assert.That(OpenedScenePath, Is.EqualTo("Assets/Bastion/Scenes/Bootstrap.unity"));
             Assert.That(PlayStarted, Is.True);
         }
@@ -292,6 +424,23 @@ namespace Bastion.Tests.EditMode.Levels
             Assert.That(OpenedScenePath, Is.Null);
             Assert.That(PlayStarted, Is.False);
             Assert.That(window.StatusMessage, Does.Contain("Forced build failure"));
+        }
+
+        [Test]
+        public void BuildAndPlay_ShowsThrownBuildFailureInsteadOfLookingUnresponsive()
+        {
+            BastionLevelEditorWindow.BuildExecutor = _ =>
+                throw new InvalidOperationException("Missing required prefab");
+            BastionLevelEditorWindow window = CreateCanonicalDraft();
+            window.InvokeSave();
+            window.InvokeValidate();
+
+            Assert.DoesNotThrow(window.InvokeBuildAndPlay);
+            Assert.That(OpenedScenePath, Is.Null);
+            Assert.That(PlayStarted, Is.False);
+            Assert.That(ProgressShown, Is.True);
+            Assert.That(ProgressCleared, Is.True);
+            Assert.That(window.StatusMessage, Does.Contain("Missing required prefab"));
         }
 
         [Test]
