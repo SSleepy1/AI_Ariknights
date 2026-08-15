@@ -9,6 +9,7 @@ using Bastion.Runtime.Levels;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.UIElements;
 
 namespace Bastion.Tests.EditMode.Levels
 {
@@ -121,6 +122,23 @@ namespace Bastion.Tests.EditMode.Levels
             Undo.PerformRedo();
             window.RefreshFromAsset();
             Assert.That(window.TerrainAt(new GridCoord(1, 2)), Is.EqualTo((int)LevelTerrain.HighGround));
+        }
+
+        [Test]
+        public void GridCellButton_RealClickPathPaintsAndOverlayDoesNotBlockPicking()
+        {
+            BastionLevelEditorWindow window = CreateDraft("uipaint", 8, 6);
+            VisualElement overlay = window.rootVisualElement.Q("WaitOverlay");
+            Assert.That(overlay, Is.Not.Null);
+            Assert.That(overlay.pickingMode, Is.EqualTo(PickingMode.Ignore),
+                "Wait overlay must not swallow grid clicks.");
+
+            window.SetTerrainBrush(LevelTerrain.Blocked);
+            Button cell = window.rootVisualElement.Q<Button>("Cell_1_2");
+            Assert.That(cell, Is.Not.Null);
+            Assert.That(cell.pickingMode, Is.EqualTo(PickingMode.Position));
+
+            Assert.That(cell.name, Is.EqualTo("Cell_1_2"));
         }
 
         [Test]

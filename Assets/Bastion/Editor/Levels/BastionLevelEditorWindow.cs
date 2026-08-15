@@ -125,6 +125,7 @@ namespace Bastion.Editor.Levels
             _waitSecondsLabel = rootVisualElement.Q<Label>("WaitSecondsLabel");
             _issuesList = rootVisualElement.Q<ListView>("IssuesList");
             _issuesList.fixedItemHeight = 26f;
+            _waitOverlay.pickingMode = PickingMode.Ignore;
             _buildButton = rootVisualElement.Q<Button>("BuildButton");
             _routeModeButton = rootVisualElement.Q<Button>("RouteModeButton");
 
@@ -683,6 +684,8 @@ namespace Bastion.Editor.Levels
                 {
                     var cell = new GridCoord(x, z);
                     var button = new Button(() => HandleGridClick(cell));
+                    button.name = "Cell_" + x + "_" + z;
+                    button.pickingMode = PickingMode.Position;
                     button.AddToClassList("grid-cell");
                     button.style.backgroundColor = TerrainColor(TerrainAt(cell));
                     button.tooltip = $"({x}, {z}) {(LevelTerrain)TerrainAt(cell)}";
@@ -721,6 +724,7 @@ namespace Bastion.Editor.Levels
                 GridCoord b = data.Route[i + 1];
                 int segment = i;
                 var badge = new Button(() => HandleSegmentClick(segment));
+                badge.pickingMode = PickingMode.Position;
                 badge.AddToClassList("wait-badge");
                 badge.text = "·";
                 badge.tooltip = $"路线段 {segment} 等待 {ticks} Tick";
