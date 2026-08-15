@@ -350,9 +350,7 @@ namespace Bastion.Editor.Levels
                 return;
             }
 
-            _selectedCell = cell;
-            _selectedSegment = null;
-            RefreshAll();
+            ApplyTerrainPaint(cell);
         }
 
         private void ExtendRoute(GridCoord cell)

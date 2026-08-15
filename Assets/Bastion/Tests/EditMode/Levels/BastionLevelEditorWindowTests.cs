@@ -124,6 +124,22 @@ namespace Bastion.Tests.EditMode.Levels
         }
 
         [Test]
+        public void TerrainBrush_GridClickPath_PaintsTheClickedCell()
+        {
+            BastionLevelEditorWindow window = CreateDraft("clickpaint", 8, 6);
+            window.SetTerrainBrush(LevelTerrain.Blocked);
+            window.ClickCellForTests(new GridCoord(1, 2));
+
+            Assert.That(window.TerrainAt(new GridCoord(1, 2)), Is.EqualTo((int)LevelTerrain.Blocked));
+            Assert.That(window.TerrainAt(new GridCoord(2, 2)), Is.EqualTo((int)LevelTerrain.Ground));
+            Assert.That(window.HasDirtyChanges, Is.True);
+
+            Undo.PerformUndo();
+            window.RefreshFromAsset();
+            Assert.That(window.TerrainAt(new GridCoord(1, 2)), Is.EqualTo((int)LevelTerrain.Ground));
+        }
+
+        [Test]
         public void RouteMode_OnlyStartsAtEntryAndAcceptsOrthogonalUnusedCells()
         {
             BastionLevelEditorWindow window = CreateDraft("route", 8, 6);
