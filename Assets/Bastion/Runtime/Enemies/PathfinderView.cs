@@ -1,6 +1,7 @@
 using System;
 using Bastion.Core.Grid;
 using Bastion.Gameplay.Battle;
+using Bastion.Gameplay.Levels;
 using Bastion.Runtime.Battle;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -24,6 +25,7 @@ namespace Bastion.Runtime.Enemies
         private PathfinderRuntimeState _state;
         private Action _onSelected;
         private float _worldY;
+        private BattleGridGeometry _geometry;
         private Transform _visualRoot;
         private PathfinderRepairEffectView _repairEffect;
         private BoxCollider _selectionCollider;
@@ -52,11 +54,17 @@ namespace Bastion.Runtime.Enemies
 
         public void Bind(PathfinderRuntimeState state, float worldY, Action onSelected = null)
         {
-            Bind(state, worldY, null, onSelected);
+            Bind(state, worldY, null, null, onSelected);
         }
 
         public void Bind(PathfinderRuntimeState state, float worldY,
             BattleRunner runner, Action onSelected = null)
+        {
+            Bind(state, worldY, null, runner, onSelected);
+        }
+
+        public void Bind(PathfinderRuntimeState state, float worldY,
+            BattleGridGeometry geometry, BattleRunner runner, Action onSelected = null)
         {
             _state = state ?? throw new ArgumentNullException(nameof(state));
             if (float.IsNaN(worldY) || float.IsInfinity(worldY))
@@ -65,6 +73,7 @@ namespace Bastion.Runtime.Enemies
             RestoreVisualState();
             _onSelected = onSelected;
             _worldY = worldY;
+            _geometry = geometry;
             ResolveVisualState();
             _repairEffect?.Bind(_state, runner);
             EnsureSelectionCollider();
@@ -89,7 +98,13 @@ namespace Bastion.Runtime.Enemies
                 return;
             }
 
-            var center = BattleGrid.GetWorldCenter(_state.Cell);
+            if (_geometry == null)
+            {
+                _repairEffect?.Refresh();
+                return;
+            }
+
+            var center = _geometry.GetWorldCenter(_state.Cell);
             transform.position = new Vector3(center.X, _worldY, center.Y);
             transform.rotation = Quaternion.Euler(0f, (int)_state.Facing * 90f, 0f);
             _repairEffect?.Refresh();

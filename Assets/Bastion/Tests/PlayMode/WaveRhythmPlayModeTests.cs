@@ -445,7 +445,7 @@ namespace Bastion.Tests.PlayMode
         }
 
         private static BattleRules CreateRules() =>
-            BattleRules.CreatePrototype(PrototypeBattleMap.CreatePath());
+            LevelTestSessionFactory.CreateRules(LevelTestSessionFactory.CanonicalMap());
 
         private sealed class HudFixture : IDisposable
         {

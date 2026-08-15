@@ -3,6 +3,7 @@ using System.Linq;
 using Bastion.Core.Grid;
 using Bastion.Core.Math;
 using Bastion.Gameplay.Battle;
+using Bastion.Tests.EditMode.Levels;
 using Bastion.Gameplay.Pathing;
 using NUnit.Framework;
 
@@ -329,7 +330,7 @@ namespace Bastion.Tests.EditMode.Battle
         private static BattleSession CreateSession()
         {
             return BattleSession.CreateWithoutAutomaticWavesForTests(
-                BattleRules.CreatePrototype(PrototypeBattleMap.CreatePath()));
+                BattleRules.CreatePrototype(LevelTestMaps.CanonicalPrototype()));
         }
 
         private static int GetBlockingNode(BattleRules rules, GridCoord cell)

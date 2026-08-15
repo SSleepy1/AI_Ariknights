@@ -46,17 +46,17 @@ namespace Bastion.Tests.PlayMode
             {
                 fixture.Input.BeginPlacement();
                 Assert.That(fixture.Input.TrySelectScreenPosition(
-                    ScreenCenter(fixture.Camera, new GridCoord(1, 1))), Is.True);
+                    ScreenCenter(fixture.Camera, fixture.Session, new GridCoord(1, 1))), Is.True);
                 Assert.That(fixture.Highlight.activeSelf, Is.True);
                 foreach (Button direction in fixture.Directions)
                     Assert.That(direction.gameObject.activeSelf, Is.True);
                 Assert.That(fixture.Selection.position,
-                    Is.EqualTo(WorldCenter(fixture.Selection.position.y, new GridCoord(1, 1))));
+                    Is.EqualTo(WorldCenter(fixture.Session, fixture.Selection.position.y, new GridCoord(1, 1))));
 
                 Assert.That(fixture.Input.TrySelectScreenPosition(
-                    ScreenCenter(fixture.Camera, new GridCoord(6, 3))), Is.True);
+                    ScreenCenter(fixture.Camera, fixture.Session, new GridCoord(6, 3))), Is.True);
                 Assert.That(fixture.Selection.position,
-                    Is.EqualTo(WorldCenter(fixture.Selection.position.y, new GridCoord(6, 3))));
+                    Is.EqualTo(WorldCenter(fixture.Session, fixture.Selection.position.y, new GridCoord(6, 3))));
                 Assert.That(fixture.Session.State.CommandPoints,
                     Is.EqualTo(fixture.Session.Rules.InitialCommandPoints));
                 Assert.That(fixture.Session.State.Pathfinder.DeploymentCount, Is.Zero);
@@ -70,16 +70,16 @@ namespace Bastion.Tests.PlayMode
             {
                 fixture.Input.BeginPlacement();
                 Assert.That(fixture.Input.TrySelectScreenPosition(
-                    ScreenCenter(fixture.Camera, new GridCoord(3, 3))), Is.True);
+                    ScreenCenter(fixture.Camera, fixture.Session, new GridCoord(3, 3))), Is.True);
                 Vector3 selected = fixture.Selection.position;
                 int commandPoints = fixture.Session.State.CommandPoints;
 
                 Assert.That(fixture.Input.TrySelectScreenPosition(
                     fixture.Camera.WorldToScreenPoint(new Vector3(-7f, 0f, -3f))), Is.False);
                 Assert.That(fixture.Input.TrySelectScreenPosition(
-                    ScreenCenter(fixture.Camera, new GridCoord(0, 2))), Is.False);
+                    ScreenCenter(fixture.Camera, fixture.Session, new GridCoord(0, 2))), Is.False);
                 Assert.That(fixture.Input.TrySelectScreenPosition(
-                    ScreenCenter(fixture.Camera, new GridCoord(2, 1))), Is.False);
+                    ScreenCenter(fixture.Camera, fixture.Session, new GridCoord(2, 1))), Is.False);
 
                 Assert.That(fixture.Selection.position, Is.EqualTo(selected));
                 Assert.That(fixture.Session.State.CommandPoints, Is.EqualTo(commandPoints));
@@ -94,14 +94,14 @@ namespace Bastion.Tests.PlayMode
             {
                 fixture.Input.BeginPlacement();
                 Assert.That(fixture.Input.TrySelectScreenPosition(
-                    ScreenCenter(fixture.Camera, new GridCoord(1, 1))), Is.True);
+                    ScreenCenter(fixture.Camera, fixture.Session, new GridCoord(1, 1))), Is.True);
 
                 fixture.Input.ShowRange(GridDirection.North);
                 GridCoord[] expected = fixture.Session.Rules.AttackRange.GetCells(
                     new GridCoord(1, 1), GridDirection.North);
                 for (int index = 0; index < expected.Length; index++)
                 {
-                    var center = BattleGrid.GetWorldCenter(expected[index]);
+                    var center = fixture.Session.Rules.Map.Grid.GetWorldCenter(expected[index]);
                     Assert.That(fixture.Previews[index].transform.position,
                         Is.EqualTo(new Vector3(center.X, fixture.Selection.position.y, center.Y)));
                 }
@@ -115,7 +115,7 @@ namespace Bastion.Tests.PlayMode
             {
                 fixture.Input.BeginPlacement();
                 Assert.That(fixture.Input.TrySelectScreenPosition(
-                    ScreenCenter(fixture.Camera, new GridCoord(3, 3))), Is.True);
+                    ScreenCenter(fixture.Camera, fixture.Session, new GridCoord(3, 3))), Is.True);
                 fixture.Directions[(int)GridDirection.West].onClick.Invoke();
                 fixture.Session.Tick();
                 yield return null;
@@ -136,13 +136,13 @@ namespace Bastion.Tests.PlayMode
                 var laterCell = new GridCoord(6, 3);
                 fixture.Input.BeginPlacement();
                 Assert.That(fixture.Input.TrySelectScreenPosition(
-                    ScreenCenter(fixture.Camera, confirmedCell)), Is.True);
+                    ScreenCenter(fixture.Camera, fixture.Session, confirmedCell)), Is.True);
                 fixture.Directions[(int)GridDirection.West].onClick.Invoke();
 
                 Assert.That(fixture.Input.TrySelectScreenPosition(
-                    ScreenCenter(fixture.Camera, laterCell)), Is.False);
+                    ScreenCenter(fixture.Camera, fixture.Session, laterCell)), Is.False);
                 Assert.That(fixture.Selection.position,
-                    Is.EqualTo(WorldCenter(fixture.Selection.position.y, confirmedCell)));
+                    Is.EqualTo(WorldCenter(fixture.Session, fixture.Selection.position.y, confirmedCell)));
 
                 fixture.Session.Tick();
                 yield return null;
@@ -178,18 +178,76 @@ namespace Bastion.Tests.PlayMode
             {
                 fixture.Input.BeginPlacement();
                 fixture.Input.TrySelectScreenPosition(
-                    ScreenCenter(fixture.Camera, new GridCoord(3, 3)));
+                    ScreenCenter(fixture.Camera, fixture.Session, new GridCoord(3, 3)));
                 fixture.Input.ShowRange(GridDirection.North);
                 fixture.Input.CancelPlacement();
                 AssertPlacementHidden(fixture);
 
                 fixture.Input.BeginPlacement();
                 fixture.Input.TrySelectScreenPosition(
-                    ScreenCenter(fixture.Camera, new GridCoord(3, 3)));
+                    ScreenCenter(fixture.Camera, fixture.Session, new GridCoord(3, 3)));
                 fixture.Session.State.Outcome = BattleOutcome.Victory;
                 fixture.Input.SetInteractionEnabled(false);
                 AssertPlacementHidden(fixture);
             }
+        }
+
+        [Test]
+        public void SmallMap_EdgeCellSelectsAndDeploysWhileOutsidePointsAreRejected()
+        {
+            using (InputFixture fixture = CreateInputFixtureForSession(
+                LevelTestSessionFactory.CreateSmallSession(), 8f))
+            {
+                fixture.Input.BeginPlacement();
+                Assert.That(fixture.Input.TrySelectScreenPosition(
+                    ScreenCenter(fixture.Camera, fixture.Session, new GridCoord(0, 0))), Is.True);
+                Assert.That(fixture.Input.TrySelectScreenPosition(
+                    fixture.Camera.WorldToScreenPoint(new Vector3(3.5f, 0f, 0f))), Is.False);
+                Assert.That(fixture.Input.TrySelectScreenPosition(
+                    fixture.Camera.WorldToScreenPoint(new Vector3(-3.5f, 0f, 0f))), Is.False);
+
+                fixture.Directions[(int)GridDirection.North].onClick.Invoke();
+                fixture.Session.Tick();
+
+                Assert.That(fixture.Session.State.Pathfinder.IsDeployed, Is.True);
+                Assert.That(fixture.Session.State.Pathfinder.Cell, Is.EqualTo(new GridCoord(0, 0)));
+            }
+        }
+
+        [Test]
+        public void LargeMap_FarEdgeCellSelectsAndDeploys()
+        {
+            using (InputFixture fixture = CreateInputFixtureForSession(
+                LevelTestSessionFactory.CreateLargeSession(), 14f))
+            {
+                fixture.Input.BeginPlacement();
+                Assert.That(fixture.Input.TrySelectScreenPosition(
+                    ScreenCenter(fixture.Camera, fixture.Session, new GridCoord(15, 11))), Is.True);
+                fixture.Directions[(int)GridDirection.West].onClick.Invoke();
+                fixture.Session.Tick();
+
+                Assert.That(fixture.Session.State.Pathfinder.IsDeployed, Is.True);
+                Assert.That(fixture.Session.State.Pathfinder.Cell, Is.EqualTo(new GridCoord(15, 11)));
+            }
+        }
+
+        [Test]
+        public void PathfinderView_UsesSessionMapGeometryForRendering()
+        {
+            BattleSession session = LevelTestSessionFactory.CreateLargeSession();
+            Assert.That(session.TryQueueDeploy(new GridCoord(8, 6), GridDirection.East), Is.True);
+            session.Tick();
+            Assert.That(session.State.Pathfinder.IsDeployed, Is.True);
+
+            var root = new GameObject("PathfinderViewGeometryFixture");
+            var view = root.AddComponent<PathfinderView>();
+            view.Bind(session.State.Pathfinder, 0.2f, session.Rules.Map.Grid, null);
+
+            Float2 expected = session.Rules.Map.Grid.GetWorldCenter(new GridCoord(8, 6));
+            Assert.That(root.transform.position.x, Is.EqualTo(expected.X).Within(0.0001f));
+            Assert.That(root.transform.position.z, Is.EqualTo(expected.Y).Within(0.0001f));
+
+            Object.DestroyImmediate(root);
         }
 
         [UnityTest]
@@ -260,7 +318,7 @@ namespace Bastion.Tests.PlayMode
 
             Camera camera = GetField<Camera>(input, "battleCamera");
             var selectedCell = new GridCoord(3, 3);
-            Float2 center = BattleGrid.GetWorldCenter(selectedCell);
+            Float2 center = session.Rules.Map.Grid.GetWorldCenter(selectedCell);
             Vector2 screen = camera.WorldToScreenPoint(new Vector3(center.X, 0f, center.Y));
             Assert.That(input.TrySelectScreenPosition(screen), Is.True);
             GetField<Button[]>(input, "directionButtons")[(int)GridDirection.West]
@@ -357,21 +415,22 @@ namespace Bastion.Tests.PlayMode
                 Assert.That(preview.activeSelf, Is.False);
         }
 
-        private static Vector3 WorldCenter(float y, GridCoord cell)
+        private static Vector3 WorldCenter(BattleSession session, float y, GridCoord cell)
         {
-            Float2 center = BattleGrid.GetWorldCenter(cell);
+            Float2 center = session.Rules.Map.Grid.GetWorldCenter(cell);
             return new Vector3(center.X, y, center.Y);
         }
 
-        private static Vector2 ScreenCenter(Camera camera, GridCoord cell) =>
-            camera.WorldToScreenPoint(WorldCenter(0f, cell));
+        private static Vector2 ScreenCenter(Camera camera, BattleSession session, GridCoord cell) =>
+            camera.WorldToScreenPoint(WorldCenter(session, 0f, cell));
 
-        private static InputFixture CreateInputFixture()
+        private static InputFixture CreateInputFixture() =>
+            CreateInputFixtureForSession(LevelTestSessionFactory.CreateCanonicalSession(), 10f);
+
+        private static InputFixture CreateInputFixtureForSession(BattleSession session, float orthographicSize)
         {
             var root = new GameObject("MultiCellInputFixture");
             root.SetActive(false);
-            BattleSession session = BattleSession.CreateWithoutAutomaticWavesForTests(
-                BattleRules.CreatePrototype(PrototypeBattleMap.CreatePath()));
             var input = root.AddComponent<DeploymentInputController>();
 
             Camera camera = new GameObject("Camera").AddComponent<Camera>();
@@ -379,7 +438,7 @@ namespace Bastion.Tests.PlayMode
             camera.transform.SetPositionAndRotation(
                 new Vector3(0f, 10f, 0f), Quaternion.Euler(90f, 0f, 0f));
             camera.orthographic = true;
-            camera.orthographicSize = 10f;
+            camera.orthographicSize = orthographicSize;
 
             GameObject canvasObject = new GameObject("Canvas", typeof(Canvas), typeof(GraphicRaycaster));
             canvasObject.transform.SetParent(root.transform, false);
@@ -414,14 +473,23 @@ namespace Bastion.Tests.PlayMode
             };
             previews[0].transform.SetParent(root.transform, false);
             previews[1].transform.SetParent(root.transform, false);
-            GameObject[] hints = new GameObject[42];
+            var grid = session.Rules.Map.Grid;
+            int legalCount = 0;
+            for (int z = 0; z < grid.Height; z++)
+                for (int x = 0; x < grid.Width; x++)
+                    if (session.Rules.Map.IsPathfinderLegal(new GridCoord(x, z))) legalCount++;
+            GameObject[] hints = new GameObject[legalCount];
             int hintIndex = 0;
-            foreach (PrototypeCellDefinition definition in session.Rules.Map.Cells)
+            for (int z = 0; z < grid.Height; z++)
             {
-                if (!definition.IsPathfinderLegal) continue;
-                hints[hintIndex++] = new GameObject("Hint_" + definition.Cell.X + "_" + definition.Cell.Z);
-                hints[hintIndex - 1].transform.SetParent(root.transform, false);
-                hints[hintIndex - 1].SetActive(false);
+                for (int x = 0; x < grid.Width; x++)
+                {
+                    var cell = new GridCoord(x, z);
+                    if (!session.Rules.Map.IsPathfinderLegal(cell)) continue;
+                    hints[hintIndex++] = new GameObject("Hint_" + cell.X + "_" + cell.Z);
+                    hints[hintIndex - 1].transform.SetParent(root.transform, false);
+                    hints[hintIndex - 1].SetActive(false);
+                }
             }
 
             SetField(input, "battlefieldInputSurface", surface);

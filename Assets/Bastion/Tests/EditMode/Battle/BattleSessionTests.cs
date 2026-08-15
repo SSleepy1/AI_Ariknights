@@ -4,7 +4,7 @@ using System.Linq;
 using Bastion.Core.Grid;
 using Bastion.Core.Math;
 using Bastion.Gameplay.Battle;
-using Bastion.Gameplay.Pathing;
+using Bastion.Tests.EditMode.Levels;
 using NUnit.Framework;
 
 namespace Bastion.Tests.EditMode.Battle
@@ -12,13 +12,34 @@ namespace Bastion.Tests.EditMode.Battle
     public sealed class BattleSessionTests
     {
         [Test]
-        public void BattleGrid_ConvertsBetweenCellsAndWorldPositions()
+        public void SessionMap_ConvertsBetweenCellsAndWorldPositions()
         {
+            BattleSession session = CreateSession();
+            Bastion.Gameplay.Levels.BattleGridGeometry grid = session.Rules.Map.Grid;
             var deploymentCell = new GridCoord(3, 2);
 
-            Assert.That(BattleGrid.GetWorldCenter(deploymentCell), Is.EqualTo(new Float2(-0.75f, -0.75f)));
-            Assert.That(BattleGrid.GetCell(new Float2(-0.75f, -0.75f)), Is.EqualTo(deploymentCell));
-            Assert.That(BattleGrid.GetCell(new Float2(0f, 0f)), Is.EqualTo(new GridCoord(4, 3)));
+            Assert.That(grid.GetWorldCenter(deploymentCell), Is.EqualTo(new Float2(-0.75f, -0.75f)));
+            Assert.That(grid.GetCell(new Float2(-0.75f, -0.75f)), Is.EqualTo(deploymentCell));
+            Assert.That(grid.GetCell(new Float2(0f, 0f)), Is.EqualTo(new GridCoord(4, 3)));
+        }
+
+        [Test]
+        public void SessionsWithDifferentMaps_ProjectTheSameWorldPositionIndependently()
+        {
+            BattleSession prototype = CreateSession();
+            BattleSession large = CreateLargeSession();
+            BattleSession small = CreateSmallSession();
+            var world = new Float2(-0.75f, -0.75f);
+
+            Assert.That(prototype.Rules.Map.Grid.GetCell(world), Is.EqualTo(new GridCoord(3, 2)));
+            Assert.That(large.Rules.Map.Grid.GetCell(world), Is.EqualTo(new GridCoord(7, 5)));
+            Assert.That(small.Rules.Map.Grid.GetCell(world), Is.EqualTo(new GridCoord(1, 1)));
+
+            Assert.That(small.TryQueueDeploy(new GridCoord(0, 0), GridDirection.North), Is.True);
+            Assert.That(large.TryQueueDeploy(new GridCoord(15, 0), GridDirection.North), Is.True);
+            Assert.That(small.Rules.Map.Grid.TryGetCell(new Float2(-3.01f, 0f), out _), Is.False);
+            Assert.That(small.Rules.Map.Grid.TryGetCell(new Float2(3f, 0f), out _), Is.False);
+            Assert.That(prototype.Rules.Map.Grid.TryGetCell(new Float2(6f, 0f), out _), Is.False);
         }
 
         [Test]
@@ -300,22 +321,6 @@ namespace Bastion.Tests.EditMode.Battle
         }
 
         [Test]
-        public void CreatePrototype_RejectsMisalignedDeploymentNode()
-        {
-            var path = new BattlePath("misaligned", new[]
-            {
-                PathNode.Move(new Float2(-5.25f, 2.25f)),
-                PathNode.Move(new Float2(-3.75f, 2.25f)),
-                PathNode.Move(new Float2(-2.25f, 0.75f)),
-                PathNode.Move(new Float2(0f, -0.75f)),
-                PathNode.Move(new Float2(0.75f, -2.25f))
-            });
-
-            ArgumentException exception = Assert.Throws<ArgumentException>(() => BattleRules.CreatePrototype(path));
-            Assert.That(exception.ParamName, Is.EqualTo("path"));
-        }
-
-        [Test]
         public void Tick_TimelyWestDeployment_BlocksAndWinsThreeWaveBattle()
         {
             BattleSession session = CreateScheduledSession();
@@ -533,7 +538,7 @@ namespace Bastion.Tests.EditMode.Battle
             session.Tick();
 
             Assert.That(enemy.IsBlocked, Is.True);
-            Assert.That(enemy.Position, Is.EqualTo(BattleGrid.GetWorldCenter(new GridCoord(3, 2))));
+            Assert.That(enemy.Position, Is.EqualTo(session.Rules.Map.Grid.GetWorldCenter(new GridCoord(3, 2))));
         }
 
         [Test]
@@ -593,9 +598,17 @@ namespace Bastion.Tests.EditMode.Battle
         private static BattleSession CreateScheduledSession() =>
             new BattleSession(CreatePrototypeRules());
 
+        private static BattleSession CreateSmallSession() =>
+            BattleSession.CreateWithoutAutomaticWavesForTests(
+                BattleRules.CreatePrototype(LevelTestMaps.Small4x4()));
+
+        private static BattleSession CreateLargeSession() =>
+            BattleSession.CreateWithoutAutomaticWavesForTests(
+                BattleRules.CreatePrototype(LevelTestMaps.Large16x12()));
+
         private static BattleRules CreatePrototypeRules()
         {
-            return BattleRules.CreatePrototype(PrototypeBattleMap.CreatePath());
+            return BattleRules.CreatePrototype(LevelTestMaps.CanonicalPrototype());
         }
 
         private static int GetBlockingNode(BattleRules rules, GridCoord cell)

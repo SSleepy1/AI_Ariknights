@@ -225,7 +225,7 @@ namespace Bastion.Tests.PlayMode
         private static BattleSession CreateSession()
         {
             return BattleSession.CreateWithoutAutomaticWavesForTests(
-                BattleRules.CreatePrototype(PrototypeBattleMap.CreatePath()));
+                LevelTestSessionFactory.CreateRules(LevelTestSessionFactory.CanonicalMap()));
         }
 
         private static void SetField<T>(object target, string name, T value)

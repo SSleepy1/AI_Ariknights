@@ -1,9 +1,12 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Bastion.Core.Grid;
 using Bastion.Gameplay.Battle;
 using Bastion.Gameplay.Enemies;
+using Bastion.Gameplay.Levels;
 using Bastion.Runtime.Battle;
+using Bastion.Runtime.Levels;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -23,6 +26,7 @@ namespace Bastion.Runtime.Enemies
         [SerializeField] private BattleControlPresenter controls;
         [SerializeField] private Camera battleCamera;
         [SerializeField] private RouteTelegraphView routeTelegraph;
+        [SerializeField] private LevelDefinitionAsset levelDefinition;
         [SerializeField] private float worldY = 0.2f;
 
         private readonly Dictionary<int, EnemyView> _enemyViews = new Dictionary<int, EnemyView>();
@@ -71,6 +75,25 @@ namespace Bastion.Runtime.Enemies
                 enabled = false;
                 return;
             }
+            if (levelDefinition == null)
+            {
+                Debug.LogError("BattlePrototypeInstaller requires a serialized LevelDefinitionAsset to configure the battle map.", this);
+                enabled = false;
+                return;
+            }
+
+            LevelValidationResult validation = LevelDefinitionValidator.Validate(
+                levelDefinition.ToData(), Array.Empty<string>());
+            if (validation.HasErrors)
+            {
+                Debug.LogError("BattlePrototypeInstaller level '" + levelDefinition.LevelId + "' is invalid: " +
+                    string.Join("; ", validation.Errors.Select(error => error.Code + ": " + error.Message)), this);
+                enabled = false;
+                return;
+            }
+
+            BattleMapDefinition map = LevelDefinitionCompiler.Compile(
+                levelDefinition.ToData(), validation);
 
             BattleRunner[] runners = FindObjectsOfType<BattleRunner>();
             if (runners.Length == 0)
@@ -94,7 +117,7 @@ namespace Bastion.Runtime.Enemies
 
             try
             {
-                _session = new BattleSession(BattleRules.CreatePrototype(PrototypeBattleMap.CreatePath()));
+                _session = new BattleSession(BattleRules.CreatePrototype(map));
                 deploymentInput.Bind(_session, battleCamera);
                 routeTelegraph.Bind(_session, _runner);
                 hud.Bind(_session, deploymentInput);
@@ -169,7 +192,7 @@ namespace Bastion.Runtime.Enemies
                         !_enemyViews.TryGetValue(result.EnemySequence, out view))
                         continue;
 
-                    var pathfinderCenter = BattleGrid.GetWorldCenter(_session.State.Pathfinder.Cell);
+                    var pathfinderCenter = _session.Rules.Map.Grid.GetWorldCenter(_session.State.Pathfinder.Cell);
                     Vector3 recoilDirection = new Vector3(
                         enemy.Position.X - pathfinderCenter.X,
                         0f,
@@ -195,7 +218,7 @@ namespace Bastion.Runtime.Enemies
                         !_enemyViews.TryGetValue(result.EnemySequence, out attackerView))
                         continue;
 
-                    var pathfinderCenter = BattleGrid.GetWorldCenter(_session.State.Pathfinder.Cell);
+                    var pathfinderCenter = _session.Rules.Map.Grid.GetWorldCenter(_session.State.Pathfinder.Cell);
                     Vector3 attackDirection = new Vector3(
                         pathfinderCenter.X - attacker.Position.X,
                         0f,
@@ -290,7 +313,7 @@ namespace Bastion.Runtime.Enemies
                 GameObject pathfinder = Instantiate(pathfinderPrefab, agentRoot);
                 _pathfinderView = pathfinder.GetComponent<PathfinderView>() ?? pathfinder.AddComponent<PathfinderView>();
                 _pathfinderView.Bind(
-                    _session.State.Pathfinder, worldY, _runner, hud.ToggleOperatorDetail);
+                    _session.State.Pathfinder, worldY, _session.Rules.Map.Grid, _runner, hud.ToggleOperatorDetail);
             }
             else
             {

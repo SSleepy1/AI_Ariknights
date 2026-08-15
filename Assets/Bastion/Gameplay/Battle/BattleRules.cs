@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Bastion.Core.Grid;
 using Bastion.Gameplay.Grid;
+using Bastion.Gameplay.Levels;
 using Bastion.Gameplay.Pathing;
 
 namespace Bastion.Gameplay.Battle
@@ -10,13 +11,12 @@ namespace Bastion.Gameplay.Battle
     public sealed class BattleRules
     {
         internal BattleRules(
-            BattlePath path,
+            BattleMapDefinition map,
             IReadOnlyList<WaveDefinition> waves,
             int initialPreparationTicks,
             int interWaveRestTicks)
         {
-            Path = path ?? throw new ArgumentNullException(nameof(path));
-            Map = PrototypeBattleMap.Create(Path);
+            if (map == null) throw new ArgumentNullException(nameof(map));
             if (waves == null)
                 throw new ArgumentNullException(nameof(waves));
             if (waves.Count == 0)
@@ -28,6 +28,7 @@ namespace Bastion.Gameplay.Battle
             if (interWaveRestTicks <= 0)
                 throw new ArgumentOutOfRangeException(nameof(interWaveRestTicks));
 
+            Map = map;
             Waves = Array.AsReadOnly(waves.ToArray());
             InitialPreparationTicks = initialPreparationTicks;
             InterWaveRestTicks = interWaveRestTicks;
@@ -60,13 +61,13 @@ namespace Bastion.Gameplay.Battle
             }
         }
 
-        public BattlePath Path { get; }
+        public BattleMapDefinition Map { get; }
+        public BattlePath Path => Map.Path;
         public int InitialLife { get; }
         public IReadOnlyList<WaveDefinition> Waves { get; }
         public int InitialPreparationTicks { get; }
         public int InterWaveRestTicks { get; }
         public int EnemyCount { get; }
-        public PrototypeBattleMap Map { get; }
         public int EnemyHitPoints { get; }
         public float EnemyMoveSpeed { get; }
         public int AttackDamage { get; }
@@ -100,14 +101,14 @@ namespace Bastion.Gameplay.Battle
                 : PathfinderBaseDeploymentCost * 2;
         }
 
-        public static BattleRules CreatePrototype(BattlePath path)
+        public static BattleRules CreatePrototype(BattleMapDefinition map)
         {
-            if (path == null)
+            if (map == null)
             {
-                throw new ArgumentNullException(nameof(path));
+                throw new ArgumentNullException(nameof(map));
             }
 
-            return new BattleRules(path, new[]
+            return new BattleRules(map, new[]
             {
                 new WaveDefinition(2, 45),
                 new WaveDefinition(2, 36),

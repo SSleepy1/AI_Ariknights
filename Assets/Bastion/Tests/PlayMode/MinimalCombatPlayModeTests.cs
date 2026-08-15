@@ -76,7 +76,7 @@ namespace Bastion.Tests.PlayMode
             Text detailHitPoints = CreateText("DetailHitPoints");
             Image detailHitPointsFill = CreateImage("DetailHitPointsFill");
             EventSystem eventSystem = new GameObject("EventSystem").AddComponent<EventSystem>();
-            Float2 deploymentCenter = BattleGrid.GetWorldCenter(new GridCoord(3, 2));
+            Float2 deploymentCenter = session.Rules.Map.Grid.GetWorldCenter(new GridCoord(3, 2));
             deploymentTile.position = new Vector3(deploymentCenter.X, 0f, deploymentCenter.Y);
 
             SetField(controller, "tileButton", tile);
@@ -138,7 +138,7 @@ namespace Bastion.Tests.PlayMode
                     new GridCoord(3, 2), GridDirection.West);
                 for (int index = 0; index < previews.Length; index++)
                 {
-                    Float2 center = BattleGrid.GetWorldCenter(expectedRange[index]);
+                    Float2 center = session.Rules.Map.Grid.GetWorldCenter(expectedRange[index]);
                     Assert.That(previews[index].transform.position,
                         Is.EqualTo(new Vector3(center.X, deploymentTile.position.y, center.Y)));
                 }
@@ -707,14 +707,15 @@ namespace Bastion.Tests.PlayMode
 
             try
             {
+                var grid = LevelTestSessionFactory.CanonicalMap().Grid;
                 foreach (GridDirection direction in Enum.GetValues(typeof(GridDirection)))
                 {
                     var state = new PathfinderRuntimeState(8, 360);
                     state.Deploy(new GridCoord(3, 2), direction, 0, 8, 12);
-                    view.Bind(state, 0.4f);
+                    view.Bind(state, 0.4f, grid, null);
                     view.Refresh();
 
-                    Float2 center = BattleGrid.GetWorldCenter(state.Cell);
+                    Float2 center = grid.GetWorldCenter(state.Cell);
                     Assert.That(gameObject.transform.position,
                         Is.EqualTo(new Vector3(center.X, 0.4f, center.Y)));
                     Assert.That(gameObject.transform.eulerAngles.y,
@@ -741,8 +742,9 @@ namespace Bastion.Tests.PlayMode
 
             try
             {
-                view.Bind(state, 0.4f);
-                Float2 center = BattleGrid.GetWorldCenter(state.Cell);
+                var grid = LevelTestSessionFactory.CanonicalMap().Grid;
+                view.Bind(state, 0.4f, grid, null);
+                Float2 center = grid.GetWorldCenter(state.Cell);
                 var expectedRootPosition = new Vector3(center.X, 0.4f, center.Y);
                 Vector3 authoredWorldPosition = visualRoot.position;
                 float peakDistance = 0f;
@@ -2241,7 +2243,7 @@ namespace Bastion.Tests.PlayMode
         private static BattleSession CreateSession()
         {
             return BattleSession.CreateWithoutAutomaticWavesForTests(
-                BattleRules.CreatePrototype(PrototypeBattleMap.CreatePath()));
+                LevelTestSessionFactory.CreateRules(LevelTestSessionFactory.CanonicalMap()));
         }
 
         private static int GetBlockingNode(BattleRules rules, GridCoord cell)

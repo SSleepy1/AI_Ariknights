@@ -1,5 +1,6 @@
 using Bastion.Core.Grid;
 using Bastion.Gameplay.Battle;
+using Bastion.Tests.EditMode.Levels;
 using NUnit.Framework;
 
 namespace Bastion.Tests.EditMode.Battle
@@ -9,23 +10,33 @@ namespace Bastion.Tests.EditMode.Battle
         [Test]
         public void TryQueueDeploy_AcceptsAllFortyTwoLegalCellsAndRejectsSixIllegalCells()
         {
-            BattleRules rules = BattleRules.CreatePrototype(PrototypeBattleMap.CreatePath());
-            foreach (PrototypeCellDefinition definition in rules.Map.Cells)
+            BattleRules rules = BattleRules.CreatePrototype(LevelTestMaps.CanonicalPrototype());
+            int legalCount = 0;
+            var grid = rules.Map.Grid;
+            for (int z = 0; z < grid.Height; z++)
             {
-                BattleSession session = BattleSession.CreateWithoutAutomaticWavesForTests(rules);
-                bool accepted = session.TryQueueDeploy(definition.Cell, GridDirection.North);
-                Assert.That(accepted, Is.EqualTo(definition.IsPathfinderLegal), definition.Cell.ToString());
-                if (accepted)
+                for (int x = 0; x < grid.Width; x++)
                 {
-                    session.Tick();
-                    Assert.That(session.State.Pathfinder.Cell, Is.EqualTo(definition.Cell));
-                }
-                else
-                {
-                    Assert.That(session.State.CommandPoints, Is.EqualTo(rules.InitialCommandPoints));
-                    Assert.That(session.State.Pathfinder.DeploymentCount, Is.Zero);
+                    var cell = new GridCoord(x, z);
+                    bool legal = rules.Map.IsPathfinderLegal(cell);
+                    if (legal) legalCount++;
+                    BattleSession session = BattleSession.CreateWithoutAutomaticWavesForTests(rules);
+                    bool accepted = session.TryQueueDeploy(cell, GridDirection.North);
+                    Assert.That(accepted, Is.EqualTo(legal), cell.ToString());
+                    if (accepted)
+                    {
+                        session.Tick();
+                        Assert.That(session.State.Pathfinder.Cell, Is.EqualTo(cell));
+                    }
+                    else
+                    {
+                        Assert.That(session.State.CommandPoints, Is.EqualTo(rules.InitialCommandPoints));
+                        Assert.That(session.State.Pathfinder.DeploymentCount, Is.Zero);
+                    }
                 }
             }
+
+            Assert.That(legalCount, Is.EqualTo(42));
         }
 
         [TestCase(1, 2)]
@@ -44,7 +55,7 @@ namespace Bastion.Tests.EditMode.Battle
             session.Tick();
 
             Assert.That(enemy.IsBlocked, Is.True);
-            Assert.That(enemy.Position, Is.EqualTo(BattleGrid.GetWorldCenter(cell)));
+            Assert.That(enemy.Position, Is.EqualTo(session.Rules.Map.Grid.GetWorldCenter(cell)));
         }
 
         [Test]
@@ -120,8 +131,26 @@ namespace Bastion.Tests.EditMode.Battle
             Assert.That(session.State.Pathfinder.NextDeploymentCost, Is.EqualTo(16));
         }
 
+        [Test]
+        public void Tick_BlocksAtLargeMapFarRouteCellExactMappedNode()
+        {
+            BattleSession session = BattleSession.CreateWithoutAutomaticWavesForTests(
+                BattleRules.CreatePrototype(LevelTestMaps.Large16x12()));
+            var cell = new GridCoord(8, 5);
+            Assert.That(session.TryQueueDeploy(cell, GridDirection.North), Is.True);
+            session.Tick();
+            BattleEnemy enemy = session.SpawnEnemyForTests();
+            Assert.That(session.Rules.Map.TryGetBlockingMoveNodeIndex(cell, out int nodeIndex), Is.True);
+            session.SetProgressForTests(enemy.Sequence, nodeIndex, 0d);
+
+            session.Tick();
+
+            Assert.That(enemy.IsBlocked, Is.True);
+            Assert.That(enemy.Position, Is.EqualTo(session.Rules.Map.Grid.GetWorldCenter(cell)));
+        }
+
         private static BattleSession CreateSession() =>
             BattleSession.CreateWithoutAutomaticWavesForTests(
-                BattleRules.CreatePrototype(PrototypeBattleMap.CreatePath()));
+                BattleRules.CreatePrototype(LevelTestMaps.CanonicalPrototype()));
     }
 }

@@ -264,7 +264,7 @@ namespace Bastion.Gameplay.Battle
         {
             if (!TryGetActiveBlockingMoveNode(out int nodeIndex)) return;
 
-            Float2 center = BattleGrid.GetWorldCenter(State.Pathfinder.Cell);
+            Float2 center = Rules.Map.Grid.GetWorldCenter(State.Pathfinder.Cell);
             for (int index = 0; index < State.Enemies.Count; index++)
             {
                 BattleEnemy enemy = State.Enemies[index];
@@ -283,7 +283,7 @@ namespace Bastion.Gameplay.Battle
         {
             if (!State.Pathfinder.IsDeployed)
             {
-                nodeIndex = PrototypeCellDefinition.NoBlockingMoveNode;
+                nodeIndex = -1;
                 return false;
             }
 
@@ -419,7 +419,9 @@ namespace Bastion.Gameplay.Battle
             for (int index = 0; index < State.Enemies.Count; index++)
             {
                 BattleEnemy enemy = State.Enemies[index];
-                if (!enemy.IsAlive || !Contains(cells, BattleGrid.GetCell(enemy.Position)))
+                if (!enemy.IsAlive ||
+                    !Rules.Map.Grid.TryGetCell(enemy.Position, out GridCoord enemyCell) ||
+                    !Contains(cells, enemyCell))
                 {
                     continue;
                 }

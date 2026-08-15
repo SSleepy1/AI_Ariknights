@@ -3,10 +3,13 @@ using System.Collections.Generic;
 using System.Linq;
 using Bastion.Core.Grid;
 using Bastion.Core.Math;
+using Bastion.Editor.Levels;
 using Bastion.Gameplay.Battle;
+using Bastion.Gameplay.Levels;
 using Bastion.Runtime.Bootstrap;
 using Bastion.Runtime.Battle;
 using Bastion.Runtime.Enemies;
+using Bastion.Runtime.Levels;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -285,6 +288,7 @@ namespace Bastion.Editor.Battle
                              "controls",
                              "battleCamera",
                              "routeTelegraph",
+                             "levelDefinition",
                              "worldY"
                          })
                 {
@@ -546,11 +550,14 @@ namespace Bastion.Editor.Battle
             outcomeShade.SetActive(false);
             outcomePanel.SetActive(false);
 
+            BattleMapDefinition map = LoadCanonicalMap();
+            Float2 entryEndpoint = map.Path[0].Position;
+            Float2 goalEndpoint = map.Path[map.Path.NodeCount - 1].Position;
             Transform entry = RequireSceneObject(scene, "[Environment]/Entry").transform;
-            entry.position = new Vector3(-6f, 0f, -0.75f);
+            entry.position = new Vector3(entryEndpoint.X, 0f, entryEndpoint.Y);
             entry.rotation = RightFacingUprightMarkerRotation;
             Transform goal = RequireSceneObject(scene, "[Environment]/Goal").transform;
-            goal.position = new Vector3(6f, 0f, 0.75f);
+            goal.position = new Vector3(goalEndpoint.X, 0f, goalEndpoint.Y);
             goal.rotation = RightFacingUprightMarkerRotation;
         }
 
@@ -604,28 +611,34 @@ namespace Bastion.Editor.Battle
             Material roadMaterial = RequireAsset<Material>(RoadMaterialPath);
             Material highGroundMaterial = RequireAsset<Material>(HighGroundMaterialPath);
 
-            PrototypeBattleMap map = PrototypeBattleMap.Create(PrototypeBattleMap.CreatePath());
-            foreach (PrototypeCellDefinition definition in map.Cells)
+            BattleMapDefinition map = LoadCanonicalMap();
+            for (int z = 0; z < map.Height; z++)
             {
-                GameObject prefab = definition.Kind == PrototypeCellKind.Route
-                    ? roadPrefab
-                    : definition.Kind == PrototypeCellKind.HighGround
+                for (int x = 0; x < map.Width; x++)
+                {
+                    var cell = new GridCoord(x, z);
+                    LevelTerrain terrain = map.GetTerrain(cell);
+                    bool onRoute = map.TryGetBlockingMoveNodeIndex(cell, out _);
+                    GameObject prefab = terrain == LevelTerrain.HighGround
                         ? highGroundPrefab
-                        : groundPrefab;
-                Material material = definition.Kind == PrototypeCellKind.Route
-                    ? roadMaterial
-                    : definition.Kind == PrototypeCellKind.HighGround
+                        : onRoute
+                            ? roadPrefab
+                            : groundPrefab;
+                    Material material = terrain == LevelTerrain.HighGround
                         ? highGroundMaterial
-                        : groundMaterial;
+                        : onRoute
+                            ? roadMaterial
+                            : groundMaterial;
 
-                GameObject tile = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
-                tile.name = "Tile_" + definition.Cell.X + "_" + definition.Cell.Z;
-                tile.transform.SetParent(environment, false);
-                Float2 center = BattleGrid.GetWorldCenter(definition.Cell);
-                tile.transform.position = new Vector3(center.X, 0f, center.Y);
-                Renderer renderer = tile.GetComponentInChildren<Renderer>(true);
-                if (renderer != null)
-                    renderer.sharedMaterial = material;
+                    GameObject tile = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+                    tile.name = "Tile_" + x + "_" + z;
+                    tile.transform.SetParent(environment, false);
+                    Float2 center = map.Grid.GetWorldCenter(cell);
+                    tile.transform.position = new Vector3(center.X, 0f, center.Y);
+                    Renderer renderer = tile.GetComponentInChildren<Renderer>(true);
+                    if (renderer != null)
+                        renderer.sharedMaterial = material;
+                }
             }
         }
 
@@ -650,25 +663,29 @@ namespace Bastion.Editor.Battle
 
             var legalParent = new GameObject("LegalHints");
             legalParent.transform.SetParent(parent, false);
-            PrototypeBattleMap map = PrototypeBattleMap.Create(PrototypeBattleMap.CreatePath());
+            BattleMapDefinition map = LoadCanonicalMap();
             var hints = new List<GameObject>(42);
-            foreach (PrototypeCellDefinition definition in map.Cells)
+            for (int z = 0; z < map.Height; z++)
             {
-                if (!definition.IsPathfinderLegal)
-                    continue;
+                for (int x = 0; x < map.Width; x++)
+                {
+                    var cell = new GridCoord(x, z);
+                    if (!map.IsPathfinderLegal(cell))
+                        continue;
 
-                var hint = new GameObject("Hint_" + definition.Cell.X + "_" + definition.Cell.Z);
-                hint.transform.SetParent(legalParent.transform, false);
-                Float2 center = BattleGrid.GetWorldCenter(definition.Cell);
-                hint.transform.position = new Vector3(center.X, 0.215f, center.Y);
-                MeshFilter filter = hint.AddComponent<MeshFilter>();
-                filter.sharedMesh = cornerMesh;
-                MeshRenderer renderer = hint.AddComponent<MeshRenderer>();
-                renderer.sharedMaterial = hintMaterial;
-                renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                renderer.receiveShadows = false;
-                hint.SetActive(false);
-                hints.Add(hint);
+                    var hint = new GameObject("Hint_" + x + "_" + z);
+                    hint.transform.SetParent(legalParent.transform, false);
+                    Float2 center = map.Grid.GetWorldCenter(cell);
+                    hint.transform.position = new Vector3(center.X, 0.215f, center.Y);
+                    MeshFilter filter = hint.AddComponent<MeshFilter>();
+                    filter.sharedMesh = cornerMesh;
+                    MeshRenderer renderer = hint.AddComponent<MeshRenderer>();
+                    renderer.sharedMaterial = hintMaterial;
+                    renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    renderer.receiveShadows = false;
+                    hint.SetActive(false);
+                    hints.Add(hint);
+                }
             }
 
             return new DeploymentObjects(selection, highlight, rangePreviews, hints.ToArray());
@@ -724,7 +741,7 @@ namespace Bastion.Editor.Battle
             outline.useWorldSpace = false;
             outline.loop = true;
             outline.positionCount = 4;
-            float half = BattleGrid.CellSize * 0.42f;
+            float half = BattleGridGeometry.CellSize * 0.42f;
             outline.SetPosition(0, new Vector3(-half, 0.025f, -half));
             outline.SetPosition(1, new Vector3(half, 0.025f, -half));
             outline.SetPosition(2, new Vector3(half, 0.025f, half));
@@ -749,7 +766,7 @@ namespace Bastion.Editor.Battle
             fill.name = "Fill";
             fill.transform.SetParent(parent, false);
             fill.transform.localScale = new Vector3(
-                BattleGrid.CellSize * 0.84f, 0.025f, BattleGrid.CellSize * 0.84f);
+                BattleGridGeometry.CellSize * 0.84f, 0.025f, BattleGridGeometry.CellSize * 0.84f);
             Collider collider = fill.GetComponent<Collider>();
             if (collider != null)
                 UnityEngine.Object.DestroyImmediate(collider);
@@ -1203,6 +1220,23 @@ namespace Bastion.Editor.Battle
                 text.rectTransform.offsetMax = Vector2.zero;
             }
             return gameObject.GetComponent<Button>();
+        }
+
+        private static BattleMapDefinition LoadCanonicalMap()
+        {
+            LevelDefinitionAsset asset = RequireAsset<LevelDefinitionAsset>(
+                LevelDefinitionAssetFactory.CanonicalDefaultPath);
+            LevelDefinitionData data = asset.ToData();
+            LevelValidationResult validation = LevelDefinitionValidator.Validate(
+                data, Array.Empty<string>());
+            if (validation.HasErrors)
+            {
+                throw new InvalidOperationException(
+                    "Canonical level asset has validation errors: " +
+                    string.Join("; ", validation.Errors.Select(error => error.Code.ToString())));
+            }
+
+            return LevelDefinitionCompiler.Compile(data, validation);
         }
 
         private static void ConfigureBootstrap()

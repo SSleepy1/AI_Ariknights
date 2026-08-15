@@ -138,12 +138,12 @@ namespace Bastion.Runtime.Battle
             var plane = new Plane(Vector3.up, Vector3.zero);
             if (!plane.Raycast(ray, out float distance)) return false;
             Vector3 world = ray.GetPoint(distance);
-            if (!BattleGrid.TryGetCell(new Float2(world.x, world.z), out GridCoord cell) ||
+            if (!_session.Rules.Map.Grid.TryGetCell(new Float2(world.x, world.z), out GridCoord cell) ||
                 !_session.Rules.Map.IsPathfinderLegal(cell))
                 return false;
 
             _selectedCell = cell;
-            Float2 center = BattleGrid.GetWorldCenter(cell);
+            Float2 center = _session.Rules.Map.Grid.GetWorldCenter(cell);
             selectionRoot.position = new Vector3(center.X, selectionRoot.position.y, center.Y);
             highlight.transform.position = selectionRoot.position;
             highlight.SetActive(true);
@@ -200,9 +200,9 @@ namespace Bastion.Runtime.Battle
 
         private void ChooseDirection(GridDirection direction)
         {
-            GridCoord cell = _selectedCell ?? new GridCoord(3, 2);
-            if (!_interactionEnabled || _session == null ||
-                !_session.TryQueueDeploy(cell, direction))
+            GridCoord? cell = ResolveDeploymentCell();
+            if (!cell.HasValue || !_interactionEnabled || _session == null ||
+                !_session.TryQueueDeploy(cell.Value, direction))
                 return;
 
             ShowRange(direction);
@@ -210,24 +210,58 @@ namespace Bastion.Runtime.Battle
 
         internal void ShowRange(GridDirection direction)
         {
-            if (!CanBeginPlacement() || (_placementActive && !_selectedCell.HasValue))
+            if (!CanBeginPlacement())
             {
                 HideRange();
                 return;
             }
 
-            GridCoord cell = _selectedCell ?? new GridCoord(3, 2);
+            GridCoord? cell = ResolveDeploymentCell();
+            if (!cell.HasValue)
+            {
+                HideRange();
+                return;
+            }
+
             float worldY = selectionRoot != null
                 ? selectionRoot.position.y
                 : deploymentTile.position.y;
-            GridCoord[] cells = _session.Rules.AttackRange.GetCells(cell, direction);
+            GridCoord[] cells = _session.Rules.AttackRange.GetCells(cell.Value, direction);
             for (int index = 0; index < rangePreviews.Length; index++)
             {
-                var center = BattleGrid.GetWorldCenter(cells[index]);
-                rangePreviews[index].transform.position =
-                    new Vector3(center.X, worldY, center.Y);
-                rangePreviews[index].SetActive(true);
+                if (index < cells.Length && _session.Rules.Map.Grid.IsValidCell(cells[index]))
+                {
+                    var center = _session.Rules.Map.Grid.GetWorldCenter(cells[index]);
+                    rangePreviews[index].transform.position =
+                        new Vector3(center.X, worldY, center.Y);
+                    rangePreviews[index].SetActive(true);
+                }
+                else
+                {
+                    rangePreviews[index].SetActive(false);
+                }
             }
+        }
+
+        private GridCoord? ResolveDeploymentCell()
+        {
+            if (_selectedCell.HasValue)
+            {
+                return _selectedCell;
+            }
+
+            if (deploymentTile != null && _session != null)
+            {
+                Vector3 tile = deploymentTile.position;
+                GridCoord cell = _session.Rules.Map.Grid.GetCell(new Float2(tile.x, tile.z));
+                if (_session.Rules.Map.Grid.IsValidCell(cell) &&
+                    _session.Rules.Map.IsPathfinderLegal(cell))
+                {
+                    return cell;
+                }
+            }
+
+            return null;
         }
 
         private bool CanBeginPlacement() =>
@@ -239,7 +273,7 @@ namespace Bastion.Runtime.Battle
 
         private bool IsNewInputConfigured() =>
             battlefieldInputSurface != null &&
-            legalCellHints != null && legalCellHints.Length == 42 &&
+            legalCellHints != null && legalCellHints.Length > 0 &&
             Array.TrueForAll(legalCellHints, hint => hint != null) &&
             selectionRoot != null && highlight != null && battleCamera != null &&
             directionButtons != null && directionButtons.Length == 4 &&

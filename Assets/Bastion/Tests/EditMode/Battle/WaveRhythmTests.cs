@@ -4,6 +4,8 @@ using System.Linq;
 using Bastion.Core.Grid;
 using Bastion.Core.Math;
 using Bastion.Gameplay.Battle;
+using Bastion.Gameplay.Levels;
+using Bastion.Tests.EditMode.Levels;
 using Bastion.Gameplay.Pathing;
 using NUnit.Framework;
 
@@ -43,13 +45,13 @@ namespace Bastion.Tests.EditMode.Battle
         [Test]
         public void Rules_RejectEmptyNullOrMalformedWaveLists()
         {
-            BattlePath path = CreatePath();
+            BattleMapDefinition map = LevelTestMaps.CanonicalPrototype();
             Assert.Throws<ArgumentException>(() =>
-                new BattleRules(path, Array.Empty<WaveDefinition>(), 90, 90));
+                new BattleRules(map, Array.Empty<WaveDefinition>(), 90, 90));
             Assert.Throws<ArgumentNullException>(() =>
-                new BattleRules(path, null, 90, 90));
+                new BattleRules(map, null, 90, 90));
             Assert.Throws<ArgumentException>(() =>
-                new BattleRules(path, new WaveDefinition[] { null }, 90, 90));
+                new BattleRules(map, new WaveDefinition[] { null }, 90, 90));
         }
 
         [Test]
@@ -268,9 +270,7 @@ namespace Bastion.Tests.EditMode.Battle
                 Assert.That(enemy.WaveIndex, Is.InRange(0, session.Rules.Waves.Count - 1));
         }
 
-        private static BattlePath CreatePath() => PrototypeBattleMap.CreatePath();
-
-        private static BattleRules CreateRules() => BattleRules.CreatePrototype(CreatePath());
+        private static BattleRules CreateRules() => BattleRules.CreatePrototype(LevelTestMaps.CanonicalPrototype());
 
         private static int GetBlockingNode(BattleRules rules, GridCoord cell)
         {

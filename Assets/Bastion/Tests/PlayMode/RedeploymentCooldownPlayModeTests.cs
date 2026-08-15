@@ -378,7 +378,7 @@ namespace Bastion.Tests.PlayMode
                 new Vector3(0f, 10f, 0f), Quaternion.Euler(90f, 0f, 0f));
             camera.orthographic = true;
             Transform deploymentTile = CreateObject("DeploymentTile", root.transform).transform;
-            Float2 deploymentCenter = BattleGrid.GetWorldCenter(new GridCoord(3, 2));
+            Float2 deploymentCenter = session.Rules.Map.Grid.GetWorldCenter(new GridCoord(3, 2));
             deploymentTile.position = new Vector3(deploymentCenter.X, 0f, deploymentCenter.Y);
             Button tileButton = CreateButton("DeploymentTileButton", root.transform);
             Button[] directions =
@@ -455,7 +455,7 @@ namespace Bastion.Tests.PlayMode
 
         private static BattleSession CreateSession() =>
             BattleSession.CreateWithoutAutomaticWavesForTests(
-                BattleRules.CreatePrototype(PrototypeBattleMap.CreatePath()));
+                LevelTestSessionFactory.CreateRules(LevelTestSessionFactory.CanonicalMap()));
 
         private static GameObject CreateObject(string name, Transform parent)
         {

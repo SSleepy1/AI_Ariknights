@@ -208,7 +208,7 @@ namespace Bastion.Tests.PlayMode
             var runner = root.AddComponent<BattleRunner>();
             runner.Initialize(30);
             BattleSession session = new BattleSession(
-                BattleRules.CreatePrototype(PrototypeBattleMap.CreatePath()));
+                LevelTestSessionFactory.CreateRules(LevelTestSessionFactory.CanonicalMap()));
             var view = root.AddComponent<RouteTelegraphView>();
             LineRenderer baseLine = CreateLine("RouteBase", root.transform);
             LineRenderer pulseLine = CreateLine("RoutePulse", root.transform);
