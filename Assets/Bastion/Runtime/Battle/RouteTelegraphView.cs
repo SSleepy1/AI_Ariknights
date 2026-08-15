@@ -11,7 +11,7 @@ namespace Bastion.Runtime.Battle
     public sealed class RouteTelegraphView : MonoBehaviour
     {
         [SerializeField] private LineRenderer lineRenderer;
-        [SerializeField] private float yOffset = 0.12f;
+        [SerializeField] private float yOffset = 0.16f;
 
         private readonly Color _baseStartColor = new Color(1f, 0.24f, 0.08f, 0.9f);
         private readonly Color _baseEndColor = new Color(1f, 0.24f, 0.08f, 0.9f);

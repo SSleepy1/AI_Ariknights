@@ -689,14 +689,14 @@ namespace Bastion.Editor.Battle
             routeObject.transform.SetParent(parent, false);
             LineRenderer line = routeObject.AddComponent<LineRenderer>();
             line.useWorldSpace = true;
-            line.widthMultiplier = 0.10f;
+            line.widthMultiplier = 0.14f;
             line.sharedMaterial = RequireAsset<Material>(RouteTelegraphMaterialPath);
             line.positionCount = 0;
             line.enabled = false;
             var view = routeObject.AddComponent<RouteTelegraphView>();
             var serializedObject = new SerializedObject(view);
             SetObjectReference(serializedObject, "lineRenderer", line);
-            SetFloat(serializedObject, "yOffset", 0.08f);
+            SetFloat(serializedObject, "yOffset", 0.16f);
             serializedObject.ApplyModifiedPropertiesWithoutUndo();
             return view;
         }
