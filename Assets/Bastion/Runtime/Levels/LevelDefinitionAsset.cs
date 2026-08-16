@@ -28,6 +28,14 @@ namespace Bastion.Runtime.Levels
         public int waitTicks;
     }
 
+    [Serializable]
+    public sealed class LevelWaveRecord
+    {
+        public int startDelayTicks;
+        public int enemyCount;
+        public int spawnIntervalTicks;
+    }
+
     public sealed class LevelDefinitionAsset : ScriptableObject
     {
         [SerializeField] private string levelId = "";
@@ -37,6 +45,7 @@ namespace Bastion.Runtime.Levels
         [SerializeField] private List<LevelCellRecord> cells = new List<LevelCellRecord>();
         [SerializeField] private List<LevelRouteNodeRecord> route = new List<LevelRouteNodeRecord>();
         [SerializeField] private List<LevelWaitRecord> waits = new List<LevelWaitRecord>();
+        [SerializeField] private List<LevelWaveRecord> waves = new List<LevelWaveRecord>();
 
         public string LevelId => levelId;
         public string DisplayName => displayName;
@@ -67,6 +76,14 @@ namespace Bastion.Runtime.Levels
             cells.Clear();
             route.Clear();
             waits.Clear();
+            waves.Clear();
+            LevelWaveData defaultWave = LevelWaveData.CreateDefaultFirstWave();
+            waves.Add(new LevelWaveRecord
+            {
+                startDelayTicks = defaultWave.StartDelayTicks,
+                enemyCount = defaultWave.EnemyCount,
+                spawnIntervalTicks = defaultWave.SpawnIntervalTicks
+            });
             for (int z = 0; z < newHeight; z++)
             {
                 for (int x = 0; x < newWidth; x++)
@@ -117,6 +134,17 @@ namespace Bastion.Runtime.Levels
                 });
             }
 
+            asset.waves = new List<LevelWaveRecord>(data.Waves.Count);
+            foreach (LevelWaveData wave in data.Waves)
+            {
+                asset.waves.Add(new LevelWaveRecord
+                {
+                    startDelayTicks = wave.StartDelayTicks,
+                    enemyCount = wave.EnemyCount,
+                    spawnIntervalTicks = wave.SpawnIntervalTicks
+                });
+            }
+
             return asset;
         }
 
@@ -140,8 +168,15 @@ namespace Bastion.Runtime.Levels
                 waitList.Add(new LevelWaitData(wait.segmentIndex, wait.waitTicks));
             }
 
+            var waveList = new List<LevelWaveData>(waves.Count);
+            foreach (LevelWaveRecord wave in waves)
+            {
+                waveList.Add(new LevelWaveData(
+                    wave.startDelayTicks, wave.enemyCount, wave.spawnIntervalTicks));
+            }
+
             return new LevelDefinitionData(levelId, displayName, width, height,
-                cellList, routeList, waitList);
+                cellList, routeList, waitList, waveList);
         }
     }
 }

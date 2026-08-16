@@ -77,3 +77,13 @@ MonoBehaviour:
   waits:
   - segmentIndex: 1
     waitTicks: 30
+  waves:
+  - startDelayTicks: 90
+    enemyCount: 2
+    spawnIntervalTicks: 45
+  - startDelayTicks: 90
+    enemyCount: 2
+    spawnIntervalTicks: 36
+  - startDelayTicks: 90
+    enemyCount: 3
+    spawnIntervalTicks: 27

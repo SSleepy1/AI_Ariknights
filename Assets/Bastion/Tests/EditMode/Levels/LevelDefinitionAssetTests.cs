@@ -52,6 +52,10 @@ namespace Bastion.Tests.EditMode.Levels
             Assert.That(data.Cells.All(c => c.Terrain == LevelTerrain.Ground), Is.True);
             Assert.That(data.Route, Is.Empty);
             Assert.That(data.Waits, Is.Empty);
+            Assert.That(data.Waves.Count, Is.EqualTo(1));
+            Assert.That(data.Waves[0].StartDelayTicks, Is.EqualTo(90));
+            Assert.That(data.Waves[0].EnemyCount, Is.EqualTo(2));
+            Assert.That(data.Waves[0].SpawnIntervalTicks, Is.EqualTo(45));
         }
 
         [Test]

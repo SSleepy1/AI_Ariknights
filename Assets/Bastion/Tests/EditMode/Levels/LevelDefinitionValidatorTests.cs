@@ -38,9 +38,11 @@ namespace Bastion.Tests.EditMode.Levels
         public void EmptyIdAndName_AreErrors()
         {
             LevelDefinitionData emptyId = new LevelDefinitionData("", "默认原型", 8, 6,
-                CreateCanonicalData().Cells, CreateCanonicalData().Route, CreateCanonicalData().Waits);
+                CreateCanonicalData().Cells, CreateCanonicalData().Route, CreateCanonicalData().Waits,
+                LevelWaveData.CreatePrototypeThreeWaves());
             LevelDefinitionData emptyName = new LevelDefinitionData("prototype", " ", 8, 6,
-                CreateCanonicalData().Cells, CreateCanonicalData().Route, CreateCanonicalData().Waits);
+                CreateCanonicalData().Cells, CreateCanonicalData().Route, CreateCanonicalData().Waits,
+                LevelWaveData.CreatePrototypeThreeWaves());
 
             Assert.That(Validate(emptyId).Errors.Any(e => e.Code == LevelIssueCode.EmptyId), Is.True);
             Assert.That(Validate(emptyName).Errors.Any(e => e.Code == LevelIssueCode.EmptyDisplayName), Is.True);
@@ -50,7 +52,8 @@ namespace Bastion.Tests.EditMode.Levels
         public void DuplicateId_IsErrorOnlyWhenAnotherAssetAlreadyUsesIt()
         {
             LevelDefinitionData data = new LevelDefinitionData("dup", "默认原型", 8, 6,
-                CreateCanonicalData().Cells, CreateCanonicalData().Route, CreateCanonicalData().Waits);
+                CreateCanonicalData().Cells, CreateCanonicalData().Route, CreateCanonicalData().Waits,
+                LevelWaveData.CreatePrototypeThreeWaves());
 
             Assert.That(Validate(data).Errors.Any(e => e.Code == LevelIssueCode.DuplicateId), Is.False);
             Assert.That(Validate(data, new[] { "dup" }).Errors.Any(e => e.Code == LevelIssueCode.DuplicateId), Is.True);
@@ -62,7 +65,7 @@ namespace Bastion.Tests.EditMode.Levels
             LevelDefinitionData data = CreateCanonicalData();
             var cells = data.Cells.Where(c => c.X != 1 || c.Z != 2).ToList();
             var reduced = new LevelDefinitionData(data.Id, data.DisplayName, data.Width, data.Height,
-                cells, data.Route, data.Waits);
+                cells, data.Route, data.Waits, data.Waves);
 
             Assert.That(Validate(reduced).Errors.Any(e => e.Code == LevelIssueCode.MissingCellData), Is.True);
         }
@@ -74,7 +77,7 @@ namespace Bastion.Tests.EditMode.Levels
             var cells = data.Cells.Select(c => (c.X == 1 && c.Z == 2)
                 ? new LevelCellData(0, 2, LevelTerrain.Ground) : c).ToList();
             var duplicated = new LevelDefinitionData(data.Id, data.DisplayName, data.Width, data.Height,
-                cells, data.Route, data.Waits);
+                cells, data.Route, data.Waits, data.Waves);
 
             Assert.That(Validate(duplicated).Errors.Any(e => e.Code == LevelIssueCode.DuplicateCell), Is.True);
         }
@@ -86,7 +89,7 @@ namespace Bastion.Tests.EditMode.Levels
             var cells = data.Cells.Select(c => (c.X == 1 && c.Z == 2)
                 ? new LevelCellData(8, 2, LevelTerrain.Ground) : c).ToList();
             var shifted = new LevelDefinitionData(data.Id, data.DisplayName, data.Width, data.Height,
-                cells, data.Route, data.Waits);
+                cells, data.Route, data.Waits, data.Waves);
 
             Assert.That(Validate(shifted).Errors.Any(e => e.Code == LevelIssueCode.OutOfRangeCell), Is.True);
         }
@@ -98,7 +101,7 @@ namespace Bastion.Tests.EditMode.Levels
             var cells = data.Cells.Select(c => (c.X == 1 && c.Z == 2)
                 ? new LevelCellData(1, 2, (LevelTerrain)99) : c).ToList();
             var unknown = new LevelDefinitionData(data.Id, data.DisplayName, data.Width, data.Height,
-                cells, data.Route, data.Waits);
+                cells, data.Route, data.Waits, data.Waves);
 
             Assert.That(Validate(unknown).Errors.Any(e => e.Code == LevelIssueCode.UnknownTerrain), Is.True);
         }
@@ -259,7 +262,7 @@ namespace Bastion.Tests.EditMode.Levels
             var cells = data.Cells.Select(c => (c.Terrain == LevelTerrain.Ground)
                 ? new LevelCellData(c.X, c.Z, LevelTerrain.Blocked) : c).ToList();
             var blocked = new LevelDefinitionData(data.Id, data.DisplayName, data.Width, data.Height,
-                cells, data.Route, data.Waits);
+                cells, data.Route, data.Waits, data.Waves);
 
             Assert.That(Validate(blocked).Errors.Any(e => e.Code == LevelIssueCode.NoDeployableGround), Is.True);
         }
@@ -291,7 +294,8 @@ namespace Bastion.Tests.EditMode.Levels
             cells[3 + 1 * 4] = new LevelCellData(3, 1, LevelTerrain.Goal);
             LevelDefinitionData data = new LevelDefinitionData("short", "短路线", 4, 4, cells,
                 new[] { new GridCoord(0, 1), new GridCoord(1, 1), new GridCoord(2, 1), new GridCoord(3, 1) },
-                System.Array.Empty<LevelWaitData>());
+                System.Array.Empty<LevelWaitData>(),
+                new[] { new LevelWaveData(90, 2, 45) });
 
             LevelValidationResult result = Validate(data);
 
@@ -351,7 +355,8 @@ namespace Bastion.Tests.EditMode.Levels
             cells[0 + 2 * 4] = new LevelCellData(0, 2, LevelTerrain.Ground);
             return new LevelDefinitionData("few", "少部署格", 4, 4, cells,
                 new[] { new GridCoord(0, 0), new GridCoord(1, 0), new GridCoord(2, 0), new GridCoord(3, 0) },
-                System.Array.Empty<LevelWaitData>());
+                System.Array.Empty<LevelWaitData>(),
+                new[] { new LevelWaveData(90, 2, 45) });
         }
 
         private static LevelDefinitionData CreateBlank(int width, int height)
@@ -385,7 +390,8 @@ namespace Bastion.Tests.EditMode.Levels
             };
             var waits = new[] { new LevelWaitData(2, 30) };
 
-            return new LevelDefinitionData("prototype", "默认原型", 8, 6, cells, route, waits);
+            return new LevelDefinitionData("prototype", "默认原型", 8, 6, cells, route, waits,
+                LevelWaveData.CreatePrototypeThreeWaves());
         }
     }
 }
@@ -398,18 +404,18 @@ internal static class LevelDefinitionTestHelpers
             .Select(c => (c.X == x && c.Z == z) ? new LevelCellData(x, z, terrain) : c)
             .ToList();
         return new LevelDefinitionData(data.Id, data.DisplayName, data.Width, data.Height,
-            cells, data.Route, data.Waits);
+            cells, data.Route, data.Waits, data.Waves);
     }
 
     public static LevelDefinitionData WithRoute(this LevelDefinitionData data, GridCoord[] route)
     {
         return new LevelDefinitionData(data.Id, data.DisplayName, data.Width, data.Height,
-            data.Cells, route, data.Waits);
+            data.Cells, route, data.Waits, data.Waves);
     }
 
     public static LevelDefinitionData WithWaits(this LevelDefinitionData data, LevelWaitData[] waits)
     {
         return new LevelDefinitionData(data.Id, data.DisplayName, data.Width, data.Height,
-            data.Cells, data.Route, waits);
+            data.Cells, data.Route, waits, data.Waves);
     }
 }

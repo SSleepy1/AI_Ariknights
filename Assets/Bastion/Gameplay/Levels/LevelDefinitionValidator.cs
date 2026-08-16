@@ -10,6 +10,8 @@ namespace Bastion.Gameplay.Levels
         public const int FewDeployableCellsThreshold = 4;
         public const int RouteTooShortInteriorCellThreshold = 3;
         public const int WaitTooLongTickThreshold = 300;
+        public const int WaveCountScaleWarningThreshold = 12;
+        public const int WaveDelayScaleWarningThreshold = 900;
 
         public static LevelValidationResult Validate(
             LevelDefinitionData data,
@@ -42,6 +44,7 @@ namespace Bastion.Gameplay.Levels
             ValidateRoute(data, sizeValid, terrain, entry, goal, errors, warnings);
             ValidateWaits(data, errors, warnings);
             ValidateEndpoints(data, sizeValid, errors);
+            ValidateWaves(data, errors, warnings);
 
             return new LevelValidationResult(errors, warnings);
         }
@@ -372,6 +375,73 @@ namespace Bastion.Gameplay.Levels
                         $"路线段 {wait.SegmentIndex} 的等待时间 {wait.WaitTicks} Tick（约 {wait.WaitTicks / 30.0:0.#} 秒）明显过长。",
                         segmentIndex: wait.SegmentIndex));
                 }
+            }
+        }
+
+        private static void ValidateWaves(
+            LevelDefinitionData data, List<LevelIssue> errors, List<LevelIssue> warnings)
+        {
+            IReadOnlyList<LevelWaveData> waves = data.Waves;
+            if (waves.Count == 0)
+            {
+                errors.Add(new LevelIssue(LevelIssueCode.EmptyWaves, LevelIssueSeverity.Error,
+                    "此关卡还没有波次：请添加至少一波，或对旧关卡使用“填入默认三波”。"));
+                return;
+            }
+
+            long totalEnemyCount = 0L;
+            bool scaleWarningAdded = false;
+            for (int i = 0; i < waves.Count; i++)
+            {
+                LevelWaveData wave = waves[i];
+
+                if (wave.StartDelayTicks < 0)
+                {
+                    errors.Add(new LevelIssue(LevelIssueCode.WaveStartDelayNegative, LevelIssueSeverity.Error,
+                        $"第 {i + 1} 波的开始前等待不能小于 0 秒，当前为 {LevelWaveData.TicksToSeconds(wave.StartDelayTicks):0.#} 秒。",
+                        waveIndex: i, waveField: LevelWaveField.StartDelay));
+                }
+
+                if (wave.EnemyCount < 1)
+                {
+                    errors.Add(new LevelIssue(LevelIssueCode.WaveEnemyCountNotPositive, LevelIssueSeverity.Error,
+                        $"第 {i + 1} 波的敌人数量必须至少为 1，当前为 {wave.EnemyCount}。",
+                        waveIndex: i, waveField: LevelWaveField.EnemyCount));
+                }
+                else
+                {
+                    totalEnemyCount += wave.EnemyCount;
+                }
+
+                if (wave.SpawnIntervalTicks <= 0)
+                {
+                    errors.Add(new LevelIssue(LevelIssueCode.WaveSpawnIntervalNotPositive, LevelIssueSeverity.Error,
+                        $"第 {i + 1} 波的出怪间隔必须大于 0 秒，当前为 {LevelWaveData.TicksToSeconds(wave.SpawnIntervalTicks):0.#} 秒。",
+                        waveIndex: i, waveField: LevelWaveField.SpawnInterval));
+                }
+
+                if (!scaleWarningAdded &&
+                    (wave.EnemyCount > WaveCountScaleWarningThreshold ||
+                     wave.StartDelayTicks > WaveDelayScaleWarningThreshold))
+                {
+                    warnings.Add(new LevelIssue(LevelIssueCode.WaveScaleOutsidePortfolioRange, LevelIssueSeverity.Warning,
+                        $"第 {i + 1} 波的敌人数量或等待时间明显超出当前作品集关卡的正常范围；该配置可以试玩，但请确认它是否符合本关卡的演示意图。",
+                        waveIndex: i));
+                    scaleWarningAdded = true;
+                }
+            }
+
+            if (totalEnemyCount > int.MaxValue)
+            {
+                errors.Add(new LevelIssue(LevelIssueCode.WaveTotalEnemyCountOverflow, LevelIssueSeverity.Error,
+                    "所有波次的敌人数之和超过可表示范围，无法转换为战斗规则。"));
+            }
+
+            if (waves[0].StartDelayTicks == 0)
+            {
+                warnings.Add(new LevelIssue(LevelIssueCode.FirstWaveNoRoutePreview, LevelIssueSeverity.Warning,
+                    "第一波开始前等待为 0 秒，玩家将没有阅读红色路线预告的准备时间。",
+                    waveIndex: 0, waveField: LevelWaveField.StartDelay));
             }
         }
 

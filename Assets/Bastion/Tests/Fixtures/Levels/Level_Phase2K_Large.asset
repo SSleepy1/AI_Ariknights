@@ -627,3 +627,13 @@ MonoBehaviour:
   - x: 15
     z: 5
   waits: []
+  waves:
+  - startDelayTicks: 90
+    enemyCount: 2
+    spawnIntervalTicks: 45
+  - startDelayTicks: 90
+    enemyCount: 2
+    spawnIntervalTicks: 36
+  - startDelayTicks: 90
+    enemyCount: 3
+    spawnIntervalTicks: 27

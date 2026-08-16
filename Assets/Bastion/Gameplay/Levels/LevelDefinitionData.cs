@@ -57,6 +57,7 @@ namespace Bastion.Gameplay.Levels
         private readonly IReadOnlyList<LevelCellData> _cells;
         private readonly IReadOnlyList<GridCoord> _route;
         private readonly IReadOnlyList<LevelWaitData> _waits;
+        private readonly IReadOnlyList<LevelWaveData> _waves;
 
         public LevelDefinitionData(
             string id,
@@ -65,7 +66,8 @@ namespace Bastion.Gameplay.Levels
             int height,
             IReadOnlyList<LevelCellData> cells,
             IReadOnlyList<GridCoord> route,
-            IReadOnlyList<LevelWaitData> waits)
+            IReadOnlyList<LevelWaitData> waits,
+            IReadOnlyList<LevelWaveData> waves = null)
         {
             if (cells == null) throw new ArgumentNullException(nameof(cells));
             if (route == null) throw new ArgumentNullException(nameof(route));
@@ -79,6 +81,9 @@ namespace Bastion.Gameplay.Levels
             _cells = new List<LevelCellData>(cells);
             _route = new List<GridCoord>(route);
             _waits = new List<LevelWaitData>(waits);
+            _waves = waves == null
+                ? Array.Empty<LevelWaveData>()
+                : new List<LevelWaveData>(waves);
         }
 
         public string Id { get; }
@@ -88,6 +93,7 @@ namespace Bastion.Gameplay.Levels
         public IReadOnlyList<LevelCellData> Cells => _cells;
         public IReadOnlyList<GridCoord> Route => _route;
         public IReadOnlyList<LevelWaitData> Waits => _waits;
+        public IReadOnlyList<LevelWaveData> Waves => _waves;
 
         public static LevelDefinitionData CreateBlankDraft(
             string id, string displayName, int width, int height)
@@ -104,7 +110,8 @@ namespace Bastion.Gameplay.Levels
             }
 
             return new LevelDefinitionData(id, displayName, width, height,
-                cells, Array.Empty<GridCoord>(), Array.Empty<LevelWaitData>());
+                cells, Array.Empty<GridCoord>(), Array.Empty<LevelWaitData>(),
+                new[] { LevelWaveData.CreateDefaultFirstWave() });
         }
     }
 }

@@ -172,7 +172,8 @@ namespace Bastion.Tests.EditMode.Levels
                 ? new[] { new LevelWaitData(2, waitTicks.Value) }
                 : Array.Empty<LevelWaitData>();
 
-            return new LevelDefinitionData("prototype", "默认原型", 8, 6, cells, route, waits);
+            return new LevelDefinitionData("prototype", "默认原型", 8, 6, cells, route, waits,
+                LevelWaveData.CreatePrototypeThreeWaves());
         }
 
         private static LevelDefinitionData CreateStraight4x4WithWait(int waitTicks)
@@ -195,7 +196,8 @@ namespace Bastion.Tests.EditMode.Levels
             };
             var waits = new[] { new LevelWaitData(1, waitTicks) };
 
-            return new LevelDefinitionData("small", "小地图", 4, 4, cells, route, waits);
+            return new LevelDefinitionData("small", "小地图", 4, 4, cells, route, waits,
+                new[] { new LevelWaveData(90, 2, 45) });
         }
 
         private static LevelDefinitionData CreateWarningOnly4x4()
@@ -220,7 +222,8 @@ namespace Bastion.Tests.EditMode.Levels
                 new GridCoord(0, 0), new GridCoord(1, 0), new GridCoord(2, 0), new GridCoord(3, 0)
             };
             return new LevelDefinitionData("few", "少部署格", 4, 4, cells, route,
-                Array.Empty<LevelWaitData>());
+                Array.Empty<LevelWaitData>(),
+                new[] { new LevelWaveData(90, 2, 45) });
         }
 
         private static LevelDefinitionData CreateLarge16x12Legal()
@@ -244,7 +247,8 @@ namespace Bastion.Tests.EditMode.Levels
             }
 
             return new LevelDefinitionData("large", "大地图", 16, 12, cells, route,
-                Array.Empty<LevelWaitData>());
+                Array.Empty<LevelWaitData>(),
+                LevelWaveData.CreatePrototypeThreeWaves());
         }
     }
 }
