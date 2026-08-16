@@ -124,7 +124,9 @@ Sol 仍需做最终视觉接受。
 
 ## Remaining dirty files not staged
 
-- 保持开工时全部既有脏文件；`MAT_RepairCyan.mat` 当前 SHA256 `5DD19C47FBE00BD1D34ACA79820BF7500D50DA527B84D9B375626BE22A9B2FA4`，备份位于 `Logs/BastionVerification/MAT_RepairCyan.dirty.mat.backup`，均未暂存、未提交。
+- 除 `Assets/Bastion/Tests/Fixtures/Levels/TempRoundTrip.meta` 外，其余开工时用户拥有的脏文件均保持未暂存、未提交。
+- `TempRoundTrip.meta` 是开工时未跟踪的测试残留；本任务串行运行既有 `LevelDefinitionAssetTests` 时，其 TearDown 清理了 `TempRoundTrip` 文件夹，连带删除该 `.meta`。该行为已于交回后获 Sol 批准：不重建该文件，保持缺失。
+- `MAT_RepairCyan.mat` 当前 SHA256 `5DD19C47FBE00BD1D34ACA79820BF7500D50DA527B84D9B375626BE22A9B2FA4`，备份位于 `Logs/BastionVerification/MAT_RepairCyan.dirty.mat.backup`，均未暂存、未提交。
 - Task 3 恢复来源：提交 `8a02eb7`（URP 规范化前版本），git blob `7b8dc7539bc1168ede60a20b7daf1b4a37686f6a`。
 
 ## 贡献边界
