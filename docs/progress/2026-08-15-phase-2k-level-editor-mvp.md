@@ -1,7 +1,7 @@
 # Phase 2K：关卡编辑器 MVP — 实施与验证记录
 
 日期：2026-08-16
-状态：Tasks 1-6 + Task 7 用户问题修复完成；四轮初学者复盘/成本结算待 Sol，未 push。
+状态：Tasks 1-6 + Task 7 用户问题修复完成；四轮初学者复盘、最终模块复盘与成本结算完成，未 push。
 分支：`codex/phase-2k-level-editor-mvp`
 基线：`0b7c775`（计划所在提交）
 
@@ -13,8 +13,10 @@
 - `8e6d98a` test: cover fresh sessions from saved level assets（Task 3 补漏）
 - `fe645aa` feat: build variable battlefields（Task 4）
 - `bda8246` feat: add bastion level editor（Task 5）
-- 待提交：test: verify phase 2k level editor vertical slice + docs 记录（Task 6）
-- 待提交：fix: repair phase 2k editor acceptance issues（Task 7）
+- `85afcc2` test: verify phase 2k level editor vertical slice（Task 6）
+- `51a0c22` fix: repair phase 2k editor acceptance issues（Task 7）
+- `1f43fd6` / `8549a5f`：修复真实网格点击与等待覆盖层拦截（负责人手测反馈）
+- `3375417`：修复路线预告转角扭曲（负责人截图反馈）
 
 ## 按行为分组的改动
 
@@ -133,7 +135,7 @@
 - Windows 独立构建（计划明确省略）。
 - 运行时关卡选择、波次编辑、多路线等（非目标）。
 - UnitySkills Test Runner 的 PlayMode 域重载恢复需重启桥接后补跑；真实 Play 冒烟已完成。
-- 四轮初学者复盘、成本结算、push——仍交回 Sol。
+- Windows 独立构建、运行时关卡选择、波次编辑与多路线仍未验证/实现；未 push。
 
 ## 剩余未暂存脏文件（保持原样）
 
@@ -167,4 +169,77 @@ Harness 自查清单（本会话起，凡涉 UI 改动）：① 每个 absolute/
 
 ## 四轮复盘主题台账
 
-状态：**Pending Sol review**（Task 7 技术验收证据已补，四轮复盘仍由 Sol 开启/确认）。
+状态：**Complete**（四轮复盘、最终完整模块复盘与成本结算已完成）。
+
+| 主题 | 状态 |
+|---|---|
+| Round 1：关卡资产保存什么，以及从编辑数据到试玩场景的因果链 | Confirmed |
+| Round 2：Bastion 中 Asset、Validator、Compiler、Builder 的职责与数据流 | Confirmed |
+| Round 3：真实交互 Bug、验证证据与编辑器 MVP 的取舍 | Confirmed |
+| Round 4：核心机制复述、面试表达、简历材料与贡献边界 | Confirmed |
+| 最终完整模块复盘 | Confirmed |
+
+术语台账：`关卡资产（LevelDefinitionAsset）`、`编译（Compile）` 已在 Round 1 首次解释；`验证器（Validator）`、`Builder`、`Installer`、`运行时（runtime）` 已在 Round 2 首次解释；`拾取（picking）`、`回归测试` 已在 Round 3 首次解释；`复述（teach-back）`、`贡献边界` 已在 Round 4 首次解释；后续不重复定义，除非负责人要求回看。
+
+计分问题预算：2/2 已使用。Round 1 末尾的问题属于理解确认，不计分；Round 2、Round 3 各使用一题，后续只保留最终复述，不再出计分题。
+
+补讲主题：负责人第一次接触关卡编辑器，需要进一步理解 EditorWindow/UI Toolkit 界面如何创建、真实点击如何修改资产、验证和编译如何衔接 Builder，以及进入 Play 后如何创建全新 BattleSession。Round 4 复述暂停，补讲完成后继续，不增加计分题。
+
+补讲进度：`编辑结果 -> ScriptableObject 内存实例 -> Unity 序列化数据 -> .asset 磁盘文件` 已确认。新术语：`ScriptableObject`、`序列化（serialization）`、`AssetDatabase`、`GUID/.meta`。
+
+命名澄清：`Bastion` 是项目内部名称；`Assets/Bastion` 是人工建立的资源目录，`namespace Bastion...` 是 C# 命名空间，`[MenuItem("Bastion/Level Editor")]` 中的 `Bastion` 是 Unity 菜单路径首段。新术语：`命名空间（namespace）`、`特性（attribute）`、`EditorWindow`。
+
+负责人复述：创建关卡时建立规定尺寸的空白棋盘；地形画笔修改资产中对应坐标的地形类型，路线工具单独记录从出生点到终点的有序路线；编辑结果保存为地图资产并接受合法性检查；每次试玩创建新的 `BattleSession`，避免继承旧局数据。复述中曾把“地形画笔”和“路线工具”合并描述，经纠正后不影响整体因果链确认。
+
+## 实习导向复盘材料
+
+### 玩家/开发者可见结果
+
+- 可在 Unity 中创建 4×4 到 16×12 的关卡资产，绘制地形、单条路线和路线段等待，定位验证问题并生成试玩场景。
+- 4×4、8×6、16×12 地图共用同一数据到战斗流程；Builder 调整摄像机，Installer 每次创建新会话。
+
+### 核心数据流与职责边界
+
+`EditorWindow -> LevelDefinitionAsset -> ToData -> Validator -> Compiler -> BattleMapDefinition -> Builder/Installer -> BattleSession`
+
+- 编辑器窗口只制作数据；`.asset` 是持久化来源；`BattleSession` 是每局战斗状态来源。
+- Builder 负责生成 Unity 场景和引用，Installer 负责 Play 时组装；两者都不替代领域战斗逻辑。
+- 取舍：本阶段只支持单出生点、单终点、单路线，先证明完整制作/试玩闭环，不提前扩张波次和多路线系统。
+
+### 关键代码阅读
+
+关键路径位于 `BastionLevelEditorWindow.InvokeBuildAndPlay()`、`LevelDefinitionAsset.ToData()`、
+`LevelDefinitionValidator.Validate()`、`LevelDefinitionCompiler.Compile()` 与
+`BattlePrototypeInstaller.OnEnable()`。阅读不变量：只有合法且已保存的作者数据可以进入编译；每次 Play 用编译地图创建新会话。
+
+### 真实 Bug 与判断
+
+1. 真实格子点击只选中、不执行画笔：内部方法测试绕过了真实控件路径；修复事件连接并保留真实点击回归覆盖。
+2. 全尺寸透明 `WaitOverlay` 抢走地图点击：父层拾取覆盖全部格子；改为容器忽略拾取、等待徽章单独接收。
+3. 测试后的假生成/Play 服务未恢复：真人点击无反应；测试结束恢复生产服务并用真实 Play 冒烟验证。
+4. 路线带始终面向摄像机导致直角转弯扭曲：改为固定贴地平面；路线专项 9/9。
+
+### 30-60 秒面试版本
+
+我为一个 3D 网格塔防原型规划并验收了关卡编辑器闭环。编辑器将地图尺寸、格子地形、固定路线和路线等待保存为 `ScriptableObject` 资产，先通过独立 Validator 检查，再由 Compiler 转成战斗地图；Builder 生成可检查的 Unity 场景，运行时 Installer 创建全新的 `BattleSession`。我重点参与了真实使用验收，发现并推动修复了画笔事件未接通、透明覆盖层拦截点击、测试替身泄漏以及路线转角扭曲。当前有 486/486 EditMode、三尺寸聚焦 PlayMode 和干净运行冒烟证据，同时明确没有声称已完成波次编辑、多路线或 Windows 构建。
+
+### 贡献边界与简历材料
+
+- AI/Harness：按批准规格实现主要 C#、UI Toolkit、Builder、测试与机械验证。
+- 负责人：决定地图尺寸与安全视野需求，批准功能范围，实际操作编辑器并复现多项自动测试漏掉的交互/视觉 Bug，参与数据流复盘与最终验收。
+- 可诚实声称：主导需求取舍和用户验收，能解释资产、验证、编译、Builder、Installer 与会话之间的数据流；不能声称独立手写全部代码。
+- 简历条目：主导并验收 Unity 3D 网格塔防关卡编辑器 MVP，建立关卡资产、合法性验证、场景生成与独立战斗会话闭环；通过真实操作发现并推动修复 UI 点击拦截和路线渲染问题，并保留 486 项 EditMode 与三尺寸 PlayMode 证据。
+
+### 作品集证据与限制
+
+- 保留：`phase-2k-level-editor.png`、`phase-2k-small-map.png`、`phase-2k-default-map.png`、`phase-2k-large-map.png`、`route-corner-fix-final.png`，以及本进度文档和对应测试记录。
+- 已知限制：16×12 格子偏小；只支持单路线；波次/敌人类型/生成等待未进入资产；运行时关卡选择未实现；Windows 独立构建未验证。
+- 复习重点：地形画笔与路线工具分工、`SetDirty` 与 `SaveAssets` 区别、资产数据与会话状态区别、真实控件路径为何不能被内部方法测试替代。
+- 下一步：回到已提出的波次编排设计讨论，先确定单出生点波次还是直接多出生点/多路线；在规格批准前不实施。
+
+### 成本结算
+
+- 模块起始累计：RMB 201.00。
+- 负责人报告 Phase 2K 新增：RMB 15.00。
+- 结算后累计：RMB 216.00；本模块使用默认 RMB 80 上限的 18.75%。
+- 试行追加预算剩余：RMB 440.19。金额仅来自负责人报告，不是 Codex 实时账单读取。
