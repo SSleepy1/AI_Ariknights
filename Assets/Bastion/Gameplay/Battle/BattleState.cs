@@ -53,6 +53,18 @@ namespace Bastion.Gameplay.Battle
         public EnemyMovementState Movement => RuntimeState.State;
     }
 
+    public sealed class BattleWaveRecord
+    {
+        internal BattleWaveRecord(int waveIndex)
+        {
+            WaveIndex = waveIndex;
+        }
+
+        public int WaveIndex { get; }
+        public int SpawnedCount { get; internal set; }
+        public int SettledCount { get; internal set; }
+    }
+
     public sealed class PathfinderRuntimeState
     {
         internal PathfinderRuntimeState(int nextDeploymentCost, int maxHitPoints)
@@ -159,6 +171,8 @@ namespace Bastion.Gameplay.Battle
     {
         private readonly List<BattleEnemy> _enemies = new List<BattleEnemy>();
         private readonly IReadOnlyList<BattleEnemy> _readOnlyEnemies;
+        private readonly List<BattleWaveRecord> _waveRecords = new List<BattleWaveRecord>();
+        private readonly IReadOnlyList<BattleWaveRecord> _readOnlyWaveRecords;
 
         internal BattleState(BattleRules rules, bool automaticWaveScheduling)
         {
@@ -169,12 +183,23 @@ namespace Bastion.Gameplay.Battle
                 rules.GetPathfinderDeploymentCost(0),
                 rules.PathfinderMaxHitPoints);
             _readOnlyEnemies = _enemies.AsReadOnly();
-            WavePhase = automaticWaveScheduling ? WavePhase.Preparing : WavePhase.Active;
+            for (int i = 0; i < rules.Waves.Count; i++)
+            {
+                _waveRecords.Add(new BattleWaveRecord(i));
+            }
+            _readOnlyWaveRecords = _waveRecords.AsReadOnly();
+
+            int firstDelay = rules.Waves[0].StartDelayTicks;
+            WavePhase = automaticWaveScheduling
+                ? (firstDelay > 0 ? WavePhase.Preparing : WavePhase.Active)
+                : WavePhase.Active;
             CurrentWaveIndex = 0;
-            RemainingPhaseTicks = automaticWaveScheduling ? rules.InitialPreparationTicks : 0;
+            RemainingPhaseTicks = automaticWaveScheduling ? firstDelay : 0;
             CurrentWaveSpawnedCount = 0;
             CurrentWaveSettledCount = 0;
-            NextWaveSpawnTick = null;
+            NextWaveSpawnTick = automaticWaveScheduling && firstDelay == 0
+                ? 1L
+                : (long?)null;
         }
 
         public long CurrentTick { get; internal set; }
@@ -190,6 +215,7 @@ namespace Bastion.Gameplay.Battle
         public int CurrentWaveSettledCount { get; internal set; }
         public long? NextWaveSpawnTick { get; internal set; }
         public IReadOnlyList<BattleEnemy> Enemies => _readOnlyEnemies;
+        public IReadOnlyList<BattleWaveRecord> WaveRecords => _readOnlyWaveRecords;
         public PathfinderRuntimeState Pathfinder { get; }
 
         internal void AddEnemy(BattleEnemy enemy)

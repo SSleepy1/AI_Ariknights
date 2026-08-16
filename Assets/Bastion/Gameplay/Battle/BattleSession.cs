@@ -217,12 +217,19 @@ namespace Bastion.Gameplay.Battle
 
             if (State.WavePhase == WavePhase.Preparing || State.WavePhase == WavePhase.Resting)
             {
-                State.RemainingPhaseTicks--;
-                if (State.RemainingPhaseTicks == 0)
+                if (State.RemainingPhaseTicks > 0)
                 {
-                    State.WavePhase = WavePhase.Active;
-                    SpawnCurrentWaveEnemy();
+                    State.RemainingPhaseTicks--;
+                    if (State.RemainingPhaseTicks == 0)
+                    {
+                        State.WavePhase = WavePhase.Active;
+                        SpawnCurrentWaveEnemy();
+                    }
+                    return;
                 }
+
+                State.WavePhase = WavePhase.Active;
+                SpawnCurrentWaveEnemy();
                 return;
             }
 
@@ -243,9 +250,32 @@ namespace Bastion.Gameplay.Battle
                 sequence, State.CurrentWaveIndex, runtime, Rules.EnemyHitPoints));
             State.SpawnedEnemyCount++;
             State.CurrentWaveSpawnedCount++;
-            State.NextWaveSpawnTick = State.CurrentWaveSpawnedCount < wave.EnemyCount
-                ? State.CurrentTick + wave.SpawnIntervalTicks
-                : (long?)null;
+            State.WaveRecords[State.CurrentWaveIndex].SpawnedCount++;
+
+            if (State.CurrentWaveSpawnedCount < wave.EnemyCount)
+            {
+                State.NextWaveSpawnTick = State.CurrentTick + wave.SpawnIntervalTicks;
+                return;
+            }
+
+            State.NextWaveSpawnTick = null;
+            TransitionAfterCurrentWaveFinishedSpawning();
+        }
+
+        private void TransitionAfterCurrentWaveFinishedSpawning()
+        {
+            if (State.CurrentWaveIndex == Rules.Waves.Count - 1)
+            {
+                State.WavePhase = WavePhase.Completed;
+                State.RemainingPhaseTicks = 0;
+                return;
+            }
+
+            State.CurrentWaveIndex++;
+            State.WavePhase = WavePhase.Resting;
+            State.RemainingPhaseTicks = Rules.Waves[State.CurrentWaveIndex].StartDelayTicks;
+            State.CurrentWaveSpawnedCount = 0;
+            State.CurrentWaveSettledCount = 0;
         }
 
         private void ClearInvalidRelationships()
@@ -516,6 +546,11 @@ namespace Bastion.Gameplay.Battle
 
         private void RecordWaveSettlement(BattleEnemy enemy)
         {
+            if (enemy.WaveIndex >= 0 && enemy.WaveIndex < State.WaveRecords.Count)
+            {
+                State.WaveRecords[enemy.WaveIndex].SettledCount++;
+            }
+
             if (_automaticWaveScheduling && enemy.WaveIndex == State.CurrentWaveIndex)
                 State.CurrentWaveSettledCount++;
         }
@@ -529,37 +564,11 @@ namespace Bastion.Gameplay.Battle
                 return;
             }
 
-            if (!_automaticWaveScheduling)
+            if (State.SpawnedEnemyCount == Rules.EnemyCount &&
+                State.SettledEnemyCount == Rules.EnemyCount)
             {
-                if (State.SpawnedEnemyCount == Rules.EnemyCount &&
-                    State.SettledEnemyCount == Rules.EnemyCount)
-                    CompleteBattle(BattleOutcome.Victory);
-                return;
-            }
-
-            if (State.WavePhase != WavePhase.Active)
-                return;
-
-            WaveDefinition wave = Rules.Waves[State.CurrentWaveIndex];
-            if (State.CurrentWaveSpawnedCount != wave.EnemyCount ||
-                State.CurrentWaveSettledCount != wave.EnemyCount)
-                return;
-
-            if (State.CurrentWaveIndex == Rules.Waves.Count - 1)
-            {
-                State.WavePhase = WavePhase.Completed;
-                State.RemainingPhaseTicks = 0;
-                State.NextWaveSpawnTick = null;
                 CompleteBattle(BattleOutcome.Victory);
-                return;
             }
-
-            State.CurrentWaveIndex++;
-            State.WavePhase = WavePhase.Resting;
-            State.RemainingPhaseTicks = Rules.InterWaveRestTicks;
-            State.CurrentWaveSpawnedCount = 0;
-            State.CurrentWaveSettledCount = 0;
-            State.NextWaveSpawnTick = null;
         }
 
         private void CompleteBattle(BattleOutcome outcome)
@@ -584,6 +593,8 @@ namespace Bastion.Gameplay.Battle
                 Rules.EnemyHitPoints);
             State.AddEnemy(enemy);
             State.SpawnedEnemyCount++;
+            State.CurrentWaveSpawnedCount++;
+            State.WaveRecords[State.CurrentWaveIndex].SpawnedCount++;
             return enemy;
         }
 

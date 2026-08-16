@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Bastion.Core.Grid;
 using Bastion.Core.Math;
+using Bastion.Gameplay.Battle;
 using Bastion.Gameplay.Pathing;
 
 namespace Bastion.Gameplay.Levels
@@ -78,6 +79,14 @@ namespace Bastion.Gameplay.Levels
             var path = new BattlePath("level-" + data.Id, nodes);
             return new BattleMapDefinition(data.Id, data.DisplayName, grid, terrain, routeCells,
                 entry, goal, data.Waits, path, blocking);
+        }
+
+        public static BattleRules CompileRules(
+            LevelDefinitionData data,
+            LevelValidationResult validation)
+        {
+            BattleMapDefinition map = Compile(data, validation);
+            return BattleRules.CreateFromLevel(map, data.Waves);
         }
 
         private static Float2 DirectionFrom(GridCoord from, GridCoord to)

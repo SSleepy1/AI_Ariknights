@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Bastion.Core.Grid;
 using Bastion.Core.Math;
 using Bastion.Gameplay.Battle;
 using Bastion.Gameplay.Levels;
@@ -25,6 +24,8 @@ namespace Bastion.Tests.EditMode.Battle
                 Is.EqualTo(new[] { 2, 2, 3 }));
             Assert.That(rules.Waves.Select(wave => wave.SpawnIntervalTicks),
                 Is.EqualTo(new[] { 45, 36, 27 }));
+            Assert.That(rules.Waves.Select(wave => wave.StartDelayTicks),
+                Is.EqualTo(new[] { 90, 90, 90 }));
             Assert.That(rules.EnemyCount, Is.EqualTo(7));
             Assert.That(rules.Waves, Is.AssignableTo<IReadOnlyList<WaveDefinition>>());
             var mutable = rules.Waves as IList<WaveDefinition>;
@@ -106,7 +107,7 @@ namespace Bastion.Tests.EditMode.Battle
         }
 
         [Test]
-        public void ActiveWave_DoesNotClearBeforeAllConfiguredEnemiesSpawnAndSettle()
+        public void ActiveWave_TransitionsToNextDelayWhenFinalEnemySpawnsNotWhenItSettles()
         {
             BattleSession session = AdvanceToActiveWave(0);
             session.ApplyDamageForTests(0, 999);
@@ -116,19 +117,18 @@ namespace Bastion.Tests.EditMode.Battle
             Assert.That(session.State.CurrentWaveSpawnedCount, Is.EqualTo(1));
             Assert.That(session.State.CurrentWaveSettledCount, Is.EqualTo(1));
 
-            TickUntil(session, state => state.CurrentWaveSpawnedCount == 2, 60);
-            Assert.That(session.State.WavePhase, Is.EqualTo(WavePhase.Active));
-            Assert.That(session.State.CurrentWaveSettledCount, Is.EqualTo(1));
+            TickUntil(session, state => state.WaveRecords[0].SpawnedCount == 2, 60);
+            Assert.That(session.State.WavePhase, Is.EqualTo(WavePhase.Resting));
+            Assert.That(session.State.CurrentWaveIndex, Is.EqualTo(1));
+            Assert.That(session.State.RemainingPhaseTicks, Is.EqualTo(90));
+            Assert.That(session.State.WaveRecords[0].SettledCount, Is.EqualTo(1));
         }
 
         [Test]
-        public void LastSettlement_StartsFullRestAndNinetiethFollowingTickStartsNextWave()
+        public void FinalSpawn_StartsFullNextDelayAndNinetiethFollowingTickStartsNextWave()
         {
             BattleSession session = AdvanceToActiveWave(0);
-            TickUntil(session, state => state.CurrentWaveSpawnedCount == 2, 60);
-            session.ApplyDamageForTests(0, 999);
-            session.ApplyDamageForTests(1, 999);
-            session.Tick();
+            TickUntil(session, state => state.WaveRecords[0].SpawnedCount == 2, 60);
 
             Assert.That(session.State.WavePhase, Is.EqualTo(WavePhase.Resting));
             Assert.That(session.State.CurrentWaveIndex, Is.EqualTo(1));
@@ -151,30 +151,24 @@ namespace Bastion.Tests.EditMode.Battle
         {
             BattleSession session = AdvanceToActiveWave(0);
             long firstSpawnTick = session.State.CurrentTick;
-            TickUntil(session, state => state.CurrentWaveSpawnedCount == 2, 60);
+            TickUntil(session, state => state.WaveRecords[0].SpawnedCount == 2, 60);
             Assert.That(session.State.CurrentTick - firstSpawnTick, Is.EqualTo(45));
 
-            session.ApplyDamageForTests(0, 999);
-            session.ApplyDamageForTests(1, 999);
-            session.Tick();
             TickUntil(session, state =>
                 state.WavePhase == WavePhase.Active && state.CurrentWaveIndex == 1, 200);
             firstSpawnTick = session.State.CurrentTick;
-            TickUntil(session, state => state.CurrentWaveSpawnedCount == 2, 60);
+            TickUntil(session, state => state.WaveRecords[1].SpawnedCount == 2, 60);
             Assert.That(session.State.CurrentTick - firstSpawnTick, Is.EqualTo(36));
 
-            session.ApplyDamageForTests(2, 999);
-            session.ApplyDamageForTests(3, 999);
-            session.Tick();
             TickUntil(session, state =>
                 state.WavePhase == WavePhase.Active && state.CurrentWaveIndex == 2, 200);
             firstSpawnTick = session.State.CurrentTick;
-            TickUntil(session, state => state.CurrentWaveSpawnedCount == 2, 60);
+            TickUntil(session, state => state.WaveRecords[2].SpawnedCount == 2, 60);
             Assert.That(session.State.CurrentTick - firstSpawnTick, Is.EqualTo(27));
         }
 
         [Test]
-        public void ThreeWaves_SpawnTwoTwoThreeAndFinalClearWinsWithoutRest()
+        public void ThreeWaves_SpawnTwoTwoThreeAndVictoryRequiresAllSettled()
         {
             BattleSession session = new BattleSession(CreateRules());
             int[] waveCounts = { 2, 2, 3 };
@@ -184,13 +178,16 @@ namespace Bastion.Tests.EditMode.Battle
             {
                 TickUntil(session, state =>
                     state.WavePhase == WavePhase.Active && state.CurrentWaveIndex == wave, 800);
-                Assert.That(session.State.CurrentWaveSpawnedCount, Is.EqualTo(1));
-                TickUntil(session, state => state.CurrentWaveSpawnedCount == waveCounts[wave], 400);
-                for (int index = 0; index < waveCounts[wave]; index++)
+                session.ApplyDamageForTests(nextSequence, 999);
+                int requiredSpawned = waveCounts[wave];
+                TickUntil(session, state =>
+                    state.WaveRecords[wave].SpawnedCount == requiredSpawned, 400);
+                for (int index = 1; index < waveCounts[wave]; index++)
                     session.ApplyDamageForTests(nextSequence + index, 999);
                 nextSequence += waveCounts[wave];
-                session.Tick();
             }
+
+            session.Tick();
 
             Assert.That(session.State.Outcome, Is.EqualTo(BattleOutcome.Victory),
                 DescribeWaveState(session));
@@ -200,40 +197,30 @@ namespace Bastion.Tests.EditMode.Battle
         }
 
         [Test]
-        public void LethalAttackOnLastEnemy_StartsRestOnThatSameTick()
+        public void SettlementDuringNextDelay_CountsOriginalWaveWithoutChangingSchedule()
         {
             BattleSession session = AdvanceToActiveWave(0);
-            TickUntil(session, state => state.CurrentWaveSpawnedCount == 2, 60);
-            session.ApplyDamageForTests(0, 999);
+            TickUntil(session, state => state.WaveRecords[0].SpawnedCount == 2, 60);
+            Assert.That(session.State.CurrentWaveIndex, Is.EqualTo(1));
 
-            Assert.That(session.TryQueueDeploy(
-                new GridCoord(3, 2), GridDirection.West), Is.True);
+            int remainingBeforeSettlement = session.State.RemainingPhaseTicks;
+            session.ApplyDamageForTests(0, 999);
             session.Tick();
 
-            BattleEnemy last = session.State.Enemies[1];
-            session.SetProgressForTests(last.Sequence, GetBlockingNode(session.Rules, new GridCoord(3, 2)), 0.0);
-            session.BlockForTests(last.Sequence);
-            last.HP = session.Rules.AttackDamage;
-            session.State.Pathfinder.SetNextAttackTick(session.State.CurrentTick + 1);
-
-            IReadOnlyList<BattlePresentationResult> results = session.Tick();
-
-            Assert.That(results.Any(result =>
-                result.Kind == BattlePresentationResultKind.EnemyDied), Is.True);
-            Assert.That(session.State.WavePhase, Is.EqualTo(WavePhase.Resting));
+            Assert.That(session.State.WaveRecords[0].SettledCount, Is.EqualTo(1));
+            Assert.That(session.State.WaveRecords[1].SettledCount, Is.Zero);
             Assert.That(session.State.CurrentWaveIndex, Is.EqualTo(1));
-            Assert.That(session.State.RemainingPhaseTicks, Is.EqualTo(90));
-            Assert.That(session.State.CurrentWaveSpawnedCount, Is.Zero);
-            Assert.That(session.State.CurrentWaveSettledCount, Is.Zero);
+            Assert.That(session.State.RemainingPhaseTicks, Is.EqualTo(remainingBeforeSettlement - 1));
         }
 
         [Test]
-        public void LifeZero_TakesPriorityOverRestOnTheLastLeakTick()
+        public void LifeZero_TakesPriorityOverNextWaveDelayOnTheLastLeakTick()
         {
             BattleSession session = AdvanceToActiveWave(0);
-            TickUntil(session, state => state.CurrentWaveSpawnedCount == 2, 60);
+            TickUntil(session, state => state.WaveRecords[0].SpawnedCount == 2, 60);
             session.ApplyDamageForTests(0, 999);
             session.State.Life = 1;
+            Assert.That(session.State.WavePhase, Is.EqualTo(WavePhase.Resting));
 
             BattleEnemy last = session.State.Enemies[1];
             session.SetProgressForTests(last.Sequence, 9, 2.24);
@@ -247,7 +234,7 @@ namespace Bastion.Tests.EditMode.Battle
                 result.Outcome == BattleOutcome.Defeat), Is.True);
             Assert.That(session.State.Life, Is.Zero);
             Assert.That(session.State.Outcome, Is.EqualTo(BattleOutcome.Defeat));
-            Assert.That(session.State.WavePhase, Is.EqualTo(WavePhase.Active));
+            Assert.That(session.State.WavePhase, Is.EqualTo(WavePhase.Resting));
         }
 
         [Test]
@@ -271,12 +258,6 @@ namespace Bastion.Tests.EditMode.Battle
         }
 
         private static BattleRules CreateRules() => BattleRules.CreatePrototype(LevelTestMaps.CanonicalPrototype());
-
-        private static int GetBlockingNode(BattleRules rules, GridCoord cell)
-        {
-            Assert.That(rules.Map.TryGetBlockingMoveNodeIndex(cell, out int nodeIndex), Is.True);
-            return nodeIndex;
-        }
 
         private static BattleSession AdvanceToActiveWave(int expectedWaveIndex)
         {
