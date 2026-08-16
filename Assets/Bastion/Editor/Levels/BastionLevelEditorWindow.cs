@@ -79,13 +79,32 @@ namespace Bastion.Editor.Levels
         private ListView _issuesList;
         private Button _buildButton;
         private Button _routeModeButton;
+        private Button _saveButton;
+        private VisualElement _mapModeSection;
+        private VisualElement _waveModeSection;
+        private Button _mapModeButton;
+        private Button _waveModeButton;
+        private Label _waveSummaryLabel;
+        private ListView _waveList;
+        private TextField _waveDelaySecondsField;
+        private Label _waveDelayTicksLabel;
+        private TextField _waveEnemyCountField;
+        private TextField _waveSpawnIntervalSecondsField;
+        private Label _waveSpawnIntervalTicksLabel;
+        private Button _waveAddButton;
+        private Button _waveDeleteButton;
+        private Button _waveUpButton;
+        private Button _waveDownButton;
+        private Button _waveFillDefaultButton;
 
         private LevelDefinitionAsset _asset;
         private LevelValidationResult _validation;
         private bool _routeMode;
+        private bool _waveMode;
         private GridCoord? _selectedCell;
         private int? _selectedSegment;
         private LevelTerrain? _brush;
+        private int _selectedWaveIndex;
         private bool _dirty;
         private bool _buildInProgress;
         private string _status = string.Empty;
@@ -94,6 +113,9 @@ namespace Bastion.Editor.Levels
         internal bool HasDirtyChanges => _dirty;
         internal LevelValidationResult Validation => _validation;
         internal bool RouteModeActive => _routeMode;
+        internal bool WaveModeActive => _waveMode;
+        internal int SelectedWaveIndex => _selectedWaveIndex;
+        internal int WaveCount => _asset != null ? _asset.ToData().Waves.Count : 0;
         internal GridCoord? SelectedCell => _selectedCell;
         internal int? SelectedSegment => _selectedSegment;
         internal bool NewLevelInputsVisible => _newLevelSection != null &&
@@ -107,6 +129,8 @@ namespace Bastion.Editor.Levels
         internal int RouteCount => _asset != null ? _asset.ToData().Route.Count : 0;
         internal bool CanBuildAndPlay => _asset != null && _validation != null &&
             !_validation.HasErrors;
+        internal bool CanSaveDraft => _asset != null && _validation != null &&
+            !_validation.HasWaveErrors;
 
         [MenuItem("Bastion/Level Editor")]
         internal static void OpenWindow()
@@ -149,6 +173,26 @@ namespace Bastion.Editor.Levels
             _waitOverlay.pickingMode = PickingMode.Ignore;
             _buildButton = rootVisualElement.Q<Button>("BuildButton");
             _routeModeButton = rootVisualElement.Q<Button>("RouteModeButton");
+            _saveButton = rootVisualElement.Q<Button>("SaveButton");
+            _mapModeSection = rootVisualElement.Q("MapModeSection");
+            _waveModeSection = rootVisualElement.Q("WaveModeSection");
+            _mapModeButton = rootVisualElement.Q<Button>("MapModeButton");
+            _waveModeButton = rootVisualElement.Q<Button>("WaveModeButton");
+            _waveSummaryLabel = rootVisualElement.Q<Label>("WaveSummaryLabel");
+            _waveList = rootVisualElement.Q<ListView>("WaveList");
+            _waveDelaySecondsField = rootVisualElement.Q<TextField>("WaveDelaySecondsField");
+            _waveDelayTicksLabel = rootVisualElement.Q<Label>("WaveDelayTicksLabel");
+            _waveEnemyCountField = rootVisualElement.Q<TextField>("WaveEnemyCountField");
+            _waveSpawnIntervalSecondsField =
+                rootVisualElement.Q<TextField>("WaveSpawnIntervalSecondsField");
+            _waveSpawnIntervalTicksLabel = rootVisualElement.Q<Label>("WaveSpawnIntervalTicksLabel");
+            _waveAddButton = rootVisualElement.Q<Button>("WaveAddButton");
+            _waveDeleteButton = rootVisualElement.Q<Button>("WaveDeleteButton");
+            _waveUpButton = rootVisualElement.Q<Button>("WaveUpButton");
+            _waveDownButton = rootVisualElement.Q<Button>("WaveDownButton");
+            _waveFillDefaultButton = rootVisualElement.Q<Button>("WaveFillDefaultButton");
+            if (_waveModeSection != null)
+                _waveModeSection.style.display = DisplayStyle.None;
 
             _newIdField.value = "level-1";
             _newNameField.value = "新关卡";
@@ -170,6 +214,19 @@ namespace Bastion.Editor.Levels
             _buildButton.clicked += InvokeBuildAndPlay;
             _waitTicksField.RegisterValueChangedCallback(_ => RefreshWaitSecondsLabel());
             _issuesList.selectionChanged += OnIssueSelected;
+            _mapModeButton.clicked += EnterMapMode;
+            _waveModeButton.clicked += EnterWaveMode;
+            _waveAddButton.clicked += AddWave;
+            _waveDeleteButton.clicked += DeleteSelectedWave;
+            _waveUpButton.clicked += MoveSelectedWaveUp;
+            _waveDownButton.clicked += MoveSelectedWaveDown;
+            _waveFillDefaultButton.clicked += FillDefaultWaves;
+            _waveDelaySecondsField.RegisterValueChangedCallback(evt =>
+                ApplyWaveDelaySeconds(evt.newValue));
+            _waveEnemyCountField.RegisterValueChangedCallback(evt =>
+                ApplyWaveEnemyCount(evt.newValue));
+            _waveSpawnIntervalSecondsField.RegisterValueChangedCallback(evt =>
+                ApplyWaveSpawnIntervalSeconds(evt.newValue));
 
             Undo.undoRedoPerformed += RefreshFromAsset;
             RefreshAll();
@@ -293,7 +350,9 @@ namespace Bastion.Editor.Levels
             _asset = asset;
             _selectedCell = null;
             _selectedSegment = null;
+            _selectedWaveIndex = 0;
             _routeMode = false;
+            _waveMode = false;
             _brush = null;
             _dirty = false;
             _validation = _asset == null
@@ -310,6 +369,14 @@ namespace Bastion.Editor.Levels
                 return;
             }
 
+            if (_validation != null && _validation.HasWaveErrors)
+            {
+                LevelIssue first = _validation.WaveErrors[0];
+                SetStatus("无法保存：波次错误必须修复。 " + first.Message);
+                RefreshAll();
+                return;
+            }
+
             EditorUtility.SetDirty(_asset);
             AssetDatabase.SaveAssets();
             _dirty = false;
@@ -321,6 +388,7 @@ namespace Bastion.Editor.Levels
         {
             _brush = terrain;
             _routeMode = false;
+            _waveMode = false;
             RefreshAll();
         }
 
@@ -385,6 +453,7 @@ namespace Bastion.Editor.Levels
         {
             _brush = null;
             _routeMode = true;
+            _waveMode = false;
             RefreshAll();
         }
         internal void ExitRouteMode() { _routeMode = false; RefreshAll(); }
@@ -392,6 +461,7 @@ namespace Bastion.Editor.Levels
         private void ToggleRouteMode()
         {
             _routeMode = !_routeMode;
+            _waveMode = false;
             if (_routeMode)
                 _brush = null;
             RefreshAll();
@@ -611,7 +681,14 @@ namespace Bastion.Editor.Levels
                 return;
 
             LevelIssue issue = _validation.All[index];
-            if (issue.SegmentIndex.HasValue)
+            if (issue.WaveIndex.HasValue)
+            {
+                _waveMode = true;
+                _selectedWaveIndex = issue.WaveIndex.Value;
+                _selectedCell = null;
+                _selectedSegment = null;
+            }
+            else if (issue.SegmentIndex.HasValue)
             {
                 _selectedSegment = issue.SegmentIndex;
                 _selectedCell = null;
@@ -623,6 +700,250 @@ namespace Bastion.Editor.Levels
             }
 
             RefreshAll();
+
+            if (issue.WaveField.HasValue)
+            {
+                switch (issue.WaveField.Value)
+                {
+                    case LevelWaveField.StartDelay:
+                        _waveDelaySecondsField.Focus();
+                        break;
+                    case LevelWaveField.EnemyCount:
+                        _waveEnemyCountField.Focus();
+                        break;
+                    case LevelWaveField.SpawnInterval:
+                        _waveSpawnIntervalSecondsField.Focus();
+                        break;
+                }
+            }
+        }
+
+        internal void EnterMapMode()
+        {
+            _waveMode = false;
+            _routeMode = false;
+            _brush = null;
+            RefreshAll();
+        }
+
+        internal void EnterWaveMode()
+        {
+            if (_asset == null)
+            {
+                SetStatus("请先新建或打开关卡，再编辑波次。");
+                return;
+            }
+
+            _waveMode = true;
+            _routeMode = false;
+            _brush = null;
+            RefreshAll();
+        }
+
+        internal void SelectWaveForTests(int waveIndex)
+        {
+            _selectedWaveIndex = Math.Max(0, Math.Min(waveIndex, WaveCount - 1));
+            RefreshAll();
+        }
+
+        internal void SetWaveDelaySecondsText(string text) =>
+            _waveDelaySecondsField.SetValueWithoutNotify(text);
+
+        internal void SetWaveEnemyCountText(string text) =>
+            _waveEnemyCountField.SetValueWithoutNotify(text);
+
+        internal void SetWaveSpawnIntervalSecondsText(string text) =>
+            _waveSpawnIntervalSecondsField.SetValueWithoutNotify(text);
+
+        internal LevelWaveData WaveAt(int index)
+        {
+            IReadOnlyList<LevelWaveData> waves = _asset.ToData().Waves;
+            return waves[index];
+        }
+
+        private void AddWave()
+        {
+            if (_asset == null)
+                return;
+
+            LevelWaveData wave = LevelWaveData.CreateDefaultFirstWave();
+            Undo.RecordObject(_asset, "Add wave");
+            var so = new SerializedObject(_asset);
+            SerializedProperty waves = so.FindProperty("waves");
+            int index = waves.arraySize;
+            waves.arraySize++;
+            SerializedProperty element = waves.GetArrayElementAtIndex(index);
+            WriteWaveRecord(element, wave);
+            so.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(_asset);
+            _selectedWaveIndex = index;
+            MarkDirtyAndRefresh();
+        }
+
+        private void DeleteSelectedWave()
+        {
+            if (_asset == null || WaveCount <= 1 || _selectedWaveIndex < 0 ||
+                _selectedWaveIndex >= WaveCount)
+                return;
+
+            Undo.RecordObject(_asset, "Delete wave");
+            var so = new SerializedObject(_asset);
+            SerializedProperty waves = so.FindProperty("waves");
+            waves.DeleteArrayElementAtIndex(_selectedWaveIndex);
+            so.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(_asset);
+            _selectedWaveIndex = Math.Max(0, _selectedWaveIndex - 1);
+            MarkDirtyAndRefresh();
+        }
+
+        private void MoveSelectedWaveUp()
+        {
+            if (_selectedWaveIndex <= 0)
+                return;
+            MoveSelectedWave(_selectedWaveIndex - 1);
+        }
+
+        private void MoveSelectedWaveDown()
+        {
+            if (_selectedWaveIndex >= WaveCount - 1)
+                return;
+            MoveSelectedWave(_selectedWaveIndex + 1);
+        }
+
+        private void MoveSelectedWave(int targetIndex)
+        {
+            if (_asset == null || _selectedWaveIndex < 0 || _selectedWaveIndex >= WaveCount ||
+                targetIndex < 0 || targetIndex >= WaveCount)
+                return;
+
+            Undo.RecordObject(_asset, "Reorder waves");
+            var so = new SerializedObject(_asset);
+            SerializedProperty waves = so.FindProperty("waves");
+            waves.MoveArrayElement(_selectedWaveIndex, targetIndex);
+            so.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(_asset);
+            _selectedWaveIndex = targetIndex;
+            MarkDirtyAndRefresh();
+        }
+
+        private void FillDefaultWaves()
+        {
+            if (_asset == null)
+                return;
+
+            Undo.RecordObject(_asset, "Fill default waves");
+            var so = new SerializedObject(_asset);
+            SerializedProperty waves = so.FindProperty("waves");
+            waves.arraySize = 0;
+            IReadOnlyList<LevelWaveData> defaults = LevelWaveData.CreatePrototypeThreeWaves();
+            waves.arraySize = defaults.Count;
+            for (int i = 0; i < defaults.Count; i++)
+                WriteWaveRecord(waves.GetArrayElementAtIndex(i), defaults[i]);
+            so.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(_asset);
+            _selectedWaveIndex = 0;
+            MarkDirtyAndRefresh();
+        }
+
+        private void ApplyWaveDelaySeconds(string text)
+        {
+            if (!TryParseWaveSeconds(text, out int ticks, out string error))
+            {
+                SetStatus(error);
+                return;
+            }
+
+            UpdateSelectedWave(LevelWaveField.StartDelay, ticks);
+        }
+
+        private void ApplyWaveEnemyCount(string text)
+        {
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                SetStatus("波次字段不能为空。");
+                return;
+            }
+
+            if (!int.TryParse(text, out int count))
+            {
+                SetStatus("敌人数量必须是整数。");
+                return;
+            }
+
+            UpdateSelectedWave(LevelWaveField.EnemyCount, count);
+        }
+
+        private void ApplyWaveSpawnIntervalSeconds(string text)
+        {
+            if (!TryParseWaveSeconds(text, out int ticks, out string error))
+            {
+                SetStatus(error);
+                return;
+            }
+
+            UpdateSelectedWave(LevelWaveField.SpawnInterval, ticks);
+        }
+
+        private void UpdateSelectedWave(LevelWaveField field, int value)
+        {
+            if (_asset == null || _selectedWaveIndex < 0 || _selectedWaveIndex >= WaveCount)
+                return;
+
+            Undo.RecordObject(_asset, "Edit wave");
+            var so = new SerializedObject(_asset);
+            SerializedProperty waves = so.FindProperty("waves");
+            SerializedProperty element = waves.GetArrayElementAtIndex(_selectedWaveIndex);
+            switch (field)
+            {
+                case LevelWaveField.StartDelay:
+                    element.FindPropertyRelative("startDelayTicks").intValue = value;
+                    break;
+                case LevelWaveField.EnemyCount:
+                    element.FindPropertyRelative("enemyCount").intValue = value;
+                    break;
+                case LevelWaveField.SpawnInterval:
+                    element.FindPropertyRelative("spawnIntervalTicks").intValue = value;
+                    break;
+            }
+
+            so.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(_asset);
+            MarkDirtyAndRefresh();
+        }
+
+        private static bool TryParseWaveSeconds(string text,
+            out int ticks, out string error)
+        {
+            ticks = 0;
+            error = null;
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                error = "波次字段不能为空。";
+                return false;
+            }
+
+            if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double seconds) &&
+                !double.TryParse(text, out seconds))
+            {
+                error = "波次字段必须是数字。";
+                return false;
+            }
+
+            if (double.IsNaN(seconds) || double.IsInfinity(seconds))
+            {
+                error = "波次字段必须是有限数字。";
+                return false;
+            }
+
+            ticks = LevelWaveData.SecondsToTicks(seconds);
+            return true;
+        }
+
+        private static void WriteWaveRecord(SerializedProperty element, LevelWaveData wave)
+        {
+            element.FindPropertyRelative("startDelayTicks").intValue = wave.StartDelayTicks;
+            element.FindPropertyRelative("enemyCount").intValue = wave.EnemyCount;
+            element.FindPropertyRelative("spawnIntervalTicks").intValue = wave.SpawnIntervalTicks;
         }
 
         internal int TerrainAt(GridCoord cell)
@@ -775,9 +1096,13 @@ namespace Bastion.Editor.Levels
             _buildButton.tooltip = CanBuildAndPlay
                 ? "保存关卡、生成战斗场景并进入试玩"
                 : "点击查看阻止生成的首个错误";
+            _saveButton.SetEnabled(_asset != null && !_buildInProgress && CanSaveDraft);
+            _saveButton.tooltip = CanSaveDraft
+                ? "保存当前关卡草稿"
+                : "波次错误必须先修复才能保存";
             _routeModeButton.text = _routeMode ? "退出路线模式" : "绘制路线";
             RefreshToolStates();
-            _segmentPanel.style.display = _selectedSegment.HasValue
+            _segmentPanel.style.display = !_waveMode && _selectedSegment.HasValue
                 ? DisplayStyle.Flex
                 : DisplayStyle.None;
 
@@ -787,28 +1112,42 @@ namespace Bastion.Editor.Levels
                 _sizeLabel.text = "尺寸 —";
                 _gridCells.Clear();
                 _waitOverlay.Clear();
+                _waveList.itemsSource = null;
                 _issuesList.itemsSource = null;
                 _selectionLabel.text = "未选中";
                 _newLevelSection.style.display = DisplayStyle.Flex;
+                if (_mapModeSection != null)
+                    _mapModeSection.style.display = DisplayStyle.None;
+                if (_waveModeSection != null)
+                    _waveModeSection.style.display = DisplayStyle.None;
                 return;
             }
 
             _newLevelSection.style.display = DisplayStyle.None;
             _assetNameLabel.text = $"{_asset.DisplayName}（{_asset.LevelId}）";
             _sizeLabel.text = $"尺寸 {_asset.Width} × {_asset.Height}";
-            RebuildGrid();
+            if (_mapModeSection != null)
+                _mapModeSection.style.display = _waveMode ? DisplayStyle.None : DisplayStyle.Flex;
+            if (_waveModeSection != null)
+                _waveModeSection.style.display = _waveMode ? DisplayStyle.Flex : DisplayStyle.None;
+            if (_waveMode)
+                RebuildWaveEditor();
+            else
+                RebuildGrid();
             RebuildIssues();
             RefreshSelectionPanel();
         }
 
         private void RefreshToolStates()
         {
-            SetToolState("BrushGround", !_routeMode && _brush == LevelTerrain.Ground);
-            SetToolState("BrushHighGround", !_routeMode && _brush == LevelTerrain.HighGround);
-            SetToolState("BrushBlocked", !_routeMode && _brush == LevelTerrain.Blocked);
-            SetToolState("BrushEntry", !_routeMode && _brush == LevelTerrain.Entry);
-            SetToolState("BrushGoal", !_routeMode && _brush == LevelTerrain.Goal);
-            SetToolState("RouteModeButton", _routeMode);
+            SetToolState("BrushGround", !_waveMode && !_routeMode && _brush == LevelTerrain.Ground);
+            SetToolState("BrushHighGround", !_waveMode && !_routeMode && _brush == LevelTerrain.HighGround);
+            SetToolState("BrushBlocked", !_waveMode && !_routeMode && _brush == LevelTerrain.Blocked);
+            SetToolState("BrushEntry", !_waveMode && !_routeMode && _brush == LevelTerrain.Entry);
+            SetToolState("BrushGoal", !_waveMode && !_routeMode && _brush == LevelTerrain.Goal);
+            SetToolState("RouteModeButton", !_waveMode && _routeMode);
+            SetToolState("MapModeButton", !_waveMode);
+            SetToolState("WaveModeButton", _waveMode);
         }
 
         private void SetToolState(string buttonName, bool active)
@@ -894,6 +1233,64 @@ namespace Bastion.Editor.Levels
             }
         }
 
+        private void RebuildWaveEditor()
+        {
+            IReadOnlyList<LevelWaveData> waves = _asset.ToData().Waves;
+            if (_selectedWaveIndex >= waves.Count)
+                _selectedWaveIndex = waves.Count > 0 ? waves.Count - 1 : 0;
+
+            int totalEnemies = 0;
+            for (int i = 0; i < waves.Count; i++)
+                totalEnemies += waves[i].EnemyCount;
+            _waveSummaryLabel.text = $"共 {waves.Count} 波 · {totalEnemies} 名敌人";
+
+            var rows = new List<LevelWaveData>(waves);
+            _waveList.makeItem = () => new Label { name = "WaveRow" };
+            _waveList.bindItem = (element, index) =>
+            {
+                if (index < 0 || index >= rows.Count)
+                    return;
+                var label = (Label)element;
+                LevelWaveData wave = rows[index];
+                label.text = $"第 {index + 1} 波  ·  {wave.EnemyCount} 名敌人";
+                label.userData = index;
+                label.style.color = index == _selectedWaveIndex
+                    ? new Color(1f, 0.72f, 0.42f, 1f)
+                    : new Color(0.85f, 0.88f, 0.92f, 1f);
+            };
+            _waveList.itemsSource = rows;
+            _waveList.selectedIndex = waves.Count > 0 ? _selectedWaveIndex : -1;
+            _waveList.RefreshItems();
+
+            bool hasWaves = waves.Count > 0;
+            _waveAddButton.SetEnabled(true);
+            _waveDeleteButton.SetEnabled(hasWaves && waves.Count > 1);
+            _waveUpButton.SetEnabled(hasWaves && _selectedWaveIndex > 0);
+            _waveDownButton.SetEnabled(hasWaves && _selectedWaveIndex < waves.Count - 1);
+            _waveFillDefaultButton.style.display = hasWaves
+                ? DisplayStyle.None
+                : DisplayStyle.Flex;
+
+            if (!hasWaves)
+            {
+                _waveDelaySecondsField.SetValueWithoutNotify(string.Empty);
+                _waveDelayTicksLabel.text = "— Tick";
+                _waveEnemyCountField.SetValueWithoutNotify(string.Empty);
+                _waveSpawnIntervalSecondsField.SetValueWithoutNotify(string.Empty);
+                _waveSpawnIntervalTicksLabel.text = "— Tick";
+                return;
+            }
+
+            LevelWaveData selected = waves[_selectedWaveIndex];
+            _waveDelaySecondsField.SetValueWithoutNotify(
+                LevelWaveData.TicksToSeconds(selected.StartDelayTicks).ToString("0.0", CultureInfo.InvariantCulture));
+            _waveDelayTicksLabel.text = selected.StartDelayTicks + " Tick";
+            _waveEnemyCountField.SetValueWithoutNotify(selected.EnemyCount.ToString());
+            _waveSpawnIntervalSecondsField.SetValueWithoutNotify(
+                LevelWaveData.TicksToSeconds(selected.SpawnIntervalTicks).ToString("0.0", CultureInfo.InvariantCulture));
+            _waveSpawnIntervalTicksLabel.text = selected.SpawnIntervalTicks + " Tick";
+        }
+
         private void RebuildIssues()
         {
             if (_issuesList == null)
@@ -930,6 +1327,16 @@ namespace Bastion.Editor.Levels
 
         private void RefreshSelectionPanel()
         {
+            if (_waveMode && _asset != null && _asset.ToData().Waves.Count > 0)
+            {
+                LevelWaveData wave = _asset.ToData().Waves[_selectedWaveIndex];
+                _selectionLabel.text = $"选中第 {_selectedWaveIndex + 1} 波：等待 " +
+                    $"{LevelWaveData.TicksToSeconds(wave.StartDelayTicks).ToString("0.0", CultureInfo.InvariantCulture)}s，" +
+                    $"{wave.EnemyCount} 名敌人，间隔 " +
+                    $"{LevelWaveData.TicksToSeconds(wave.SpawnIntervalTicks).ToString("0.0", CultureInfo.InvariantCulture)}s";
+                return;
+            }
+
             if (_selectedSegment.HasValue)
             {
                 _selectionLabel.text = $"选中路线段 {_selectedSegment.Value}";

@@ -1,4 +1,4 @@
-.root { flex-direction: row; flex-grow: 1; background-color: rgb(17,20,24); }
+﻿.root { flex-direction: row; flex-grow: 1; background-color: rgb(17,20,24); }
 .side-column { padding: 12px; background-color: rgb(24,28,33); border-right-width: 1px; border-right-color: rgb(46,52,60); }
 .left-column { width: 256px; min-width: 256px; }
 .right-column { width: 304px; min-width: 304px; border-left-width: 1px; border-left-color: rgb(46,52,60); border-right-width: 0; }
@@ -24,3 +24,12 @@
 .wait-badge { width: 16px; height: 16px; border-radius: 8px; background-color: rgb(240,190,60); color: rgb(20,20,20); font-size: 9px; position: absolute; -unity-text-align: middle-center; }
 .issues { flex-grow: 1; }
 .issue-row { min-height: 34px; padding: 7px 6px; margin-bottom: 3px; white-space: normal; }
+.wave-mode { flex-grow: 1; }
+.wave-summary { font-size: 13px; color: rgb(210,218,226); margin-bottom: 10px; padding: 8px; background-color: rgb(28,33,39); border-radius: 4px; }
+.wave-body { flex-direction: row; flex-grow: 1; }
+.wave-list-column { width: 240px; min-width: 240px; padding: 10px; background-color: rgb(24,28,33); border-radius: 4px; margin-right: 10px; }
+.wave-list { flex-grow: 1; min-height: 240px; }
+.wave-detail-column { flex-grow: 1; padding: 10px; background-color: rgb(24,28,33); border-radius: 4px; }
+.wave-actions { flex-direction: row; flex-wrap: wrap; margin-top: 8px; }
+.wave-actions Button { width: 52px; margin-right: 4px; margin-bottom: 4px; font-size: 11px; }
+.wave-actions #WaveFillDefaultButton { width: 118px; }

@@ -459,6 +459,260 @@ namespace Bastion.Tests.EditMode.Levels
             Assert.That(window.NewLevelInputsVisible, Is.True);
         }
 
+        [Test]
+        public void WaveModeButtons_SwitchBetweenMapAndWavePanels()
+        {
+            BastionLevelEditorWindow window = CreateDraft("wave-modes", 8, 6);
+
+            Button mapButton = window.rootVisualElement.Q<Button>("MapModeButton");
+            Button waveButton = window.rootVisualElement.Q<Button>("WaveModeButton");
+            Assert.That(mapButton, Is.Not.Null);
+            Assert.That(waveButton, Is.Not.Null);
+            Assert.That(window.WaveModeActive, Is.False);
+
+            Click(waveButton);
+            Assert.That(window.WaveModeActive, Is.True);
+            Assert.That(window.rootVisualElement.Q("WaveModeSection").style.display.value,
+                Is.EqualTo(DisplayStyle.Flex));
+            Assert.That(window.rootVisualElement.Q("MapModeSection").style.display.value,
+                Is.EqualTo(DisplayStyle.None));
+
+            Click(mapButton);
+            Assert.That(window.WaveModeActive, Is.False);
+            Assert.That(window.rootVisualElement.Q("MapModeSection").style.display.value,
+                Is.EqualTo(DisplayStyle.Flex));
+        }
+
+        [Test]
+        public void NewLevel_StartsWithOneEditableWaveAndReadableDetailFields()
+        {
+            BastionLevelEditorWindow window = CreateDraft("wave-new", 8, 6);
+            Click(window.rootVisualElement.Q<Button>("WaveModeButton"));
+
+            Assert.That(window.WaveCount, Is.EqualTo(1));
+            Assert.That(window.SelectedWaveIndex, Is.EqualTo(0));
+            Assert.That(window.WaveAt(0).StartDelayTicks, Is.EqualTo(90));
+            Assert.That(window.WaveAt(0).EnemyCount, Is.EqualTo(2));
+            Assert.That(window.WaveAt(0).SpawnIntervalTicks, Is.EqualTo(45));
+            Assert.That(window.rootVisualElement.Q<TextField>("WaveDelaySecondsField").value,
+                Is.EqualTo("3.0"));
+            Assert.That(window.rootVisualElement.Q<TextField>("WaveEnemyCountField").value,
+                Is.EqualTo("2"));
+            Assert.That(window.rootVisualElement.Q<TextField>("WaveSpawnIntervalSecondsField").value,
+                Is.EqualTo("1.5"));
+            Assert.That(window.rootVisualElement.Q<Label>("WaveSummaryLabel").text,
+                Does.Contain("\u5171 1 \u6ce2"));
+        }
+
+        [Test]
+        public void WaveButtons_AddDeleteMoveAndSingleWaveDeleteDisabled()
+        {
+            BastionLevelEditorWindow window = CreateDraft("wave-crud", 8, 6);
+            Click(window.rootVisualElement.Q<Button>("WaveModeButton"));
+            Button add = window.rootVisualElement.Q<Button>("WaveAddButton");
+            Button delete = window.rootVisualElement.Q<Button>("WaveDeleteButton");
+            Button up = window.rootVisualElement.Q<Button>("WaveUpButton");
+            Button down = window.rootVisualElement.Q<Button>("WaveDownButton");
+
+            Assert.That(delete.enabledSelf, Is.False, "Only one wave must disable delete.");
+            Click(add);
+            Assert.That(window.WaveCount, Is.EqualTo(2));
+            Assert.That(window.SelectedWaveIndex, Is.EqualTo(1));
+
+            SetWaveField(window, "WaveEnemyCountField", "3");
+            Assert.That(window.WaveAt(1).EnemyCount, Is.EqualTo(3));
+            SetWaveField(window, "WaveDelaySecondsField", "1.2");
+            Assert.That(window.WaveAt(1).StartDelayTicks, Is.EqualTo(36));
+            SetWaveField(window, "WaveSpawnIntervalSecondsField", "0.9");
+            Assert.That(window.WaveAt(1).SpawnIntervalTicks, Is.EqualTo(27));
+
+            Click(up);
+            Assert.That(window.SelectedWaveIndex, Is.EqualTo(0));
+            Assert.That(window.WaveAt(0).EnemyCount, Is.EqualTo(3));
+            Assert.That(window.WaveAt(1).EnemyCount, Is.EqualTo(2));
+
+            Click(down);
+            Assert.That(window.SelectedWaveIndex, Is.EqualTo(1));
+            Assert.That(window.WaveAt(0).EnemyCount, Is.EqualTo(2));
+            Assert.That(window.WaveAt(1).EnemyCount, Is.EqualTo(3));
+
+            Click(delete);
+            Assert.That(window.WaveCount, Is.EqualTo(1));
+            Assert.That(window.SelectedWaveIndex, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void WaveFieldValueChange_UsesRealValueEventsAndUndoRedo()
+        {
+            BastionLevelEditorWindow window = CreateDraft("wave-undo", 8, 6);
+            Click(window.rootVisualElement.Q<Button>("WaveModeButton"));
+            SetWaveField(window, "WaveDelaySecondsField", "2.0");
+            Assert.That(window.WaveAt(0).StartDelayTicks, Is.EqualTo(60));
+            Assert.That(window.HasDirtyChanges, Is.True);
+
+            Undo.PerformUndo();
+            window.RefreshFromAsset();
+            Assert.That(window.WaveAt(0).StartDelayTicks, Is.EqualTo(90));
+            Assert.That(window.rootVisualElement.Q<TextField>("WaveDelaySecondsField").value,
+                Is.EqualTo("3.0"));
+
+            Undo.PerformRedo();
+            window.RefreshFromAsset();
+            Assert.That(window.WaveAt(0).StartDelayTicks, Is.EqualTo(60));
+        }
+
+        [Test]
+        public void WaveErrors_DisableSaveAndBuildButMapErrorsStillAllowDraftSave()
+        {
+            BastionLevelEditorWindow window = CreateDraft("wave-save", 8, 6);
+            Click(window.rootVisualElement.Q<Button>("WaveModeButton"));
+            Button save = window.rootVisualElement.Q<Button>("SaveButton");
+            Button build = window.rootVisualElement.Q<Button>("BuildButton");
+
+            SetWaveField(window, "WaveEnemyCountField", "0");
+            Assert.That(window.WaveAt(0).EnemyCount, Is.EqualTo(0));
+            Assert.That(window.Validation.HasWaveErrors, Is.True);
+            Assert.That(window.CanSaveDraft, Is.False);
+            Assert.That(save.enabledSelf, Is.False);
+            Assert.That(window.CanBuildAndPlay, Is.False);
+            window.InvokeSave();
+            Assert.That(window.StatusMessage, Does.Contain("\u65e0\u6cd5\u4fdd\u5b58"));
+            Assert.That(window.HasDirtyChanges, Is.True);
+
+            SetWaveField(window, "WaveEnemyCountField", "2");
+            Assert.That(window.CanSaveDraft, Is.True);
+            Assert.That(save.enabledSelf, Is.True);
+            Assert.That(window.CanBuildAndPlay, Is.False,
+                "Map errors must still block Build while allowing draft save.");
+            Assert.That(build.enabledSelf, Is.True);
+            window.InvokeSave();
+            Assert.That(window.HasDirtyChanges, Is.False);
+        }
+
+        [Test]
+        public void LegacyEmptyWaveAsset_IsNotMutatedUntilFillDefaultWavesIsClicked()
+        {
+            BastionLevelEditorWindow authoring = CreateDraft("wave-legacy", 8, 6);
+            var so = new SerializedObject(authoring.Asset);
+            so.FindProperty("waves").arraySize = 0;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(authoring.Asset);
+            AssetDatabase.SaveAssets();
+            string path = AssetDatabase.GetAssetPath(authoring.Asset);
+            authoring.Close();
+
+            BastionLevelEditorWindow reopened = EditorWindow.GetWindow<BastionLevelEditorWindow>();
+            reopened.InvokeOpen(AssetDatabase.LoadAssetAtPath<LevelDefinitionAsset>(path));
+            reopened.InvokeValidate();
+            Assert.That(reopened.Validation.HasWaveErrors, Is.True);
+            Assert.That(reopened.WaveCount, Is.EqualTo(0));
+
+            Click(reopened.rootVisualElement.Q<Button>("WaveModeButton"));
+            Button fill = reopened.rootVisualElement.Q<Button>("WaveFillDefaultButton");
+            Assert.That(fill.style.display.value, Is.EqualTo(DisplayStyle.Flex));
+            Click(fill);
+
+            Assert.That(reopened.WaveCount, Is.EqualTo(3));
+            Assert.That(reopened.WaveAt(0).StartDelayTicks, Is.EqualTo(90));
+            Assert.That(reopened.WaveAt(0).SpawnIntervalTicks, Is.EqualTo(45));
+            Assert.That(reopened.WaveAt(1).SpawnIntervalTicks, Is.EqualTo(36));
+            Assert.That(reopened.WaveAt(2).SpawnIntervalTicks, Is.EqualTo(27));
+            Assert.That(reopened.HasDirtyChanges, Is.True);
+            Assert.That(reopened.CanSaveDraft, Is.True);
+        }
+
+        [Test]
+        public void WaveIssueRow_SelectsWaveAndSwitchesToWaveMode()
+        {
+            BastionLevelEditorWindow window = CreateDraft("wave-issue", 8, 6);
+            Click(window.rootVisualElement.Q<Button>("WaveModeButton"));
+            SetWaveField(window, "WaveEnemyCountField", "0");
+            window.InvokeValidate();
+
+            int issueIndex = window.Validation.All.ToList()
+                .FindIndex(issue => issue.WaveIndex.HasValue);
+            Assert.That(issueIndex, Is.GreaterThanOrEqualTo(0));
+
+            window.SelectIssue(issueIndex);
+
+            Assert.That(window.WaveModeActive, Is.True);
+            Assert.That(window.SelectedWaveIndex, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void MapBrush_StillReceivesRealGridClicksAfterVisitingWaveMode()
+        {
+            BastionLevelEditorWindow window = CreateDraft("wave-then-paint", 8, 6);
+            Click(window.rootVisualElement.Q<Button>("WaveModeButton"));
+            Click(window.rootVisualElement.Q<Button>("MapModeButton"));
+            Assert.That(window.rootVisualElement.Q("WaitOverlay").pickingMode,
+                Is.EqualTo(PickingMode.Ignore));
+
+            Button highGroundBrush = window.rootVisualElement.Q<Button>("BrushHighGround");
+            Click(highGroundBrush);
+            Button cell = window.rootVisualElement.Q<Button>("Cell_1_2");
+            Assert.That(cell, Is.Not.Null);
+            Assert.That(cell.pickingMode, Is.EqualTo(PickingMode.Position));
+            Click(cell);
+
+            Assert.That(window.TerrainAt(new GridCoord(1, 2)),
+                Is.EqualTo((int)LevelTerrain.HighGround));
+        }
+
+        private static void SetWaveField(BastionLevelEditorWindow window, string name, string value)
+        {
+            TextField field = window.rootVisualElement.Q<TextField>(name);
+            Assert.That(field, Is.Not.Null, "Missing wave field: " + name);
+            field.value = value;
+        }
+
+        private static void Click(Button button)
+        {
+            Assert.That(button, Is.Not.Null);
+            object clickable = typeof(Button)
+                .GetProperty("clickable", System.Reflection.BindingFlags.Public |
+                                         System.Reflection.BindingFlags.Instance)
+                ?.GetValue(button);
+            if (clickable == null)
+            {
+                RaiseClicked(button);
+                return;
+            }
+
+            System.Reflection.MethodInfo simulate = clickable.GetType().GetMethod(
+                "SimulateSingleClick",
+                System.Reflection.BindingFlags.Public |
+                System.Reflection.BindingFlags.NonPublic |
+                System.Reflection.BindingFlags.Instance);
+            if (simulate == null)
+            {
+                RaiseClicked(button);
+                return;
+            }
+
+            System.Reflection.ParameterInfo[] parameters = simulate.GetParameters();
+            var arguments = new object[parameters.Length];
+            for (int index = 0; index < parameters.Length; index++)
+            {
+                System.Type parameterType = parameters[index].ParameterType;
+                arguments[index] = parameterType == typeof(int)
+                    ? 0
+                    : parameterType.IsValueType
+                        ? System.Activator.CreateInstance(parameterType)
+                        : null;
+            }
+
+            simulate.Invoke(clickable, arguments);
+        }
+
+        private static void RaiseClicked(Button button)
+        {
+            System.Reflection.EventInfo clicked = typeof(Button).GetEvent("clicked");
+            System.Reflection.MethodInfo raise = clicked?.GetRaiseMethod(nonPublic: true);
+            if (raise != null)
+                raise.Invoke(button, null);
+        }
+
         private static BastionLevelEditorWindow CreateDraft(string id, int width, int height)
         {
             BastionLevelEditorWindow window = EditorWindow.GetWindow<BastionLevelEditorWindow>();

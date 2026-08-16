@@ -1,4 +1,4 @@
-<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements">
+﻿<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements">
     <ui:VisualElement name="Root" class="root">
         <ui:VisualElement name="LeftColumn" class="side-column left-column">
             <ui:Label text="工具" class="column-title"/>
@@ -18,6 +18,11 @@
                 <ui:Button name="OpenButton" text="打开关卡…"/>
                 <ui:Button name="SaveButton" text="保存草稿"/>
             </ui:VisualElement>
+            <ui:VisualElement name="ModeSection" class="section">
+                <ui:Label text="编辑模式" class="section-title"/>
+                <ui:Button name="MapModeButton" text="地图编辑" class="brush"/>
+                <ui:Button name="WaveModeButton" text="波次编辑" class="brush"/>
+            </ui:VisualElement>
             <ui:VisualElement name="BrushSection" class="section">
                 <ui:Label text="地形画笔" class="section-title"/>
                 <ui:Button name="BrushGround" text="普通地面" class="brush"/>
@@ -34,13 +39,40 @@
             <ui:Label name="DirtyLabel" text="" class="dirty"/>
         </ui:VisualElement>
         <ui:VisualElement name="CenterColumn" class="center-column">
-            <ui:Label text="地图网格" class="column-title"/>
-            <ui:ScrollView name="GridScroll" class="grid-scroll">
-                <ui:VisualElement name="GridContainer" class="grid-container">
-                    <ui:VisualElement name="GridCells" class="grid-cells"/>
-                    <ui:VisualElement name="WaitOverlay" class="wait-overlay"/>
+            <ui:VisualElement name="MapModeSection">
+                <ui:Label text="地图网格" class="column-title"/>
+                <ui:ScrollView name="GridScroll" class="grid-scroll">
+                    <ui:VisualElement name="GridContainer" class="grid-container">
+                        <ui:VisualElement name="GridCells" class="grid-cells"/>
+                        <ui:VisualElement name="WaitOverlay" class="wait-overlay"/>
+                    </ui:VisualElement>
+                </ui:ScrollView>
+            </ui:VisualElement>
+            <ui:VisualElement name="WaveModeSection" class="wave-mode">
+                <ui:Label text="波次配置" class="column-title"/>
+                <ui:Label name="WaveSummaryLabel" text="共 0 波 · 0 名敌人" class="wave-summary"/>
+                <ui:VisualElement name="WaveBody" class="wave-body">
+                    <ui:VisualElement name="WaveListColumn" class="wave-list-column">
+                        <ui:Label text="波次列表" class="section-title"/>
+                        <ui:ListView name="WaveList" class="wave-list"/>
+                        <ui:VisualElement name="WaveListActions" class="wave-actions">
+                            <ui:Button name="WaveAddButton" text="+ 添加"/>
+                            <ui:Button name="WaveDeleteButton" text="删除"/>
+                            <ui:Button name="WaveUpButton" text="↑ 上移"/>
+                            <ui:Button name="WaveDownButton" text="↓ 下移"/>
+                            <ui:Button name="WaveFillDefaultButton" text="填入默认三波"/>
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                    <ui:VisualElement name="WaveDetailColumn" class="wave-detail-column">
+                        <ui:Label text="当前波详情" class="section-title"/>
+                        <ui:TextField name="WaveDelaySecondsField" label="开始前等待（秒）" class="field"/>
+                        <ui:Label name="WaveDelayTicksLabel" text="— Tick" class="info-label"/>
+                        <ui:TextField name="WaveEnemyCountField" label="敌人数量" class="field"/>
+                        <ui:TextField name="WaveSpawnIntervalSecondsField" label="出怪间隔（秒）" class="field"/>
+                        <ui:Label name="WaveSpawnIntervalTicksLabel" text="— Tick" class="info-label"/>
+                    </ui:VisualElement>
                 </ui:VisualElement>
-            </ui:ScrollView>
+            </ui:VisualElement>
         </ui:VisualElement>
         <ui:VisualElement name="RightColumn" class="side-column right-column">
             <ui:Label text="属性与问题" class="column-title"/>
