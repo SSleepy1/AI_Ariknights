@@ -1313,6 +1313,8 @@ namespace Bastion.Editor.Levels
                     ? new Color(0.95f, 0.5f, 0.35f, 1f)
                     : new Color(0.95f, 0.8f, 0.45f, 1f);
                 label.style.whiteSpace = WhiteSpace.Normal;
+                label.style.flexShrink = 1f;
+                label.style.overflow = Overflow.Visible;
             };
 
             if (_validation == null)
