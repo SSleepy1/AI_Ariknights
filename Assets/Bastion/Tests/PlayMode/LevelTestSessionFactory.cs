@@ -54,7 +54,8 @@ namespace Bastion.Tests.PlayMode
                 new GridCoord(7, 3)
             };
             return new LevelDefinitionData("prototype", "默认原型", 8, 6, cells, route,
-                new[] { new LevelWaitData(2, 30) });
+                new[] { new LevelWaitData(2, 30) },
+                LevelWaveData.CreatePrototypeThreeWaves());
         }
 
         public static LevelDefinitionData SmallData()
@@ -67,7 +68,8 @@ namespace Bastion.Tests.PlayMode
                 new GridCoord(0, 1), new GridCoord(1, 1), new GridCoord(2, 1), new GridCoord(3, 1)
             };
             return new LevelDefinitionData("phase2k-small", "2K 小地图 4x4", 4, 4, cells, route,
-                new[] { new LevelWaitData(1, 30) });
+                new[] { new LevelWaitData(1, 30) },
+                LevelWaveData.CreatePrototypeThreeWaves());
         }
 
         public static LevelDefinitionData LargeData()
@@ -82,7 +84,8 @@ namespace Bastion.Tests.PlayMode
             }
 
             return new LevelDefinitionData("phase2k-large", "2K 大地图 16x12", 16, 12,
-                cells, route, Array.Empty<LevelWaitData>());
+                cells, route, Array.Empty<LevelWaitData>(),
+                LevelWaveData.CreatePrototypeThreeWaves());
         }
 
         private static LevelCellData[] CreateGroundCells(int width, int height)

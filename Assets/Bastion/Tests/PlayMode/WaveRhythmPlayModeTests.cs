@@ -31,49 +31,48 @@ namespace Bastion.Tests.PlayMode
             {
                 BattleSession session = fixture.Session;
                 fixture.Refresh();
-                Assert.That(fixture.Title.text, Is.EqualTo("\u7b2c 1 / 3 \u6ce2"));
-                Assert.That(fixture.Detail.text, Is.EqualTo("\u51c6\u5907 3.0s"));
+                Assert.That(fixture.Title.text, Is.EqualTo("\u6ce2\u6b21 1 / 3"));
+                Assert.That(fixture.Detail.text, Is.EqualTo("\u4e0b\u4e00\u6ce2 3.0s"));
 
                 session.State.RemainingPhaseTicks = 72;
                 fixture.Refresh();
-                Assert.That(fixture.Detail.text, Is.EqualTo("\u51c6\u5907 2.4s"));
+                Assert.That(fixture.Detail.text, Is.EqualTo("\u4e0b\u4e00\u6ce2 2.4s"));
 
                 session.State.WavePhase = WavePhase.Active;
                 session.State.CurrentWaveIndex = 1;
-                session.State.CurrentWaveSettledCount = 0;
+                session.State.CurrentWaveSpawnedCount = 0;
                 fixture.Refresh();
-                Assert.That(fixture.Title.text, Is.EqualTo("\u7b2c 2 / 3 \u6ce2"));
-                Assert.That(fixture.Detail.text, Is.EqualTo("\u672c\u6ce2\u5269\u4f59 2"));
+                Assert.That(fixture.Title.text, Is.EqualTo("\u6ce2\u6b21 2 / 3"));
+                Assert.That(fixture.Detail.text, Is.EqualTo("\u6b63\u5728\u51fa\u602a 0 / 2"));
 
                 session.State.WavePhase = WavePhase.Resting;
                 session.State.CurrentWaveIndex = 2;
                 session.State.RemainingPhaseTicks = 72;
                 fixture.Refresh();
-                Assert.That(fixture.Title.text, Is.EqualTo("\u7b2c 3 / 3 \u6ce2"));
-                Assert.That(fixture.Detail.text, Is.EqualTo("\u4f11\u6574 2.4s"));
+                Assert.That(fixture.Title.text, Is.EqualTo("\u6ce2\u6b21 3 / 3"));
+                Assert.That(fixture.Detail.text, Is.EqualTo("\u4e0b\u4e00\u6ce2 2.4s"));
 
                 session.State.WavePhase = WavePhase.Completed;
                 fixture.Refresh();
-                Assert.That(fixture.Detail.text, Is.EqualTo("\u5168\u90e8\u5b8c\u6210"));
+                Assert.That(fixture.Detail.text, Is.EqualTo("\u6e05\u7406\u5269\u4f59\u654c\u4eba"));
             }
         }
 
         [Test]
-        public void Hud_ActiveRemainingIncludesEnemiesNotYetSpawned()
+        public void Hud_ActiveProgressUsesPerWaveSpawnedCount()
         {
             using (HudFixture fixture = CreateHudFixture())
             {
                 BattleSession session = fixture.Session;
                 session.State.WavePhase = WavePhase.Active;
                 session.State.CurrentWaveIndex = 0;
-                session.State.CurrentWaveSpawnedCount = 0;
-                session.State.CurrentWaveSettledCount = 0;
+                session.State.WaveRecords[0].SpawnedCount = 0;
                 fixture.Refresh();
-                Assert.That(fixture.Detail.text, Is.EqualTo("\u672c\u6ce2\u5269\u4f59 2"));
+                Assert.That(fixture.Detail.text, Is.EqualTo("\u6b63\u5728\u51fa\u602a 0 / 2"));
 
-                session.State.CurrentWaveSettledCount = 1;
+                session.State.WaveRecords[0].SpawnedCount = 1;
                 fixture.Refresh();
-                Assert.That(fixture.Detail.text, Is.EqualTo("\u672c\u6ce2\u5269\u4f59 1"));
+                Assert.That(fixture.Detail.text, Is.EqualTo("\u6b63\u5728\u51fa\u602a 1 / 2"));
             }
         }
 
@@ -309,8 +308,8 @@ namespace Bastion.Tests.PlayMode
                     session.State.CurrentWaveIndex == 1)
                 {
                     double expectedSeconds = session.State.RemainingPhaseTicks / 30.0;
-                    string expectedTitle = "\u7b2c 2 / 3 \u6ce2";
-                    string expectedDetail = "\u4f11\u6574 " +
+                    string expectedTitle = "\u6ce2\u6b21 2 / 3";
+                    string expectedDetail = "\u4e0b\u4e00\u6ce2 " +
                         expectedSeconds.ToString("0.0", CultureInfo.InvariantCulture) + "s";
                     Assert.That(waveTitle.text, Is.EqualTo(expectedTitle));
                     Assert.That(waveDetail.text, Is.EqualTo(expectedDetail));

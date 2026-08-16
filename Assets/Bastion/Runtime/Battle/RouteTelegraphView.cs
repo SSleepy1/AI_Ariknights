@@ -73,17 +73,12 @@ namespace Bastion.Runtime.Battle
             }
 
             WavePhase phase = _session.State.WavePhase;
-            if (phase == WavePhase.Active || phase == WavePhase.Completed ||
+            if (_session.State.CurrentWaveIndex != 0 ||
+                phase != WavePhase.Preparing ||
                 _session.State.Outcome != BattleOutcome.Running)
             {
                 _normalizedProgress = 0f;
                 _hasObservedPhase = false;
-                Hide();
-                return;
-            }
-
-            if (phase != WavePhase.Preparing && phase != WavePhase.Resting)
-            {
                 Hide();
                 return;
             }
@@ -98,9 +93,7 @@ namespace Bastion.Runtime.Battle
                 BuildPointCache();
             }
 
-            int phaseDurationTicks = phase == WavePhase.Preparing
-                ? _session.Rules.InitialPreparationTicks
-                : _session.Rules.InterWaveRestTicks;
+            int phaseDurationTicks = _session.Rules.Waves[0].StartDelayTicks;
             int remainingTicks = Mathf.Clamp(
                 _session.State.RemainingPhaseTicks, 0, phaseDurationTicks);
             _normalizedProgress = phaseDurationTicks > 0

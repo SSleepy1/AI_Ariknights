@@ -233,25 +233,46 @@ namespace Bastion.Runtime.Battle
 
         private void RefreshWave(BattleState state)
         {
-            int displayIndex = state.CurrentWaveIndex + 1;
-            waveTitleLabel.text = "\u7b2c " + displayIndex + " / " +
-                _session.Rules.Waves.Count + " \u6ce2";
+            int waveCount = _session.Rules.Waves.Count;
+            int displayIndex = Math.Min(state.CurrentWaveIndex + 1, waveCount);
+            waveTitleLabel.text = "\u6ce2\u6b21 " + displayIndex + " / " + waveCount;
 
-            if (state.WavePhase == WavePhase.Preparing)
-                waveDetailLabel.text = "\u51c6\u5907 " + FormatWaveSeconds(state.RemainingPhaseTicks) + "s";
-            else if (state.WavePhase == WavePhase.Resting)
-                waveDetailLabel.text = "\u4f11\u6574 " + FormatWaveSeconds(state.RemainingPhaseTicks) + "s";
+            if (state.WavePhase == WavePhase.Preparing || state.WavePhase == WavePhase.Resting)
+            {
+                waveDetailLabel.text = "\u4e0b\u4e00\u6ce2 " +
+                    FormatWaveSeconds(state.RemainingPhaseTicks) + "s";
+            }
+            else if (state.WavePhase == WavePhase.Active)
+            {
+                int spawned = state.CurrentWaveIndex >= 0 &&
+                    state.CurrentWaveIndex < state.WaveRecords.Count
+                    ? state.WaveRecords[state.CurrentWaveIndex].SpawnedCount
+                    : 0;
+                waveDetailLabel.text = "\u6b63\u5728\u51fa\u602a " + spawned + " / " +
+                    _session.Rules.Waves[state.CurrentWaveIndex].EnemyCount;
+            }
             else if (state.WavePhase == WavePhase.Completed)
-                waveDetailLabel.text = "\u5168\u90e8\u5b8c\u6210";
+            {
+                waveDetailLabel.text = state.Outcome == BattleOutcome.Running
+                    ? "\u6e05\u7406\u5269\u4f59\u654c\u4eba"
+                    : "\u5168\u90e8\u5b8c\u6210";
+            }
             else
-                waveDetailLabel.text = "\u672c\u6ce2\u5269\u4f59 " +
-                    (_session.Rules.Waves[state.CurrentWaveIndex].EnemyCount -
-                     state.CurrentWaveSettledCount);
+            {
+                waveDetailLabel.text = "\u4e0b\u4e00\u6ce2 " +
+                    FormatWaveSeconds(state.RemainingPhaseTicks) + "s";
+            }
 
             for (int index = 0; index < waveSegments.Length; index++)
             {
-                bool completed = state.WavePhase == WavePhase.Completed ||
-                    index < state.CurrentWaveIndex;
+                if (index >= waveCount)
+                {
+                    waveSegments[index].gameObject.SetActive(false);
+                    continue;
+                }
+
+                waveSegments[index].gameObject.SetActive(true);
+                bool completed = index < state.CurrentWaveIndex;
                 waveSegments[index].color = completed ? CompletedWaveColor :
                     index == state.CurrentWaveIndex ? CurrentWaveColor : FutureWaveColor;
             }

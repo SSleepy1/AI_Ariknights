@@ -153,7 +153,7 @@ namespace Bastion.Tests.PlayMode
         }
 
         [Test]
-        public void PhaseChange_RestingResetsOnceAndActiveHidesImmediately()
+        public void PhaseChange_NextWaveWaitHidesFirstWaveTelegraph()
         {
             using (TelegraphFixture fixture = CreateFixture())
             {
@@ -164,10 +164,10 @@ namespace Bastion.Tests.PlayMode
                 fixture.Session.State.WavePhase = WavePhase.Resting;
                 fixture.Session.State.CurrentWaveIndex = 1;
                 fixture.Session.State.RemainingPhaseTicks =
-                    fixture.Session.Rules.InterWaveRestTicks;
+                    fixture.Session.Rules.Waves[1].StartDelayTicks;
                 fixture.View.AdvancePresentation(0f);
                 Assert.That(fixture.View.NormalizedProgress, Is.Zero);
-                Assert.That(fixture.View.IsVisible, Is.True);
+                Assert.That(fixture.View.IsVisible, Is.False);
 
                 fixture.Session.State.WavePhase = WavePhase.Active;
                 fixture.View.AdvancePresentation(0f);

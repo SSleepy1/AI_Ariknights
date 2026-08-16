@@ -82,8 +82,9 @@ namespace Bastion.Runtime.Enemies
                 return;
             }
 
+            LevelDefinitionData levelData = levelDefinition.ToData();
             LevelValidationResult validation = LevelDefinitionValidator.Validate(
-                levelDefinition.ToData(), Array.Empty<string>());
+                levelData, Array.Empty<string>());
             if (validation.HasErrors)
             {
                 Debug.LogError("BattlePrototypeInstaller level '" + levelDefinition.LevelId + "' is invalid: " +
@@ -92,8 +93,7 @@ namespace Bastion.Runtime.Enemies
                 return;
             }
 
-            BattleMapDefinition map = LevelDefinitionCompiler.Compile(
-                levelDefinition.ToData(), validation);
+            BattleRules rules = LevelDefinitionCompiler.CompileRules(levelData, validation);
 
             BattleRunner[] runners = FindObjectsOfType<BattleRunner>();
             if (runners.Length == 0)
@@ -117,7 +117,7 @@ namespace Bastion.Runtime.Enemies
 
             try
             {
-                _session = new BattleSession(BattleRules.CreatePrototype(map));
+                _session = new BattleSession(rules);
                 deploymentInput.Bind(_session, battleCamera);
                 routeTelegraph.Bind(_session, _runner);
                 hud.Bind(_session, deploymentInput);
