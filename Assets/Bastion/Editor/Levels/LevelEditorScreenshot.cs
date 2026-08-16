@@ -14,7 +14,7 @@ namespace Bastion.Editor.Levels
         private const string ReviewScreenshotPath =
             "Assets/Screenshots/phase-2k-level-editor.png";
 
-        [MenuItem("Bastion/Level Editor/Capture Review Screenshot")]
+        [MenuItem("Bastion/Capture Level Editor Review Screenshot")]
         private static void CaptureReviewScreenshot()
         {
             var window = ScriptableObject.CreateInstance<BastionLevelEditorWindow>();

@@ -77,18 +77,32 @@ namespace Bastion.Tests.EditMode.Levels
         }
 
         [Test]
-        public void MenuCommand_OpensOneTitledWindow()
+        public void MenuCommand_IsExecutableAndOpensOneTitledWindow()
         {
-            System.Reflection.MethodInfo open = typeof(BastionLevelEditorWindow).GetMethod(
-                "OpenWindow", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic);
-            Assert.That(open, Is.Not.Null);
-            MenuItem item = open.GetCustomAttribute<MenuItem>();
-            Assert.That(item, Is.Not.Null);
-            Assert.That(item.menuItem, Is.EqualTo("Bastion/Level Editor"));
+            bool executed = EditorApplication.ExecuteMenuItem("Bastion/Level Editor");
 
-            BastionLevelEditorWindow window = EditorWindow.GetWindow<BastionLevelEditorWindow>();
-            Assert.That(window, Is.Not.Null);
-            Assert.That(window.titleContent.text, Is.EqualTo("Bastion Level Editor"));
+            Assert.That(executed, Is.True,
+                "The real Unity menu path must remain executable rather than becoming a submenu.");
+
+            BastionLevelEditorWindow[] windows =
+                Resources.FindObjectsOfTypeAll<BastionLevelEditorWindow>();
+            Assert.That(windows, Has.Length.EqualTo(1));
+            Assert.That(windows[0].titleContent.text, Is.EqualTo("Bastion Level Editor"));
+        }
+
+        [Test]
+        public void ScreenshotCommand_IsSeparateFromInteractiveLevelEditorMenu()
+        {
+            MethodInfo capture = typeof(LevelEditorScreenshot).GetMethod(
+                "CaptureReviewScreenshot", BindingFlags.Static | BindingFlags.NonPublic);
+            Assert.That(capture, Is.Not.Null);
+
+            MenuItem item = capture.GetCustomAttribute<MenuItem>();
+
+            Assert.That(item, Is.Not.Null);
+            Assert.That(item.menuItem, Is.EqualTo("Bastion/Capture Level Editor Review Screenshot"),
+                "The screenshot helper opens and closes a temporary window, so it must not appear " +
+                "under the normal Level Editor entry.");
         }
 
         [Test]
