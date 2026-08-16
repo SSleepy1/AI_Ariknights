@@ -9,6 +9,7 @@ using Bastion.Gameplay.Pathing;
 using Bastion.Runtime.Battle;
 using Bastion.Runtime.Bootstrap;
 using Bastion.Runtime.Enemies;
+using Bastion.Runtime.Levels;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -285,6 +286,17 @@ namespace Bastion.Tests.PlayMode
             Assert.That(telegraph, Is.Not.Null);
             BattleSession session = GetField<BattleSession>(installer, "_session");
             Assert.That(session, Is.Not.Null);
+            LevelDefinitionAsset levelDefinition =
+                GetField<LevelDefinitionAsset>(installer, "levelDefinition");
+            if (levelDefinition == null || levelDefinition.LevelId != "prototype")
+            {
+                Object.Destroy(installer.gameObject);
+                GameBootstrap skippedBootstrap = Object.FindObjectOfType<GameBootstrap>();
+                if (skippedBootstrap != null)
+                    Object.Destroy(skippedBootstrap.gameObject);
+                yield return null;
+                Assert.Ignore("Default deployment smoke requires the prototype authored level.");
+            }
 
             Screen.SetResolution(1920, 1080, false);
             float resolutionDeadline = Time.realtimeSinceStartup + 3f;

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using Bastion.Core.Grid;
 using Bastion.Core.Math;
@@ -1532,8 +1533,13 @@ namespace Bastion.Editor.Battle
 
         private static void RestoreScene(string backupPath, string destinationPath)
         {
-            Scene backup = EditorSceneManager.OpenScene(backupPath, OpenSceneMode.Single);
-            SaveScene(backup, destinationPath);
+            File.Copy(
+                Path.GetFullPath(backupPath),
+                Path.GetFullPath(destinationPath),
+                true);
+            AssetDatabase.ImportAsset(
+                destinationPath,
+                ImportAssetOptions.ForceSynchronousImport | ImportAssetOptions.ForceUpdate);
         }
 
         private static void DeleteAssetIfPresent(string path)

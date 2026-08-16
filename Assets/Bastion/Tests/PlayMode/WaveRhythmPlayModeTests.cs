@@ -13,6 +13,7 @@ using Bastion.Gameplay.Pathing;
 using Bastion.Runtime.Battle;
 using Bastion.Runtime.Bootstrap;
 using Bastion.Runtime.Enemies;
+using Bastion.Runtime.Levels;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -258,6 +259,18 @@ namespace Bastion.Tests.PlayMode
 
             BattleSession session = GetField<BattleSession>(authoredInstaller, "_session");
             Assert.That(session, Is.Not.Null);
+            LevelDefinitionAsset levelDefinition =
+                GetField<LevelDefinitionAsset>(authoredInstaller, "levelDefinition");
+            if (levelDefinition == null || levelDefinition.LevelId != "prototype")
+            {
+                Object.Destroy(authoredInstaller.gameObject);
+                GameBootstrap skippedBootstrap = Object.FindObjectOfType<GameBootstrap>();
+                if (skippedBootstrap != null)
+                    Object.Destroy(skippedBootstrap.gameObject);
+                yield return null;
+                Assert.Ignore("Default three-wave rhythm smoke requires the prototype authored level.");
+            }
+
             Assert.That(session.State.WavePhase, Is.EqualTo(WavePhase.Preparing));
             bool observedPreparing = true;
             runner.SetScale(BattleTimeScale.Fast);

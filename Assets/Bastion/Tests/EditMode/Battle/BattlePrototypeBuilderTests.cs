@@ -416,7 +416,20 @@ namespace Bastion.Tests.EditMode.Battle
                 Assert.That(deployment.Find("RangePreview0"), Is.Not.Null);
                 Assert.That(deployment.Find("RangePreview1"), Is.Not.Null);
                 Assert.That(deployment.Find("LegalHints"), Is.Not.Null);
-                Assert.That(deployment.Find("LegalHints").childCount, Is.EqualTo(42));
+                BattlePrototypeInstaller installerComponent =
+                    battle.GetComponent<BattlePrototypeInstaller>();
+                var installer = new SerializedObject(installerComponent);
+                LevelDefinitionAsset levelAsset = installer.FindProperty("levelDefinition")
+                    .objectReferenceValue as LevelDefinitionAsset;
+                Assert.That(levelAsset, Is.Not.Null,
+                    "Authored scene must reference the level that generated its deployment hints.");
+                BattleMapDefinition map = CompileAsset(levelAsset);
+                int legalCount = 0;
+                for (int z = 0; z < map.Height; z++)
+                    for (int x = 0; x < map.Width; x++)
+                        if (map.IsPathfinderLegal(new GridCoord(x, z))) legalCount++;
+                Assert.That(deployment.Find("LegalHints").childCount, Is.EqualTo(legalCount),
+                    "Legal hints must match the level referenced by the authored scene.");
                 AssertDeploymentVisualHierarchy(deployment);
 
                 Transform route = battle.transform.Find("RouteTelegraph");
@@ -473,7 +486,6 @@ namespace Bastion.Tests.EditMode.Battle
                         violations.Add(name + " center pivot");
                 Assert.That(violations, Is.Empty);
 
-                SerializedObject installer = new SerializedObject(battle.GetComponent<BattlePrototypeInstaller>());
                 foreach (string property in new[]
                          { "drifterPrefab", "pathfinderPrefab", "enemyRoot", "agentRoot", "hud",
                            "deploymentInput", "controls", "battleCamera", "routeTelegraph" })
@@ -498,14 +510,14 @@ namespace Bastion.Tests.EditMode.Battle
                     Assert.That(input.FindProperty(property).objectReferenceValue, Is.Not.Null, property);
                 Assert.That(input.FindProperty("directionButtons").arraySize, Is.EqualTo(4));
                 Assert.That(input.FindProperty("rangePreviews").arraySize, Is.EqualTo(2));
-                Assert.That(input.FindProperty("legalCellHints").arraySize, Is.EqualTo(42));
+                Assert.That(input.FindProperty("legalCellHints").arraySize, Is.EqualTo(legalCount));
                 for (int index = 0; index < 4; index++)
                     Assert.That(input.FindProperty("directionButtons").GetArrayElementAtIndex(index)
                         .objectReferenceValue, Is.Not.Null);
                 for (int index = 0; index < 2; index++)
                     Assert.That(input.FindProperty("rangePreviews").GetArrayElementAtIndex(index)
                         .objectReferenceValue, Is.Not.Null);
-                for (int index = 0; index < 42; index++)
+                for (int index = 0; index < legalCount; index++)
                     Assert.That(input.FindProperty("legalCellHints").GetArrayElementAtIndex(index)
                         .objectReferenceValue, Is.Not.Null);
 
@@ -1431,6 +1443,34 @@ namespace Bastion.Tests.EditMode.Battle
             {
                 EditorBuildSettings.scenes = originalProjectSettings;
                 AssetDatabase.SaveAssets();
+                EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+                AssetDatabase.DeleteAsset(folder);
+                DeleteEmptyTransactionTestFolders();
+            }
+        }
+
+        [Test]
+        public void RestoreScene_PreservesBackupBytesExactly()
+        {
+            string folder = CreateTransactionTestFolder();
+            string destinationPath = $"{folder}/Destination.unity";
+            string backupPath = $"{folder}/Backup.unity";
+
+            try
+            {
+                CreateSceneAsset(backupPath, "Original");
+                File.AppendAllText(backupPath, "\n# byte-preservation-marker\n");
+                AssetDatabase.ImportAsset(backupPath, ImportAssetOptions.ForceUpdate);
+                string expected = ReadFile(backupPath);
+                CreateSceneAsset(destinationPath, "Modified");
+
+                InvokeBuilderMethod("RestoreScene", backupPath, destinationPath);
+
+                Assert.That(ReadFile(destinationPath), Is.EqualTo(expected),
+                    "Rollback must restore the exact scene bytes rather than reserialize the backup.");
+            }
+            finally
+            {
                 EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
                 AssetDatabase.DeleteAsset(folder);
                 DeleteEmptyTransactionTestFolders();

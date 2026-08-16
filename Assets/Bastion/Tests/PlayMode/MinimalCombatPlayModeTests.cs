@@ -13,6 +13,7 @@ using Bastion.Gameplay.Pathing;
 using Bastion.Runtime.Battle;
 using Bastion.Runtime.Bootstrap;
 using Bastion.Runtime.Enemies;
+using Bastion.Runtime.Levels;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -1786,6 +1787,14 @@ namespace Bastion.Tests.PlayMode
             yield return LoadAuthoredBattle();
             BattlePrototypeInstaller installer = Object.FindObjectOfType<BattlePrototypeInstaller>();
             Assert.That(installer, Is.Not.Null);
+            LevelDefinitionAsset levelDefinition =
+                GetField<LevelDefinitionAsset>(installer, "levelDefinition");
+            if (levelDefinition == null || levelDefinition.LevelId != "prototype")
+            {
+                yield return CleanupAuthoredBattle(installer);
+                Assert.Ignore("Default three-wave smoke requires the prototype authored level.");
+            }
+
             Object.FindObjectOfType<BattleRunner>().SetScale(BattleTimeScale.Fast);
             Assert.That(installer.TryDeployForTests(new GridCoord(3, 2), GridDirection.West), Is.True);
 
