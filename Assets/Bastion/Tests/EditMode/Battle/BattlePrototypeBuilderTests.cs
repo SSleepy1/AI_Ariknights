@@ -1438,6 +1438,39 @@ namespace Bastion.Tests.EditMode.Battle
         }
 
         [Test]
+        public void RebuildLevel_RejectsEmptyWaveAssetBeforeAnySceneOrSettingsChange()
+        {
+            EnsureFolder("Assets/Bastion/Tests/Fixtures/Levels/TempRoundTrip");
+            LevelDefinitionAsset asset = LevelDefinitionAssetFactory.CreateNew(
+                "empty-waves-draft", "空波次草稿", 8, 6,
+                "Assets/Bastion/Tests/Fixtures/Levels/TempRoundTrip");
+            var so = new SerializedObject(asset);
+            so.FindProperty("waves").arraySize = 0;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(asset);
+            AssetDatabase.SaveAssets();
+            string assetPath = AssetDatabase.GetAssetPath(asset);
+            EditorBuildSettingsScene[] originalSettings = EditorBuildSettings.scenes;
+            string sceneBefore = ReadFile(BattlePrototypeScenePath);
+            string bootstrapBefore = ReadFile(BootstrapScenePath);
+            try
+            {
+                object result = InvokeBuilderMethod("RebuildLevel", asset);
+                bool success = (bool)result.GetType().GetProperty("Success").GetValue(result);
+
+                Assert.That(success, Is.False);
+                Assert.That(ReadFile(BattlePrototypeScenePath), Is.EqualTo(sceneBefore));
+                Assert.That(ReadFile(BootstrapScenePath), Is.EqualTo(bootstrapBefore));
+                AssertBuildSettingsEqual(EditorBuildSettings.scenes, originalSettings);
+            }
+            finally
+            {
+                AssetDatabase.DeleteAsset(assetPath);
+                AssetDatabase.Refresh();
+            }
+        }
+
+        [Test]
         public void RebuildLevel_RejectsInvalidAssetBeforeAnySceneOrSettingsChange()
         {
             EnsureFolder("Assets/Bastion/Tests/Fixtures/Levels/TempRoundTrip");

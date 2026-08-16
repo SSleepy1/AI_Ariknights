@@ -10,6 +10,7 @@ using Bastion.Gameplay.Enemies;
 using Bastion.Runtime.Battle;
 using Bastion.Runtime.Bootstrap;
 using Bastion.Runtime.Enemies;
+using Bastion.Runtime.Levels;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -82,6 +83,38 @@ namespace Bastion.Tests.PlayMode
                 DescribeBattle(runner, session));
             Assert.That(session.State.SettledEnemyCount, Is.GreaterThan(0));
             yield return CleanupAuthoredBattle(installer);
+        }
+
+        [UnityTest]
+        public IEnumerator AuthoredInstaller_UsesTheSameWaveListAsTheSerializedLevelAsset()
+        {
+            yield return LoadAuthoredBattle();
+            BattlePrototypeInstaller installer = Object.FindObjectOfType<BattlePrototypeInstaller>();
+            BattleRunner runner = Object.FindObjectOfType<BattleRunner>();
+            BattleSession session = GetSession(installer);
+
+            LevelDefinitionAsset levelAsset = GetLevelAsset(installer);
+            Assert.That(levelAsset, Is.Not.Null);
+            var authoredWaves = levelAsset.ToData().Waves;
+            Assert.That(session.Rules.Waves.Count, Is.EqualTo(authoredWaves.Count));
+            for (int i = 0; i < authoredWaves.Count; i++)
+            {
+                Assert.That(session.Rules.Waves[i].StartDelayTicks,
+                    Is.EqualTo(authoredWaves[i].StartDelayTicks));
+                Assert.That(session.Rules.Waves[i].EnemyCount,
+                    Is.EqualTo(authoredWaves[i].EnemyCount));
+                Assert.That(session.Rules.Waves[i].SpawnIntervalTicks,
+                    Is.EqualTo(authoredWaves[i].SpawnIntervalTicks));
+            }
+
+            yield return CleanupAuthoredBattle(installer);
+        }
+
+        private static LevelDefinitionAsset GetLevelAsset(BattlePrototypeInstaller installer)
+        {
+            FieldInfo field = typeof(BattlePrototypeInstaller).GetField(
+                "levelDefinition", BindingFlags.Instance | BindingFlags.NonPublic);
+            return (LevelDefinitionAsset)field.GetValue(installer);
         }
 
         internal static IEnumerator WaitFor(Func<bool> condition, float timeoutSeconds,

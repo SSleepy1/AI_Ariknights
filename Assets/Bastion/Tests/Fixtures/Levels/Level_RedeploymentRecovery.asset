@@ -1,0 +1,192 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1121b4747dccab04b8aeb001cc0faba5, type: 3}
+  m_Name: Level_RedeploymentRecovery
+  m_EditorClassIdentifier: 
+  levelId: phase2l-redeploy-recovery
+  displayName: "2L \u518D\u90E8\u7F72\u6062\u590D"
+  width: 8
+  height: 6
+  cells:
+  - x: 0
+    z: 0
+    terrain: 0
+  - x: 1
+    z: 0
+    terrain: 0
+  - x: 2
+    z: 0
+    terrain: 0
+  - x: 3
+    z: 0
+    terrain: 0
+  - x: 4
+    z: 0
+    terrain: 0
+  - x: 5
+    z: 0
+    terrain: 0
+  - x: 6
+    z: 0
+    terrain: 0
+  - x: 7
+    z: 0
+    terrain: 0
+  - x: 0
+    z: 1
+    terrain: 0
+  - x: 1
+    z: 1
+    terrain: 0
+  - x: 2
+    z: 1
+    terrain: 1
+  - x: 3
+    z: 1
+    terrain: 0
+  - x: 4
+    z: 1
+    terrain: 0
+  - x: 5
+    z: 1
+    terrain: 1
+  - x: 6
+    z: 1
+    terrain: 0
+  - x: 7
+    z: 1
+    terrain: 0
+  - x: 0
+    z: 2
+    terrain: 3
+  - x: 1
+    z: 2
+    terrain: 0
+  - x: 2
+    z: 2
+    terrain: 0
+  - x: 3
+    z: 2
+    terrain: 0
+  - x: 4
+    z: 2
+    terrain: 0
+  - x: 5
+    z: 2
+    terrain: 0
+  - x: 6
+    z: 2
+    terrain: 0
+  - x: 7
+    z: 2
+    terrain: 0
+  - x: 0
+    z: 3
+    terrain: 0
+  - x: 1
+    z: 3
+    terrain: 0
+  - x: 2
+    z: 3
+    terrain: 0
+  - x: 3
+    z: 3
+    terrain: 0
+  - x: 4
+    z: 3
+    terrain: 0
+  - x: 5
+    z: 3
+    terrain: 0
+  - x: 6
+    z: 3
+    terrain: 0
+  - x: 7
+    z: 3
+    terrain: 4
+  - x: 0
+    z: 4
+    terrain: 0
+  - x: 1
+    z: 4
+    terrain: 0
+  - x: 2
+    z: 4
+    terrain: 1
+  - x: 3
+    z: 4
+    terrain: 0
+  - x: 4
+    z: 4
+    terrain: 0
+  - x: 5
+    z: 4
+    terrain: 1
+  - x: 6
+    z: 4
+    terrain: 0
+  - x: 7
+    z: 4
+    terrain: 0
+  - x: 0
+    z: 5
+    terrain: 0
+  - x: 1
+    z: 5
+    terrain: 0
+  - x: 2
+    z: 5
+    terrain: 0
+  - x: 3
+    z: 5
+    terrain: 0
+  - x: 4
+    z: 5
+    terrain: 0
+  - x: 5
+    z: 5
+    terrain: 0
+  - x: 6
+    z: 5
+    terrain: 0
+  - x: 7
+    z: 5
+    terrain: 0
+  route:
+  - x: 0
+    z: 2
+  - x: 1
+    z: 2
+  - x: 2
+    z: 2
+  - x: 3
+    z: 2
+  - x: 3
+    z: 3
+  - x: 4
+    z: 3
+  - x: 5
+    z: 3
+  - x: 6
+    z: 3
+  - x: 7
+    z: 3
+  waits:
+  - segmentIndex: 2
+    waitTicks: 30
+  waves:
+  - startDelayTicks: 30
+    enemyCount: 1
+    spawnIntervalTicks: 15
+  - startDelayTicks: 400
+    enemyCount: 1
+    spawnIntervalTicks: 30
