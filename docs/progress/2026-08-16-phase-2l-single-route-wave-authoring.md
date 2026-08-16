@@ -17,6 +17,7 @@
 - `docs: record phase 2l verification evidence`（Task 6 文档）
 - `ea18c6c` fix: adapt phase 2l authored ui（Task 7 UI 验收修复）
 - `094c3cf` fix: preserve authored scene test state（Task 7 场景保护与测试隔离）
+- `23404f4` fix: keep large level entries reachable（Task 7 大地图双向滚动）
 
 未 push。
 
@@ -74,11 +75,13 @@
 
 - 波次指示条不再假设固定三波：2 波各 200px，3 波保持各 132px，4 波各 98px；超过三个波次时按需生成额外段，`Unbind` 时清理。
 - 关卡编辑器左侧工具区改为纵向 `ScrollView`，小窗口下仍可滚动到“生成并试玩”。
+- 地图网格 `GridScroll` 改为横向、纵向双向滚动；窄窗口打开 16x12 地图时，出生点所在列不再因只能纵向滚动而无法找回。
 - `BattlePrototypeBuilder` 的失败回滚改为按字节恢复 `.unity` 文件并同步导入，避免为了回滚而重新序列化用户场景。
 - authored 场景合同从场景绑定的 `LevelDefinitionAsset` 计算合法部署格数量，不再写死 42。
 - 三个默认三波专用 PlayMode 测试先检查关卡 ID；当前共享场景为 `test2` 时先清理自身 Installer，再明确跳过，不污染后续测试。
 - 编译：0 errors / 0 warnings。
 - 编辑器左栏聚焦：31/31，job `0f695485`。
+- 大地图滚动 RED：1 项失败，实际模式 `Vertical`，job `16b47858`；GREEN：1/1，job `60313638`；关卡编辑器完整类 32/32，job `cb290fe0`。
 - 波次 HUD 聚焦：8/8，job `0765c14e`；修复测试隔离后再次 8/8，job `2adb659a`。
 - Builder 全类：29/29，job `6ec56f78`；字节恢复专项 1/1，job `268bbe81`。
 - 完整 EditMode：524/524，job `539ae661`。
@@ -121,6 +124,7 @@ Sol 已完成当前双波 `test2` 的最终视觉接受；四波未改写共享�
 
 1. 两波时指示条只占原三波布局的前两段，四波时只能显示三段。原因是 HUD 只给三个序列化 `Image` 着色/隐藏，没有按真实波次数量重新布局。修复为 Bind 时按 `Rules.Waves.Count` 重建布局并按需生成额外段；2/4 波与 Unbind 回归测试通过。
 2. 小窗口下关卡编辑器左栏末尾按钮超出可视区域。原因是固定宽度左栏没有滚动容器。修复为纵向 `ScrollView`，真实 EditorWindow 测试确认“生成并试玩”仍位于滚动内容中。
+3. 窄窗口或大地图下，有时看不到位于网格左侧的出生点。原因是 `GridScroll` 使用 Unity 默认的 `Vertical` 模式，只能上下滚动；地图宽度超过视口后，横向被裁掉的格子无法找回。修复为 `VerticalAndHorizontal`，16x12 大地图回归测试与编辑器完整测试通过。
 
 ## Test/fixture bugs
 
