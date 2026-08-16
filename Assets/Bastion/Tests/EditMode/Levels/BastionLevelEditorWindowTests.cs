@@ -460,6 +460,25 @@ namespace Bastion.Tests.EditMode.Levels
         }
 
         [Test]
+        public void SavedTwoWaveAsset_BuildHandoffCapturesTheExactObjectWithoutRunningBuilder()
+        {
+            LevelDefinitionAsset fixture = AssetDatabase.LoadAssetAtPath<LevelDefinitionAsset>(
+                "Assets/Bastion/Tests/Fixtures/Levels/Level_Phase2L_TwoWave.asset");
+            Assert.That(fixture, Is.Not.Null);
+
+            BastionLevelEditorWindow window = EditorWindow.GetWindow<BastionLevelEditorWindow>();
+            window.InvokeOpen(fixture);
+            Assert.That(window.CanBuildAndPlay, Is.True);
+            Assert.That(window.CanSaveDraft, Is.True);
+
+            window.InvokeBuildAndPlay();
+
+            Assert.That(LastBuiltAsset, Is.SameAs(fixture));
+            Assert.That(OpenedScenePath, Is.EqualTo("Assets/Bastion/Scenes/Bootstrap.unity"));
+            Assert.That(PlayStarted, Is.True);
+        }
+
+        [Test]
         public void WaveModeButtons_SwitchBetweenMapAndWavePanels()
         {
             BastionLevelEditorWindow window = CreateDraft("wave-modes", 8, 6);
