@@ -43,7 +43,7 @@
         <ui:VisualElement name="CenterColumn" class="center-column">
             <ui:VisualElement name="MapModeSection">
                 <ui:Label text="地图网格" class="column-title"/>
-                <ui:ScrollView name="GridScroll" class="grid-scroll">
+                <ui:ScrollView name="GridScroll" mode="VerticalAndHorizontal" class="grid-scroll">
                     <ui:VisualElement name="GridContainer" class="grid-container">
                         <ui:VisualElement name="GridCells" class="grid-cells"/>
                         <ui:VisualElement name="WaitOverlay" class="wait-overlay"/>

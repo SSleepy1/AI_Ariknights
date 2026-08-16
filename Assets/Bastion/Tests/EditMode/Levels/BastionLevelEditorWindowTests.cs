@@ -148,6 +148,18 @@ namespace Bastion.Tests.EditMode.Levels
         }
 
         [Test]
+        public void LargeMapGrid_CanScrollHorizontallyAndVerticallyToReachEntryCell()
+        {
+            BastionLevelEditorWindow window = CreateDraft("grid-scroll", 16, 12);
+
+            ScrollView scroll = window.rootVisualElement.Q<ScrollView>("GridScroll");
+
+            Assert.That(scroll, Is.Not.Null);
+            Assert.That(scroll.mode, Is.EqualTo(ScrollViewMode.VerticalAndHorizontal),
+                "A large map can place its entry outside a narrow viewport, so both axes must scroll.");
+        }
+
+        [Test]
         public void OpenedLevel_ShowsVisibleNewLevelAction()
         {
             BastionLevelEditorWindow window = CreateDraft("new-action", 8, 6);
