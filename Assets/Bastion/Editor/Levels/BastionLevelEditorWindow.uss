@@ -1,6 +1,7 @@
 .root { flex-direction: row; flex-grow: 1; background-color: rgb(17,20,24); }
 .side-column { padding: 12px; background-color: rgb(24,28,33); border-right-width: 1px; border-right-color: rgb(46,52,60); }
 .left-column { width: 256px; min-width: 256px; }
+.left-scroll { flex-grow: 1; min-height: 0; }
 .right-column { width: 380px; min-width: 380px; border-left-width: 1px; border-left-color: rgb(46,52,60); border-right-width: 0; }
 .center-column { flex-grow: 1; flex-shrink: 1; min-width: 0; padding: 14px; overflow: hidden; }
 .column-title { font-size: 15px; -unity-font-style: bold; color: rgb(224,229,235); margin-bottom: 10px; }

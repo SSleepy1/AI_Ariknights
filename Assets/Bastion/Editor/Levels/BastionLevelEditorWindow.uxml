@@ -1,42 +1,44 @@
-﻿<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements">
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements">
     <ui:VisualElement name="Root" class="root">
         <ui:VisualElement name="LeftColumn" class="side-column left-column">
             <ui:Label text="工具" class="column-title"/>
-            <ui:VisualElement name="NewLevelSection" class="section">
-                <ui:Label text="新建关卡" class="section-title"/>
-                <ui:TextField name="NewIdField" label="ID" class="field"/>
-                <ui:TextField name="NewNameField" label="名称" class="field"/>
-                <ui:TextField name="NewWidthField" label="宽度 (4-16)" class="field"/>
-                <ui:TextField name="NewHeightField" label="高度 (4-12)" class="field"/>
-                <ui:Button name="CreateButton" text="创建"/>
-            </ui:VisualElement>
-            <ui:VisualElement name="AssetSection" class="section">
-                <ui:Label text="已打开关卡" class="section-title"/>
-                <ui:Label name="AssetNameLabel" text="—" class="info-label"/>
-                <ui:Label name="SizeLabel" text="尺寸 —" class="info-label"/>
-                <ui:Button name="NewLevelButton" text="新建关卡" class="secondary"/>
-                <ui:Button name="OpenButton" text="打开关卡…"/>
-                <ui:Button name="SaveButton" text="保存草稿"/>
-            </ui:VisualElement>
-            <ui:VisualElement name="ModeSection" class="section">
-                <ui:Label text="编辑模式" class="section-title"/>
-                <ui:Button name="MapModeButton" text="地图编辑" class="brush"/>
-                <ui:Button name="WaveModeButton" text="波次编辑" class="brush"/>
-            </ui:VisualElement>
-            <ui:VisualElement name="BrushSection" class="section">
-                <ui:Label text="地形画笔" class="section-title"/>
-                <ui:Button name="BrushGround" text="普通地面" class="brush"/>
-                <ui:Button name="BrushHighGround" text="高台" class="brush"/>
-                <ui:Button name="BrushBlocked" text="不可通行" class="brush"/>
-                <ui:Button name="BrushEntry" text="出生点" class="brush"/>
-                <ui:Button name="BrushGoal" text="终点" class="brush"/>
-                <ui:Button name="RouteModeButton" text="绘制路线"/>
-                <ui:Button name="UndoRouteButton" text="撤回最后节点"/>
-                <ui:Button name="ValidateButton" text="验证"/>
-                <ui:Button name="BuildButton" text="生成并试玩" class="primary"/>
-            </ui:VisualElement>
-            <ui:Label name="StatusLabel" text="" class="status"/>
-            <ui:Label name="DirtyLabel" text="" class="dirty"/>
+            <ui:ScrollView name="LeftScroll" mode="Vertical" class="left-scroll">
+                <ui:VisualElement name="NewLevelSection" class="section">
+                    <ui:Label text="新建关卡" class="section-title"/>
+                    <ui:TextField name="NewIdField" label="ID" class="field"/>
+                    <ui:TextField name="NewNameField" label="名称" class="field"/>
+                    <ui:TextField name="NewWidthField" label="宽度 (4-16)" class="field"/>
+                    <ui:TextField name="NewHeightField" label="高度 (4-12)" class="field"/>
+                    <ui:Button name="CreateButton" text="创建"/>
+                </ui:VisualElement>
+                <ui:VisualElement name="AssetSection" class="section">
+                    <ui:Label text="已打开关卡" class="section-title"/>
+                    <ui:Label name="AssetNameLabel" text="—" class="info-label"/>
+                    <ui:Label name="SizeLabel" text="尺寸 —" class="info-label"/>
+                    <ui:Button name="NewLevelButton" text="新建关卡" class="secondary"/>
+                    <ui:Button name="OpenButton" text="打开关卡…"/>
+                    <ui:Button name="SaveButton" text="保存草稿"/>
+                </ui:VisualElement>
+                <ui:VisualElement name="ModeSection" class="section">
+                    <ui:Label text="编辑模式" class="section-title"/>
+                    <ui:Button name="MapModeButton" text="地图编辑" class="brush"/>
+                    <ui:Button name="WaveModeButton" text="波次编辑" class="brush"/>
+                </ui:VisualElement>
+                <ui:VisualElement name="BrushSection" class="section">
+                    <ui:Label text="地形画笔" class="section-title"/>
+                    <ui:Button name="BrushGround" text="普通地面" class="brush"/>
+                    <ui:Button name="BrushHighGround" text="高台" class="brush"/>
+                    <ui:Button name="BrushBlocked" text="不可通行" class="brush"/>
+                    <ui:Button name="BrushEntry" text="出生点" class="brush"/>
+                    <ui:Button name="BrushGoal" text="终点" class="brush"/>
+                    <ui:Button name="RouteModeButton" text="绘制路线"/>
+                    <ui:Button name="UndoRouteButton" text="撤回最后节点"/>
+                    <ui:Button name="ValidateButton" text="验证"/>
+                    <ui:Button name="BuildButton" text="生成并试玩" class="primary"/>
+                </ui:VisualElement>
+                <ui:Label name="StatusLabel" text="" class="status"/>
+                <ui:Label name="DirtyLabel" text="" class="dirty"/>
+            </ui:ScrollView>
         </ui:VisualElement>
         <ui:VisualElement name="CenterColumn" class="center-column">
             <ui:VisualElement name="MapModeSection">

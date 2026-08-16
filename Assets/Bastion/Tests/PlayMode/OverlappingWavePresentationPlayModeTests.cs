@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using Bastion.Core.Grid;
 using Bastion.Core.Time;
@@ -164,6 +165,60 @@ namespace Bastion.Tests.PlayMode
             }
         }
 
+        [Test]
+        public void Hud_WaveIndicatorAdaptsToTwoAuthoredWaves()
+        {
+            using (HudWaveFixture fixture = CreateHudFixture())
+            {
+                Transform waveStatus = fixture.Segments[0].transform.parent;
+                var activeSegments = waveStatus.GetComponentsInChildren<Image>(false)
+                    .Where(image => image.gameObject.name.StartsWith("WaveSegment_"))
+                    .OrderBy(image => image.transform.GetSiblingIndex())
+                    .ToArray();
+
+                Assert.That(activeSegments.Length, Is.EqualTo(2));
+                Assert.That(activeSegments[0].rectTransform.sizeDelta.x, Is.EqualTo(200f).Within(0.1f));
+                Assert.That(activeSegments[1].rectTransform.sizeDelta.x, Is.EqualTo(200f).Within(0.1f));
+                Assert.That(activeSegments[1].rectTransform.anchoredPosition.x,
+                    Is.EqualTo(222f).Within(0.1f));
+                Assert.That(fixture.Segments[2].gameObject.activeSelf, Is.False);
+            }
+        }
+
+        [Test]
+        public void Hud_WaveIndicatorAdaptsToFourAuthoredWaves()
+        {
+            using (HudWaveFixture fixture = CreateHudFixture(FourWaveRules()))
+            {
+                Transform waveStatus = fixture.Segments[0].transform.parent;
+                var activeSegments = waveStatus.GetComponentsInChildren<Image>(false)
+                    .Where(image => image.gameObject.name.StartsWith("WaveSegment_"))
+                    .OrderBy(image => image.transform.GetSiblingIndex())
+                    .ToArray();
+
+                Assert.That(activeSegments.Length, Is.EqualTo(4));
+                Assert.That(activeSegments.All(image => image.gameObject.activeSelf), Is.True);
+                for (int i = 0; i < activeSegments.Length; i++)
+                    Assert.That(activeSegments[i].rectTransform.sizeDelta.x, Is.EqualTo(98f).Within(0.1f));
+                Assert.That(activeSegments[0].color,
+                    Is.EqualTo(new Color(1f, 0.55f, 0.2f, 1f)));
+                Assert.That(activeSegments[3].color,
+                    Is.EqualTo(new Color(0.24f, 0.27f, 0.30f, 1f)));
+            }
+        }
+
+        [Test]
+        public void Hud_UnbindDestroysGeneratedWaveIndicatorSegments()
+        {
+            HudWaveFixture fixture = CreateHudFixture(FourWaveRules());
+            Transform waveStatus = fixture.Segments[0].transform.parent;
+            fixture.Hud.Unbind();
+
+            Assert.That(waveStatus.GetComponentsInChildren<Image>(false)
+                .Count(image => image.gameObject.name.StartsWith("WaveSegment_")), Is.EqualTo(3));
+            fixture.Dispose();
+        }
+
         private static LevelDefinitionData TwoWaveData()
         {
             LevelDefinitionData canonical = LevelTestSessionFactory.CanonicalData();
@@ -186,13 +241,26 @@ namespace Bastion.Tests.PlayMode
                     new WaveDefinition(1, 15, 0)
                 });
 
-        private static HudWaveFixture CreateHudFixture()
+        private static BattleRules FourWaveRules() =>
+            new BattleRules(
+                LevelTestSessionFactory.CanonicalMap(),
+                new[]
+                {
+                    new WaveDefinition(1, 15, 30),
+                    new WaveDefinition(1, 15, 60),
+                    new WaveDefinition(1, 15, 60),
+                    new WaveDefinition(1, 15, 60)
+                });
+
+        private static HudWaveFixture CreateHudFixture() => CreateHudFixture(TwoWaveRules());
+
+        private static HudWaveFixture CreateHudFixture(BattleRules rules)
         {
             GameObject root = new GameObject("TwoWaveHudFixture");
             BattleHudPresenter hud = root.AddComponent<BattleHudPresenter>();
             DeploymentInputController input = root.AddComponent<DeploymentInputController>();
             ConfigureHud(hud, root.transform);
-            BattleSession session = new BattleSession(TwoWaveRules());
+            BattleSession session = new BattleSession(rules);
             hud.Bind(session, input);
             return new HudWaveFixture(root, hud, session, input,
                 GetField<Text>(hud, "waveTitleLabel"),

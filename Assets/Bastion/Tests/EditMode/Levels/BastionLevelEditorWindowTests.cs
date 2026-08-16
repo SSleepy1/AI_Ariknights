@@ -134,6 +134,20 @@ namespace Bastion.Tests.EditMode.Levels
         }
 
         [Test]
+        public void LeftTools_AreWrappedInVerticalScrollViewForSmallScreens()
+        {
+            BastionLevelEditorWindow window = CreateDraft("left-scroll", 8, 6);
+
+            ScrollView scroll = window.rootVisualElement.Q<ScrollView>("LeftScroll");
+
+            Assert.That(scroll, Is.Not.Null,
+                "Left tools must scroll vertically when the window is shorter than the tool stack.");
+            Assert.That(scroll.mode, Is.EqualTo(ScrollViewMode.Vertical));
+            Assert.That(scroll.contentContainer.Contains(
+                window.rootVisualElement.Q("BuildButton")), Is.True);
+        }
+
+        [Test]
         public void OpenedLevel_ShowsVisibleNewLevelAction()
         {
             BastionLevelEditorWindow window = CreateDraft("new-action", 8, 6);

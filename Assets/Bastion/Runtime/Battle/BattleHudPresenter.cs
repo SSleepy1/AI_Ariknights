@@ -40,6 +40,15 @@ namespace Bastion.Runtime.Battle
         private static readonly Color FutureWaveColor =
             new Color(0.24f, 0.27f, 0.30f, 1f);
 
+        private const float WaveSegmentStartX = 18f;
+        private const float WaveSegmentEndX = 422f;
+        private const float WaveSegmentGap = 4f;
+        private const float WaveSegmentY = -56f;
+        private const float WaveSegmentHeight = 8f;
+
+        private readonly List<Image> _generatedWaveSegments = new List<Image>();
+        private Image[] _activeWaveSegments = Array.Empty<Image>();
+
         private BattleSession _session;
         private DeploymentInputController _deploymentInput;
         private bool _interactionEnabled;
@@ -84,6 +93,7 @@ namespace Bastion.Runtime.Battle
             _deploymentInput = deploymentInput ?? throw new ArgumentNullException(nameof(deploymentInput));
             _interactionEnabled = true;
             _detailOpen = false;
+            RebuildWaveIndicator();
             RefreshDetailVisibility();
             Refresh();
         }
@@ -92,6 +102,8 @@ namespace Bastion.Runtime.Battle
         {
             _interactionEnabled = false;
             _detailOpen = false;
+            DestroyGeneratedWaveSegments();
+            _activeWaveSegments = Array.Empty<Image>();
             RefreshDetailVisibility();
             _session = null;
             _deploymentInput = null;
@@ -136,6 +148,11 @@ namespace Bastion.Runtime.Battle
                 dismissDetailButton.onClick.RemoveListener(CloseDetail);
                 detailSkillButton.onClick.RemoveListener(QueueSkillActivation);
             }
+        }
+
+        private void OnDestroy()
+        {
+            DestroyGeneratedWaveSegments();
         }
 
         public void ToggleOperatorDetail()
@@ -231,6 +248,72 @@ namespace Bastion.Runtime.Battle
             retreatButton.interactable = retreatButton.gameObject.activeSelf;
         }
 
+        private void RebuildWaveIndicator()
+        {
+            if (!IsConfigured || _session == null)
+                return;
+
+            int waveCount = _session.Rules.Waves.Count;
+            DestroyGeneratedWaveSegments();
+            _activeWaveSegments = new Image[waveCount];
+
+            for (int index = 0; index < waveCount; index++)
+            {
+                Image segment;
+                if (index < waveSegments.Length)
+                {
+                    segment = waveSegments[index];
+                    segment.gameObject.SetActive(true);
+                }
+                else
+                {
+                    Image template = waveSegments[waveSegments.Length - 1];
+                    GameObject instance = UnityEngine.Object.Instantiate(
+                        template.gameObject, template.transform.parent);
+                    instance.name = "WaveSegment_" + (index + 1);
+                    instance.transform.SetSiblingIndex(template.transform.GetSiblingIndex() + index);
+                    segment = instance.GetComponent<Image>();
+                    _generatedWaveSegments.Add(segment);
+                }
+
+                LayoutWaveSegment(segment, index, waveCount);
+                _activeWaveSegments[index] = segment;
+            }
+
+            for (int index = waveCount; index < waveSegments.Length; index++)
+                waveSegments[index].gameObject.SetActive(false);
+        }
+
+        private static void LayoutWaveSegment(Image segment, int index, int waveCount)
+        {
+            float gapTotal = waveCount > 1 ? WaveSegmentGap * (waveCount - 1) : 0f;
+            float width = Mathf.Max(12f,
+                (WaveSegmentEndX - WaveSegmentStartX - gapTotal) / waveCount);
+            float x = WaveSegmentStartX + index * (width + WaveSegmentGap);
+
+            RectTransform rect = segment.rectTransform;
+            rect.anchorMin = new Vector2(0f, 1f);
+            rect.anchorMax = new Vector2(0f, 1f);
+            rect.pivot = new Vector2(0f, 1f);
+            rect.anchoredPosition = new Vector2(x, WaveSegmentY);
+            rect.sizeDelta = new Vector2(width, WaveSegmentHeight);
+        }
+
+        private void DestroyGeneratedWaveSegments()
+        {
+            for (int index = 0; index < _generatedWaveSegments.Count; index++)
+            {
+                Image segment = _generatedWaveSegments[index];
+                if (segment == null)
+                    continue;
+
+                segment.gameObject.SetActive(false);
+                UnityEngine.Object.Destroy(segment.gameObject);
+            }
+
+            _generatedWaveSegments.Clear();
+        }
+
         private void RefreshWave(BattleState state)
         {
             int waveCount = _session.Rules.Waves.Count;
@@ -263,17 +346,14 @@ namespace Bastion.Runtime.Battle
                     FormatWaveSeconds(state.RemainingPhaseTicks) + "s";
             }
 
-            for (int index = 0; index < waveSegments.Length; index++)
+            for (int index = 0; index < _activeWaveSegments.Length; index++)
             {
-                if (index >= waveCount)
-                {
-                    waveSegments[index].gameObject.SetActive(false);
+                Image segment = _activeWaveSegments[index];
+                if (segment == null)
                     continue;
-                }
 
-                waveSegments[index].gameObject.SetActive(true);
                 bool completed = index < state.CurrentWaveIndex;
-                waveSegments[index].color = completed ? CompletedWaveColor :
+                segment.color = completed ? CompletedWaveColor :
                     index == state.CurrentWaveIndex ? CurrentWaveColor : FutureWaveColor;
             }
         }
