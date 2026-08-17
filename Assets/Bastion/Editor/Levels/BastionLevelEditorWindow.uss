@@ -31,6 +31,8 @@
 .wave-list-column { width: 240px; min-width: 240px; padding: 10px; background-color: rgb(24,28,33); border-radius: 4px; margin-right: 10px; }
 .wave-list { flex-grow: 1; min-height: 240px; }
 .wave-detail-column { flex-grow: 1; flex-shrink: 1; min-width: 0; padding: 10px; background-color: rgb(24,28,33); border-radius: 4px; }
+.wave-group-list-column { width: 220px; min-width: 220px; padding: 10px; background-color: rgb(24,28,33); border-radius: 4px; margin-left: 10px; }
+.wave-group-detail-column { flex-grow: 1; flex-shrink: 1; min-width: 0; padding: 10px; background-color: rgb(24,28,33); border-radius: 4px; margin-left: 10px; }
 .wave-actions { flex-direction: row; flex-wrap: wrap; margin-top: 8px; }
 .wave-actions Button { width: 52px; margin-right: 4px; margin-bottom: 4px; font-size: 11px; }
 .wave-actions #WaveFillDefaultButton { width: 118px; }

@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using Bastion.Core.Grid;
 using Bastion.Editor.Battle;
+using Bastion.Gameplay.Enemies;
 using Bastion.Gameplay.Levels;
 using Bastion.Runtime.Levels;
 using UnityEditor;
@@ -96,6 +97,17 @@ namespace Bastion.Editor.Levels
         private Button _waveUpButton;
         private Button _waveDownButton;
         private Button _waveFillDefaultButton;
+        private ListView _spawnGroupList;
+        private DropdownField _spawnGroupKindField;
+        private TextField _spawnGroupCountField;
+        private TextField _spawnGroupIntervalSecondsField;
+        private Label _spawnGroupIntervalTicksLabel;
+        private TextField _spawnGroupDelaySecondsField;
+        private Label _spawnGroupDelayTicksLabel;
+        private Button _spawnGroupAddButton;
+        private Button _spawnGroupDeleteButton;
+        private Button _spawnGroupUpButton;
+        private Button _spawnGroupDownButton;
 
         private LevelDefinitionAsset _asset;
         private LevelValidationResult _validation;
@@ -105,6 +117,7 @@ namespace Bastion.Editor.Levels
         private int? _selectedSegment;
         private LevelTerrain? _brush;
         private int _selectedWaveIndex;
+        private int _selectedSpawnGroupIndex;
         private bool _dirty;
         private bool _buildInProgress;
         private string _status = string.Empty;
@@ -191,6 +204,19 @@ namespace Bastion.Editor.Levels
             _waveUpButton = rootVisualElement.Q<Button>("WaveUpButton");
             _waveDownButton = rootVisualElement.Q<Button>("WaveDownButton");
             _waveFillDefaultButton = rootVisualElement.Q<Button>("WaveFillDefaultButton");
+            _spawnGroupList = rootVisualElement.Q<ListView>("SpawnGroupList");
+            _spawnGroupKindField = rootVisualElement.Q<DropdownField>("SpawnGroupKindField");
+            _spawnGroupCountField = rootVisualElement.Q<TextField>("SpawnGroupCountField");
+            _spawnGroupIntervalSecondsField = rootVisualElement.Q<TextField>("SpawnGroupIntervalSecondsField");
+            _spawnGroupIntervalTicksLabel = rootVisualElement.Q<Label>("SpawnGroupIntervalTicksLabel");
+            _spawnGroupDelaySecondsField = rootVisualElement.Q<TextField>("SpawnGroupDelaySecondsField");
+            _spawnGroupDelayTicksLabel = rootVisualElement.Q<Label>("SpawnGroupDelayTicksLabel");
+            _spawnGroupAddButton = rootVisualElement.Q<Button>("SpawnGroupAddButton");
+            _spawnGroupDeleteButton = rootVisualElement.Q<Button>("SpawnGroupDeleteButton");
+            _spawnGroupUpButton = rootVisualElement.Q<Button>("SpawnGroupUpButton");
+            _spawnGroupDownButton = rootVisualElement.Q<Button>("SpawnGroupDownButton");
+            if (_spawnGroupKindField != null)
+                _spawnGroupKindField.choices = new List<string> { "漂游者", "突进者" };
             if (_waveModeSection != null)
                 _waveModeSection.style.display = DisplayStyle.None;
 
@@ -227,6 +253,18 @@ namespace Bastion.Editor.Levels
                 ApplyWaveEnemyCount(evt.newValue));
             _waveSpawnIntervalSecondsField.RegisterValueChangedCallback(evt =>
                 ApplyWaveSpawnIntervalSeconds(evt.newValue));
+            if (_spawnGroupAddButton != null)
+            {
+                _spawnGroupAddButton.clicked += AddSpawnGroup;
+                _spawnGroupDeleteButton.clicked += DeleteSelectedSpawnGroup;
+                _spawnGroupUpButton.clicked += MoveSelectedSpawnGroupUp;
+                _spawnGroupDownButton.clicked += MoveSelectedSpawnGroupDown;
+                _spawnGroupList.selectionChanged += OnSpawnGroupListSelectionChanged;
+                _spawnGroupKindField.RegisterValueChangedCallback(evt => ApplySpawnGroupKind(evt.newValue));
+                _spawnGroupCountField.RegisterValueChangedCallback(evt => ApplySpawnGroupCount(evt.newValue));
+                _spawnGroupIntervalSecondsField.RegisterValueChangedCallback(evt => ApplySpawnGroupIntervalSeconds(evt.newValue));
+                _spawnGroupDelaySecondsField.RegisterValueChangedCallback(evt => ApplySpawnGroupDelaySeconds(evt.newValue));
+            }
 
             Undo.undoRedoPerformed += RefreshFromAsset;
             RefreshAll();
@@ -761,6 +799,24 @@ namespace Bastion.Editor.Levels
             return waves[index];
         }
 
+        internal int SpawnGroupCount
+        {
+            get
+            {
+                if (_asset == null || _selectedWaveIndex < 0 ||
+                    _selectedWaveIndex >= _asset.ToData().Waves.Count)
+                    return 0;
+                return _asset.ToData().Waves[_selectedWaveIndex].SpawnGroups.Count;
+            }
+        }
+
+        internal int SelectedSpawnGroupIndex => _selectedSpawnGroupIndex;
+
+        internal LevelSpawnGroupData SpawnGroupAt(int index)
+        {
+            return _asset.ToData().Waves[_selectedWaveIndex].SpawnGroups[index];
+        }
+
         private void AddWave()
         {
             if (_asset == null)
@@ -845,6 +901,144 @@ namespace Bastion.Editor.Levels
             MarkDirtyAndRefresh();
         }
 
+        private void AddSpawnGroup()
+        {
+            if (_asset == null || _selectedWaveIndex < 0)
+                return;
+
+            Undo.RecordObject(_asset, "Add spawn group");
+            var so = new SerializedObject(_asset);
+            SerializedProperty waves = so.FindProperty("waves");
+            if (_selectedWaveIndex >= waves.arraySize)
+                return;
+            SerializedProperty groups = waves.GetArrayElementAtIndex(_selectedWaveIndex)
+                .FindPropertyRelative("groups");
+            int index = groups.arraySize;
+            groups.arraySize++;
+            WriteSpawnGroup(groups.GetArrayElementAtIndex(index),
+                new LevelSpawnGroupData(EnemyKind.Drifter, 1, 30, index == 0 ? 0 : 30));
+            so.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(_asset);
+            _selectedSpawnGroupIndex = index;
+            MarkDirtyAndRefresh();
+        }
+
+        private void DeleteSelectedSpawnGroup()
+        {
+            if (_asset == null || _selectedWaveIndex < 0 || _selectedSpawnGroupIndex < 0)
+                return;
+
+            Undo.RecordObject(_asset, "Delete spawn group");
+            var so = new SerializedObject(_asset);
+            SerializedProperty waves = so.FindProperty("waves");
+            if (_selectedWaveIndex >= waves.arraySize)
+                return;
+            SerializedProperty groups = waves.GetArrayElementAtIndex(_selectedWaveIndex)
+                .FindPropertyRelative("groups");
+            if (groups.arraySize <= 1 || _selectedSpawnGroupIndex >= groups.arraySize)
+                return;
+            groups.DeleteArrayElementAtIndex(_selectedSpawnGroupIndex);
+            so.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(_asset);
+            _selectedSpawnGroupIndex = Math.Max(0, _selectedSpawnGroupIndex - 1);
+            MarkDirtyAndRefresh();
+        }
+
+        private void MoveSelectedSpawnGroupUp() => MoveSelectedSpawnGroup(_selectedSpawnGroupIndex - 1);
+        private void MoveSelectedSpawnGroupDown() => MoveSelectedSpawnGroup(_selectedSpawnGroupIndex + 1);
+
+        private void MoveSelectedSpawnGroup(int targetIndex)
+        {
+            if (_asset == null || _selectedWaveIndex < 0 || targetIndex < 0)
+                return;
+
+            Undo.RecordObject(_asset, "Reorder spawn groups");
+            var so = new SerializedObject(_asset);
+            SerializedProperty waves = so.FindProperty("waves");
+            if (_selectedWaveIndex >= waves.arraySize)
+                return;
+            SerializedProperty groups = waves.GetArrayElementAtIndex(_selectedWaveIndex)
+                .FindPropertyRelative("groups");
+            if (targetIndex >= groups.arraySize || _selectedSpawnGroupIndex < 0 ||
+                _selectedSpawnGroupIndex >= groups.arraySize)
+                return;
+            groups.MoveArrayElement(_selectedSpawnGroupIndex, targetIndex);
+            so.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(_asset);
+            _selectedSpawnGroupIndex = targetIndex;
+            MarkDirtyAndRefresh();
+        }
+
+        private void OnSpawnGroupListSelectionChanged(IEnumerable<object> _)
+        {
+            if (_spawnGroupList != null && _spawnGroupList.selectedIndex >= 0)
+                _selectedSpawnGroupIndex = _spawnGroupList.selectedIndex;
+            RefreshAll();
+        }
+
+        private void ApplySpawnGroupKind(string value)
+        {
+            EnemyKind kind = value == "突进者" ? EnemyKind.Rusher : EnemyKind.Drifter;
+            UpdateSelectedSpawnGroup(group =>
+                group.FindPropertyRelative("enemyKind").intValue = (int)kind);
+        }
+
+        private void ApplySpawnGroupCount(string value)
+        {
+            if (!int.TryParse(value, out int count))
+            {
+                SetStatus("批次数量必须是整数。");
+                return;
+            }
+
+            UpdateSelectedSpawnGroup(group =>
+                group.FindPropertyRelative("enemyCount").intValue = count);
+        }
+
+        private void ApplySpawnGroupIntervalSeconds(string value)
+        {
+            if (!TryParseWaveSeconds(value, out int ticks, out string error))
+            {
+                SetStatus(error);
+                return;
+            }
+
+            UpdateSelectedSpawnGroup(group =>
+                group.FindPropertyRelative("spawnIntervalTicks").intValue = ticks);
+        }
+
+        private void ApplySpawnGroupDelaySeconds(string value)
+        {
+            if (!TryParseWaveSeconds(value, out int ticks, out string error))
+            {
+                SetStatus(error);
+                return;
+            }
+
+            UpdateSelectedSpawnGroup(group =>
+                group.FindPropertyRelative("delayAfterPreviousGroupTicks").intValue = ticks);
+        }
+
+        private void UpdateSelectedSpawnGroup(Action<SerializedProperty> write)
+        {
+            if (_asset == null || _selectedWaveIndex < 0 || _selectedSpawnGroupIndex < 0)
+                return;
+
+            Undo.RecordObject(_asset, "Edit spawn group");
+            var so = new SerializedObject(_asset);
+            SerializedProperty waves = so.FindProperty("waves");
+            if (_selectedWaveIndex >= waves.arraySize)
+                return;
+            SerializedProperty groups = waves.GetArrayElementAtIndex(_selectedWaveIndex)
+                .FindPropertyRelative("groups");
+            if (_selectedSpawnGroupIndex >= groups.arraySize)
+                return;
+            write(groups.GetArrayElementAtIndex(_selectedSpawnGroupIndex));
+            so.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(_asset);
+            MarkDirtyAndRefresh();
+        }
+
         private void ApplyWaveDelaySeconds(string text)
         {
             if (!TryParseWaveSeconds(text, out int ticks, out string error))
@@ -893,6 +1087,7 @@ namespace Bastion.Editor.Levels
             var so = new SerializedObject(_asset);
             SerializedProperty waves = so.FindProperty("waves");
             SerializedProperty element = waves.GetArrayElementAtIndex(_selectedWaveIndex);
+            SerializedProperty groups = element.FindPropertyRelative("groups");
             switch (field)
             {
                 case LevelWaveField.StartDelay:
@@ -900,9 +1095,13 @@ namespace Bastion.Editor.Levels
                     break;
                 case LevelWaveField.EnemyCount:
                     element.FindPropertyRelative("enemyCount").intValue = value;
+                    if (groups.arraySize > 0)
+                        groups.GetArrayElementAtIndex(0).FindPropertyRelative("enemyCount").intValue = value;
                     break;
                 case LevelWaveField.SpawnInterval:
                     element.FindPropertyRelative("spawnIntervalTicks").intValue = value;
+                    if (groups.arraySize > 0)
+                        groups.GetArrayElementAtIndex(0).FindPropertyRelative("spawnIntervalTicks").intValue = value;
                     break;
             }
 
@@ -942,8 +1141,29 @@ namespace Bastion.Editor.Levels
         private static void WriteWaveRecord(SerializedProperty element, LevelWaveData wave)
         {
             element.FindPropertyRelative("startDelayTicks").intValue = wave.StartDelayTicks;
-            element.FindPropertyRelative("enemyCount").intValue = wave.EnemyCount;
-            element.FindPropertyRelative("spawnIntervalTicks").intValue = wave.SpawnIntervalTicks;
+            element.FindPropertyRelative("enemyCount").intValue =
+                wave.EnemyCountTotal >= 0 && wave.EnemyCountTotal <= int.MaxValue
+                    ? (int)wave.EnemyCountTotal
+                    : 0;
+            element.FindPropertyRelative("spawnIntervalTicks").intValue =
+                wave.SpawnGroups.Count == 1 ? wave.SpawnGroups[0].SpawnIntervalTicks : 0;
+
+            SerializedProperty groups = element.FindPropertyRelative("groups");
+            groups.arraySize = wave.SpawnGroups.Count;
+            for (int i = 0; i < wave.SpawnGroups.Count; i++)
+            {
+                WriteSpawnGroup(groups.GetArrayElementAtIndex(i), wave.SpawnGroups[i]);
+            }
+        }
+
+        private static void WriteSpawnGroup(
+            SerializedProperty group, LevelSpawnGroupData data)
+        {
+            group.FindPropertyRelative("enemyKind").intValue = (int)data.EnemyKind;
+            group.FindPropertyRelative("enemyCount").intValue = data.EnemyCount;
+            group.FindPropertyRelative("spawnIntervalTicks").intValue = data.SpawnIntervalTicks;
+            group.FindPropertyRelative("delayAfterPreviousGroupTicks").intValue =
+                data.DelayAfterPreviousGroupTicks;
         }
 
         internal int TerrainAt(GridCoord cell)
@@ -1278,6 +1498,17 @@ namespace Bastion.Editor.Levels
                 _waveEnemyCountField.SetValueWithoutNotify(string.Empty);
                 _waveSpawnIntervalSecondsField.SetValueWithoutNotify(string.Empty);
                 _waveSpawnIntervalTicksLabel.text = "— Tick";
+                if (_spawnGroupList != null)
+                {
+                    _spawnGroupList.itemsSource = null;
+                    _spawnGroupKindField.SetValueWithoutNotify(string.Empty);
+                    _spawnGroupCountField.SetValueWithoutNotify(string.Empty);
+                    _spawnGroupIntervalSecondsField.SetValueWithoutNotify(string.Empty);
+                    _spawnGroupIntervalTicksLabel.text = "— Tick";
+                    _spawnGroupDelaySecondsField.SetValueWithoutNotify(string.Empty);
+                    _spawnGroupDelayTicksLabel.text = "— Tick";
+                }
+
                 return;
             }
 
@@ -1286,9 +1517,66 @@ namespace Bastion.Editor.Levels
                 LevelWaveData.TicksToSeconds(selected.StartDelayTicks).ToString("0.0", CultureInfo.InvariantCulture));
             _waveDelayTicksLabel.text = selected.StartDelayTicks + " Tick";
             _waveEnemyCountField.SetValueWithoutNotify(selected.EnemyCount.ToString());
+            int legacyIntervalTicks = selected.SpawnGroups.Count == 1
+                ? selected.SpawnIntervalTicks
+                : 0;
             _waveSpawnIntervalSecondsField.SetValueWithoutNotify(
-                LevelWaveData.TicksToSeconds(selected.SpawnIntervalTicks).ToString("0.0", CultureInfo.InvariantCulture));
-            _waveSpawnIntervalTicksLabel.text = selected.SpawnIntervalTicks + " Tick";
+                LevelWaveData.TicksToSeconds(legacyIntervalTicks).ToString("0.0", CultureInfo.InvariantCulture));
+            _waveSpawnIntervalTicksLabel.text = legacyIntervalTicks + " Tick";
+
+            if (_spawnGroupList == null)
+                return;
+
+            IReadOnlyList<LevelSpawnGroupData> groups = selected.SpawnGroups;
+            if (_selectedSpawnGroupIndex >= groups.Count)
+                _selectedSpawnGroupIndex = groups.Count > 0 ? groups.Count - 1 : 0;
+
+            var groupRows = new List<LevelSpawnGroupData>(groups);
+            _spawnGroupList.makeItem = () => new Label { name = "SpawnGroupRow" };
+            _spawnGroupList.bindItem = (element, index) =>
+            {
+                if (index < 0 || index >= groupRows.Count)
+                    return;
+                var label = (Label)element;
+                LevelSpawnGroupData group = groupRows[index];
+                string kindText = group.EnemyKind == EnemyKind.Rusher ? "突进者" : "漂游者";
+                label.text = $"第 {index + 1} 批 · {kindText} × {group.EnemyCount}";
+                label.style.color = index == _selectedSpawnGroupIndex
+                    ? new Color(1f, 0.72f, 0.42f, 1f)
+                    : new Color(0.85f, 0.88f, 0.92f, 1f);
+            };
+            _spawnGroupList.itemsSource = groupRows;
+            _spawnGroupList.selectedIndex = groups.Count > 0 ? _selectedSpawnGroupIndex : -1;
+            _spawnGroupList.RefreshItems();
+
+            bool hasGroups = groups.Count > 0;
+            _spawnGroupAddButton.SetEnabled(true);
+            _spawnGroupDeleteButton.SetEnabled(hasGroups && groups.Count > 1);
+            _spawnGroupUpButton.SetEnabled(hasGroups && _selectedSpawnGroupIndex > 0);
+            _spawnGroupDownButton.SetEnabled(hasGroups && _selectedSpawnGroupIndex < groups.Count - 1);
+
+            if (!hasGroups)
+            {
+                _spawnGroupKindField.SetValueWithoutNotify(string.Empty);
+                _spawnGroupCountField.SetValueWithoutNotify(string.Empty);
+                _spawnGroupIntervalSecondsField.SetValueWithoutNotify(string.Empty);
+                _spawnGroupIntervalTicksLabel.text = "— Tick";
+                _spawnGroupDelaySecondsField.SetValueWithoutNotify(string.Empty);
+                _spawnGroupDelayTicksLabel.text = "— Tick";
+                return;
+            }
+
+            LevelSpawnGroupData group = groups[_selectedSpawnGroupIndex];
+            _spawnGroupKindField.SetValueWithoutNotify(
+                group.EnemyKind == EnemyKind.Rusher ? "突进者" : "漂游者");
+            _spawnGroupCountField.SetValueWithoutNotify(group.EnemyCount.ToString());
+            _spawnGroupIntervalSecondsField.SetValueWithoutNotify(
+                LevelWaveData.TicksToSeconds(group.SpawnIntervalTicks).ToString("0.0", CultureInfo.InvariantCulture));
+            _spawnGroupIntervalTicksLabel.text = group.SpawnIntervalTicks + " Tick";
+            _spawnGroupDelaySecondsField.SetValueWithoutNotify(
+                LevelWaveData.TicksToSeconds(group.DelayAfterPreviousGroupTicks).ToString("0.0", CultureInfo.InvariantCulture));
+            _spawnGroupDelayTicksLabel.text = group.DelayAfterPreviousGroupTicks + " Tick";
+            _spawnGroupDelaySecondsField.SetEnabled(_selectedSpawnGroupIndex > 0);
         }
 
         private void RebuildIssues()
@@ -1332,10 +1620,12 @@ namespace Bastion.Editor.Levels
             if (_waveMode && _asset != null && _asset.ToData().Waves.Count > 0)
             {
                 LevelWaveData wave = _asset.ToData().Waves[_selectedWaveIndex];
+                string intervalText = wave.SpawnGroups.Count == 1
+                    ? LevelWaveData.TicksToSeconds(wave.SpawnIntervalTicks).ToString("0.0", CultureInfo.InvariantCulture) + "s"
+                    : wave.SpawnGroups.Count + " 批";
                 _selectionLabel.text = $"选中第 {_selectedWaveIndex + 1} 波：等待 " +
                     $"{LevelWaveData.TicksToSeconds(wave.StartDelayTicks).ToString("0.0", CultureInfo.InvariantCulture)}s，" +
-                    $"{wave.EnemyCount} 名敌人，间隔 " +
-                    $"{LevelWaveData.TicksToSeconds(wave.SpawnIntervalTicks).ToString("0.0", CultureInfo.InvariantCulture)}s";
+                    $"{wave.EnemyCount} 名敌人，{intervalText}";
                 return;
             }
 

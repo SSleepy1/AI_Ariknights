@@ -69,9 +69,28 @@
                         <ui:Label text="当前波详情" class="section-title"/>
                         <ui:TextField name="WaveDelaySecondsField" label="开始前等待（秒）" class="field"/>
                         <ui:Label name="WaveDelayTicksLabel" text="— Tick" class="info-label"/>
-                        <ui:TextField name="WaveEnemyCountField" label="敌人数量" class="field"/>
-                        <ui:TextField name="WaveSpawnIntervalSecondsField" label="出怪间隔（秒）" class="field"/>
+                        <ui:TextField name="WaveEnemyCountField" label="敌人数量（合计）" class="field"/>
+                        <ui:TextField name="WaveSpawnIntervalSecondsField" label="旧出怪间隔（秒）" class="field"/>
                         <ui:Label name="WaveSpawnIntervalTicksLabel" text="— Tick" class="info-label"/>
+                    </ui:VisualElement>
+                    <ui:VisualElement name="SpawnGroupListColumn" class="wave-group-list-column">
+                        <ui:Label text="批次列表" class="section-title"/>
+                        <ui:ListView name="SpawnGroupList" class="wave-list"/>
+                        <ui:VisualElement name="SpawnGroupListActions" class="wave-actions">
+                            <ui:Button name="SpawnGroupAddButton" text="+ 添加"/>
+                            <ui:Button name="SpawnGroupDeleteButton" text="删除"/>
+                            <ui:Button name="SpawnGroupUpButton" text="↑ 上移"/>
+                            <ui:Button name="SpawnGroupDownButton" text="↓ 下移"/>
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                    <ui:VisualElement name="SpawnGroupDetailColumn" class="wave-group-detail-column">
+                        <ui:Label text="当前批次详情" class="section-title"/>
+                        <ui:DropdownField name="SpawnGroupKindField" label="敌人类型"/>
+                        <ui:TextField name="SpawnGroupCountField" label="数量" class="field"/>
+                        <ui:TextField name="SpawnGroupIntervalSecondsField" label="出怪间隔（秒）" class="field"/>
+                        <ui:Label name="SpawnGroupIntervalTicksLabel" text="— Tick" class="info-label"/>
+                        <ui:TextField name="SpawnGroupDelaySecondsField" label="与上一批等待（秒）" class="field"/>
+                        <ui:Label name="SpawnGroupDelayTicksLabel" text="— Tick" class="info-label"/>
                     </ui:VisualElement>
                 </ui:VisualElement>
             </ui:VisualElement>

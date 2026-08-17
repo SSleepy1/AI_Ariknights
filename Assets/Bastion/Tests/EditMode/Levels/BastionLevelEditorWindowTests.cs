@@ -4,6 +4,7 @@ using System.Reflection;
 using Bastion.Core.Grid;
 using Bastion.Editor.Battle;
 using Bastion.Editor.Levels;
+using Bastion.Gameplay.Enemies;
 using Bastion.Gameplay.Levels;
 using Bastion.Runtime.Levels;
 using NUnit.Framework;
@@ -618,6 +619,27 @@ namespace Bastion.Tests.EditMode.Levels
             Undo.PerformRedo();
             window.RefreshFromAsset();
             Assert.That(window.WaveAt(0).StartDelayTicks, Is.EqualTo(60));
+        }
+
+        [Test]
+        public void SpawnGroupEditor_AddsAndEditsSelectedGroupThroughRealControls()
+        {
+            BastionLevelEditorWindow window = CreateDraft("group-crud", 8, 6);
+            Click(window.rootVisualElement.Q<Button>("WaveModeButton"));
+
+            Assert.That(window.SpawnGroupCount, Is.EqualTo(1));
+            Button add = window.rootVisualElement.Q<Button>("SpawnGroupAddButton");
+            Click(add);
+            Assert.That(window.SpawnGroupCount, Is.EqualTo(2));
+            Assert.That(window.SelectedSpawnGroupIndex, Is.EqualTo(1));
+
+            TextField count = window.rootVisualElement.Q<TextField>("SpawnGroupCountField");
+            count.value = "4";
+            Assert.That(window.SpawnGroupAt(1).EnemyCount, Is.EqualTo(4));
+
+            DropdownField kind = window.rootVisualElement.Q<DropdownField>("SpawnGroupKindField");
+            kind.value = "突进者";
+            Assert.That(window.SpawnGroupAt(1).EnemyKind, Is.EqualTo(EnemyKind.Rusher));
         }
 
         [Test]
