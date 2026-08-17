@@ -30,6 +30,7 @@
 | Phase 2I redeployment cooldown | RMB 178.00 | RMB 80 | RMB 183.00 | RMB 5.00 | RMB 473.19 | Settled from the owner's reported Phase 2I incremental spend after implementation, verification, four review rounds, and consolidated review. Used 6.25% of the module cap. |
 | Phase 2J multi-cell deployment | RMB 183.00 | RMB 80 | RMB 201.00 | RMB 18.00 | RMB 455.19 | Settled from the owner's reported Phase 2J incremental spend after implementation, verification, four review rounds, and consolidated review. Used 22.5% of the module cap. |
 | Phase 2K level editor MVP | RMB 201.00 | RMB 80 | RMB 216.00 | RMB 15.00 | RMB 440.19 | Settled from the owner's reported Phase 2K incremental spend after implementation, acceptance repairs, four review rounds, and consolidated review. Used 18.75% of the module cap. |
+| Phase 2L single-route wave authoring | RMB 216.00 | RMB 80 | RMB 241.00 | RMB 25.00 | RMB 415.19 | Settled from the owner's reported Phase 2L incremental spend after implementation, acceptance repairs, four review rounds, and consolidated review. Used 31.25% of the module cap. |
 
 ## Update Formula
 

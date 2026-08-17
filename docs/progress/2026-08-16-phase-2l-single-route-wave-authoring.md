@@ -1,7 +1,7 @@
 # Phase 2L：单路线波次编排 — 实施与验证记录
 
 日期：2026-08-16
-状态：Tasks 1-6 完成；Task 7 代码、测试与当前共享场景视觉验收完成，四轮复盘和成本结算待 Sol。
+状态：Tasks 1-7、当前共享场景视觉验收、四轮复盘、最终整合与成本结算均完成。
 分支：`codex/phase-2l-single-route-wave-authoring`
 基线：`ec7d3feb12e473ef6cfba4874cf136bb83220a9a`
 
@@ -147,7 +147,7 @@ Sol 已完成当前双波 `test2` 的最终视觉接受；四波未改写共享�
 
 - Windows standalone build（计划明确省略）。
 - 当前共享 `test2` 已通过 Bootstrap Play Capture（3 秒采样、0 runtime error）；默认 `prototype` 三波 authored smoke 因共享场景当前绑定 `test2` 而明确跳过，未为了测试覆盖用户场景。
-- 四轮初学者复盘、成本结算、push：待 Sol。
+- push 未执行；Windows standalone build 按计划未执行。
 
 ## Remaining dirty files not staged
 
@@ -157,6 +157,28 @@ Sol 已完成当前双波 `test2` 的最终视觉接受；四波未改写共享�
 - `BattlePrototype.unity` 保留用户通过“生成并试玩”写入的 `test2` 场景，当前 SHA256 `6E2FF05A7AC13EC13AFF39305A5A4719A6B7FD781D50D40FDFF0FFF3D63F008E`，未暂存、未提交。
 - Task 3 恢复来源：提交 `8a02eb7`（URP 规范化前版本），git blob `7b8dc7539bc1168ede60a20b7daf1b4a37686f6a`。
 
+## 实习复盘与职业证据
+
+### 30-60 秒面试版本
+
+“我参与设计并验收了一个 Unity 塔防关卡的单路线波次编排模块。关卡编辑器把每波的开始等待、敌人数和出怪间隔保存为整数 Tick；生成战斗时，数据经过合法性验证和规则编译，交给固定 30 Hz 的 `BattleSession` 执行。这里采用了重叠波次：上一波最后一名敌人出生后，下一波就开始倒计时，不必等地图清空，但胜利仍要求所有敌人完成生成并且全部死亡或漏怪结算。我还通过实机操作发现了波次数量 UI、编辑器菜单关闭和大地图横向滚动问题，并用两波、四波、真实菜单和 16x12 地图回归测试验证修复。当前范围只支持单路线和基础数量/间隔编排，没有把多出生点、敌人类型混编或联网说成已完成。”
+
+### 贡献边界与简历候选
+
+- AI/Harness 辅助：规格内的生产代码、自动化测试、资产迁移、截图与进度记录初稿。
+- 项目负责人：决定重叠波次语义和胜负边界；核对资产到 `BattleSession` 的数据流；实际操作编辑器并发现 UI、滚动和菜单问题；决定保留真实规则并迁移旧测试关卡；完成视觉与行为验收。
+- 可以诚实说明：能够解释波次数据如何进入固定 Tick 战斗、为什么旧测试会因规则变化失效，以及如何区分产品 Bug 与测试数据问题。
+- 不应声称：未借助 AI 独立编写全部实现；已经完成多路线、每波敌人类型混编、数据库、联网排行榜或 Windows 发布构建。
+- 简历候选：参与设计与验收 Unity 3D 塔防单路线波次编排模块，梳理关卡资产验证、规则编译与 30 Hz 战斗调度链路；通过实机测试推动修复动态波次 HUD、编辑器菜单和大地图滚动问题，并保留 EditMode 524/524、PlayMode 0 failed 的验证证据。
+
+### 作品集证据与复习重点
+
+- 编辑器证据：`Assets/Screenshots/phase-2l-wave-authoring-editor.png`。
+- 运行证据：`Assets/Screenshots/phase-2l-overlapping-waves.png`、`Assets/Screenshots/phase-2l-final-cleanup.png`、`Assets/Screenshots/phase-2l-two-wave-hud-fix.png`。
+- 可展示故事：编辑波次 -> 保存资产 -> 生成并试玩 -> 前一波尚未清完时下一波进入 -> 最后清场结算。
+- 复习重点：资产记录与运行状态的区别；`Completed` 只代表该波出怪完成；全局胜利要求全部生成且全部结算；测试夹具应服务真实规则，而不是反过来修改产品规则迁就旧测试。
+- 当前限制：只有单路线和基础等待/数量/间隔；四波 HUD 有真实几何测试但没有单独实机场景截图；Windows standalone build 未执行。
+
 ## 贡献边界
 
 - Sol/负责人：规格、重叠波次 Tick 语义、默认三波与 360 Tick 不变、视觉/行为冲突裁决、专项恢复关卡决策、最终审查与复盘、成本结算。
@@ -164,4 +186,28 @@ Sol 已完成当前双波 `test2` 的最终视觉接受；四波未改写共享�
 
 ## 四轮复盘主题台账
 
-状态：**Pending Sol review**。
+状态：**Rounds 1-4 complete; final consolidated owner-facing review delivered; cost settled**。
+
+| 主题 | 状态 |
+|---|---|
+| 玩家可见的波次编辑与战斗节奏 | Explained |
+| 开始前等待、敌人数量、出怪间隔的含义 | Explained |
+| 前一波未清完时下一波仍按时间进入的重叠语义 | Confirmed |
+| 保存资产到战斗规则的 Bastion 代码链 | Confirmed |
+| Preparing / Active / Resting / Completed 阶段与胜利边界 | Explained |
+| 真实 Bug、验证证据与设计取舍 | Confirmed |
+| 面试表达、贡献边界与最终复述 | Confirmed |
+
+- 已解释术语：波次、波次时间表、资产记录、纯数据、战斗规则、运行状态、回归测试、测试夹具、贡献边界、复述。
+- 计分问题使用：2 / 2，均已回答；后续不再增加计分问题。
+- 复习修正：胜利要求全部敌人已生成且已结算；结算包括死亡和漏怪，不只包括击杀。生命值降到 0 时仍优先失败。
+- Round 4 复述：负责人能够说明“编辑器秒数换算为 Tick并保存资产，开战时转换为 `BattleSession` 规则”的主链路。
+- 待复习点：生命值归零是失败条件；胜利要求全部敌人已生成且已结算，死亡和漏怪都属于结算，不能只说“全部被消灭”。
+- 最终整合复盘已在四轮互动后单独交付，未增加新机制或新问题。
+
+## 成本结算
+
+- 负责人报告 Phase 2L 新增花费：RMB 25.00。
+- 上一模块结束累计：RMB 216.00；当前推算累计：RMB 241.00。
+- Phase 2L 使用默认 RMB 80 模块上限的 31.25%。
+- 试用追加预算剩余：RMB 415.19。金额仅来自负责人报告，Codex 无法读取实时账单。
