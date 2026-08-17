@@ -28,7 +28,12 @@ namespace Bastion.Gameplay.Battle
 
     public sealed class BattleEnemy
     {
-        internal BattleEnemy(int sequence, int waveIndex, EnemyRuntimeState runtimeState, int currentHp)
+        internal BattleEnemy(
+            int sequence,
+            int waveIndex,
+            EnemyRuntimeState runtimeState,
+            int currentHp,
+            EnemyKind enemyKind)
         {
             if (waveIndex < 0)
                 throw new System.ArgumentOutOfRangeException(nameof(waveIndex));
@@ -37,7 +42,17 @@ namespace Bastion.Gameplay.Battle
             RuntimeState = runtimeState ??
                 throw new System.ArgumentNullException(nameof(runtimeState));
             HP = currentHp;
+            EnemyKind = enemyKind;
             Settlement = EnemySettlementState.Alive;
+        }
+
+        internal BattleEnemy(
+            int sequence,
+            int waveIndex,
+            EnemyRuntimeState runtimeState,
+            int currentHp)
+            : this(sequence, waveIndex, runtimeState, currentHp, EnemyKind.Drifter)
+        {
         }
 
         public int Sequence { get; }
@@ -49,6 +64,12 @@ namespace Bastion.Gameplay.Battle
         public bool IsBlocked { get; internal set; }
         public int BlockOrder { get; internal set; }
         public long NextAttackTick { get; internal set; } = long.MaxValue;
+        public EnemyKind EnemyKind { get; }
+        public int ChargeTicks { get; internal set; }
+        public float DomainMoveSpeed { get; internal set; }
+        public int PendingImpactDamage { get; internal set; }
+        public long PendingImpactResolveTick { get; internal set; } = long.MaxValue;
+        public bool HasPendingImpact => PendingImpactResolveTick != long.MaxValue;
         public Bastion.Core.Math.Float2 Position => RuntimeState.Position;
         public EnemyMovementState Movement => RuntimeState.State;
     }

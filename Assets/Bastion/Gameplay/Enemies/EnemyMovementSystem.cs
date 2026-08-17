@@ -9,7 +9,17 @@ namespace Bastion.Gameplay.Enemies
 
         public void Advance(EnemyRuntimeState enemy, double tickDuration)
         {
-            AdvanceCore(enemy, tickDuration, false, 0);
+            if (enemy == null) throw new ArgumentNullException(nameof(enemy));
+            AdvanceCore(enemy, tickDuration, false, 0, enemy.MoveSpeed);
+        }
+
+        public void Advance(
+            EnemyRuntimeState enemy,
+            double tickDuration,
+            float moveSpeed)
+        {
+            if (enemy == null) throw new ArgumentNullException(nameof(enemy));
+            AdvanceCore(enemy, tickDuration, false, 0, moveSpeed);
         }
 
         public bool AdvanceUntilMoveNode(
@@ -17,14 +27,27 @@ namespace Bastion.Gameplay.Enemies
             double tickDuration,
             int stopAtMoveNodeIndex)
         {
-            return AdvanceCore(enemy, tickDuration, true, stopAtMoveNodeIndex);
+            if (enemy == null) throw new ArgumentNullException(nameof(enemy));
+            return AdvanceCore(
+                enemy, tickDuration, true, stopAtMoveNodeIndex, enemy.MoveSpeed);
+        }
+
+        public bool AdvanceUntilMoveNode(
+            EnemyRuntimeState enemy,
+            double tickDuration,
+            int stopAtMoveNodeIndex,
+            float moveSpeed)
+        {
+            if (enemy == null) throw new ArgumentNullException(nameof(enemy));
+            return AdvanceCore(enemy, tickDuration, true, stopAtMoveNodeIndex, moveSpeed);
         }
 
         private static bool AdvanceCore(
             EnemyRuntimeState enemy,
             double tickDuration,
             bool hasStopMoveNode,
-            int stopAtMoveNodeIndex)
+            int stopAtMoveNodeIndex,
+            float moveSpeed)
         {
             if (enemy == null)
             {
@@ -44,12 +67,19 @@ namespace Bastion.Gameplay.Enemies
                 throw new ArgumentOutOfRangeException(nameof(stopAtMoveNodeIndex));
             }
 
+            if (moveSpeed <= 0f || float.IsNaN(moveSpeed) || float.IsInfinity(moveSpeed))
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(moveSpeed),
+                    "Domain movement speed must be finite and positive.");
+            }
+
             if (tickDuration == 0.0 || enemy.State == EnemyMovementState.Reached)
             {
                 return false;
             }
 
-            double movementBudget = enemy.MoveSpeed * tickDuration;
+            double movementBudget = (double)moveSpeed * tickDuration;
             if (movementBudget <= 0.0 || double.IsNaN(movementBudget) || double.IsInfinity(movementBudget))
             {
                 throw new ArgumentOutOfRangeException(

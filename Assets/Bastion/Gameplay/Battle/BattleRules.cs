@@ -67,6 +67,13 @@ namespace Bastion.Gameplay.Battle
             RedeployCooldownTicks = 360;
             EnemyAttackDamage = 20;
             EnemyAttackIntervalTicks = 30;
+            EnemyDefinitions = Array.AsReadOnly(new[]
+            {
+                new EnemyDefinition(
+                    EnemyKind.Drifter, 180, 1.5f, 1.5f, 0, 20, 30),
+                new EnemyDefinition(
+                    EnemyKind.Rusher, 120, 1.5f, 3.0f, 90, 20, 30)
+            });
             AttackRange = new AttackRange(new[]
             {
                 new GridCoord(0, 0),
@@ -102,6 +109,18 @@ namespace Bastion.Gameplay.Battle
         public int EnemyAttackDamage { get; }
         public int EnemyAttackIntervalTicks { get; }
         public AttackRange AttackRange { get; }
+        public IReadOnlyList<EnemyDefinition> EnemyDefinitions { get; }
+
+        public EnemyDefinition GetEnemyDefinition(EnemyKind enemyKind)
+        {
+            for (int i = 0; i < EnemyDefinitions.Count; i++)
+            {
+                if (EnemyDefinitions[i].EnemyKind == enemyKind)
+                    return EnemyDefinitions[i];
+            }
+
+            throw new ArgumentOutOfRangeException(nameof(enemyKind));
+        }
 
         public int GetPathfinderDeploymentCost(int completedDeployments)
         {

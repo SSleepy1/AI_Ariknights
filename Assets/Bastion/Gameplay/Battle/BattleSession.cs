@@ -105,6 +105,8 @@ namespace Bastion.Gameplay.Battle
             AdvancePathfinderSkill();
             ClearInvalidRelationships();
             EstablishBlocksForEnemiesAtDeploymentNode();
+            ResolveDueRusherImpacts();
+            ResolvePathfinderDefeat();
             ResolvePathfinderAttack();
             ResolveDeaths();
             ResolveEnemyAttacks();
@@ -267,10 +269,13 @@ namespace Bastion.Gameplay.Battle
         {
             WaveDefinition wave = Rules.Waves[State.CurrentWaveIndex];
             SpawnGroupDefinition group = wave.SpawnGroups[State.CurrentSpawnGroupIndex];
+            EnemyDefinition definition = Rules.GetEnemyDefinition(group.EnemyKind);
             int sequence = State.SpawnedEnemyCount;
-            var runtime = new EnemyRuntimeState(Rules.Path, Rules.EnemyMoveSpeed);
-            State.AddEnemy(new BattleEnemy(
-                sequence, State.CurrentWaveIndex, runtime, Rules.EnemyHitPoints));
+            var runtime = new EnemyRuntimeState(Rules.Path, definition.BaseMoveSpeed);
+            var enemy = new BattleEnemy(
+                sequence, State.CurrentWaveIndex, runtime, definition.MaxHitPoints, group.EnemyKind);
+            enemy.DomainMoveSpeed = definition.BaseMoveSpeed;
+            State.AddEnemy(enemy);
             State.SpawnedEnemyCount++;
             State.CurrentWaveSpawnedCount++;
             State.CurrentSpawnGroupSpawnedCount++;
@@ -348,6 +353,49 @@ namespace Bastion.Gameplay.Battle
             }
         }
 
+        private void ResolveDueRusherImpacts()
+        {
+            for (int index = 0; index < State.Enemies.Count; index++)
+            {
+                BattleEnemy enemy = State.Enemies[index];
+                if (!enemy.HasPendingImpact)
+                {
+                    continue;
+                }
+
+                if (!enemy.IsAlive || !enemy.IsBlocked ||
+                    State.CurrentTick < enemy.PendingImpactResolveTick)
+                {
+                    continue;
+                }
+
+                if (State.CurrentTick > enemy.PendingImpactResolveTick ||
+                    enemy.EnemyKind != EnemyKind.Rusher)
+                {
+                    ClearPendingImpact(enemy);
+                    continue;
+                }
+
+                int damage = enemy.PendingImpactDamage;
+                ClearPendingImpact(enemy);
+                State.Pathfinder.TakeDamage(damage);
+                _tickResults.Add(BattlePresentationResult.RusherImpactResolved(
+                    enemy.Sequence, damage));
+
+                if (State.Pathfinder.HitPoints <= 0)
+                {
+                    ResolvePathfinderDefeat();
+                    break;
+                }
+            }
+        }
+
+        private static void ClearPendingImpact(BattleEnemy enemy)
+        {
+            enemy.PendingImpactDamage = 0;
+            enemy.PendingImpactResolveTick = long.MaxValue;
+        }
+
         private bool TryGetActiveBlockingMoveNode(out int nodeIndex)
         {
             if (!State.Pathfinder.IsDeployed)
@@ -415,10 +463,11 @@ namespace Bastion.Gameplay.Battle
                     continue;
                 }
 
-                State.Pathfinder.TakeDamage(Rules.EnemyAttackDamage);
-                enemy.NextAttackTick = State.CurrentTick + Rules.EnemyAttackIntervalTicks;
+                EnemyDefinition definition = Rules.GetEnemyDefinition(enemy.EnemyKind);
+                State.Pathfinder.TakeDamage(definition.AttackDamage);
+                enemy.NextAttackTick = State.CurrentTick + definition.AttackIntervalTicks;
                 _tickResults.Add(BattlePresentationResult.EnemyDamageResolved(
-                    enemy.Sequence, Rules.EnemyAttackDamage));
+                    enemy.Sequence, definition.AttackDamage));
             }
         }
 
@@ -445,21 +494,72 @@ namespace Bastion.Gameplay.Battle
                     continue;
                 }
 
-                if (hasActiveBlockingNode &&
+                EnemyDefinition definition = Rules.GetEnemyDefinition(enemy.EnemyKind);
+                bool shouldStopAtBlockingNode = hasActiveBlockingNode &&
                     enemy.RuntimeState.CurrentMoveNodeIndex < nodeIndex &&
-                    CountBlocks() < Rules.BlockCount)
+                    CountBlocks() < Rules.BlockCount;
+
+                if (definition.MaxChargeTicks == 0)
                 {
-                    if (_movementSystem.AdvanceUntilMoveNode(
-                        enemy.RuntimeState, TickDuration, nodeIndex))
+                    if (shouldStopAtBlockingNode)
                     {
-                        Block(enemy);
+                        if (_movementSystem.AdvanceUntilMoveNode(
+                            enemy.RuntimeState, TickDuration, nodeIndex))
+                        {
+                            Block(enemy);
+                        }
                     }
+                    else
+                    {
+                        _movementSystem.Advance(enemy.RuntimeState, TickDuration);
+                    }
+
+                    continue;
+                }
+
+                double beforeX = enemy.RuntimeState.PreciseX;
+                double beforeY = enemy.RuntimeState.PreciseY;
+                int candidateCharge = Math.Min(
+                    definition.MaxChargeTicks, enemy.ChargeTicks + 1);
+                float candidateSpeed = definition.GetMoveSpeedForCharge(candidateCharge);
+
+                bool blockedNow = false;
+                if (shouldStopAtBlockingNode)
+                {
+                    blockedNow = _movementSystem.AdvanceUntilMoveNode(
+                        enemy.RuntimeState, TickDuration, nodeIndex, candidateSpeed);
                 }
                 else
                 {
-                    _movementSystem.Advance(enemy.RuntimeState, TickDuration);
+                    _movementSystem.Advance(
+                        enemy.RuntimeState, TickDuration, candidateSpeed);
+                }
+
+                if (blockedNow)
+                {
+                    Block(enemy);
+                    continue;
+                }
+
+                if (enemy.RuntimeState.State == EnemyMovementState.Waiting)
+                {
+                    ResetRusherCharge(enemy, definition);
+                }
+                else if (enemy.RuntimeState.State == EnemyMovementState.Moving &&
+                         (enemy.RuntimeState.PreciseX != beforeX ||
+                          enemy.RuntimeState.PreciseY != beforeY))
+                {
+                    enemy.ChargeTicks = candidateCharge;
+                    enemy.DomainMoveSpeed = candidateSpeed;
                 }
             }
+        }
+
+        private static void ResetRusherCharge(
+            BattleEnemy enemy, EnemyDefinition definition)
+        {
+            enemy.ChargeTicks = 0;
+            enemy.DomainMoveSpeed = definition.BaseMoveSpeed;
         }
 
         private BattleEnemy SelectTarget()
@@ -517,15 +617,29 @@ namespace Bastion.Gameplay.Battle
 
         private void Block(BattleEnemy enemy)
         {
+            bool wasBlocked = enemy.IsBlocked;
             enemy.IsBlocked = true;
             enemy.BlockOrder = ++_nextBlockOrder;
             enemy.NextAttackTick = State.CurrentTick + Rules.EnemyAttackIntervalTicks;
+
+            if (!wasBlocked)
+            {
+                EnemyDefinition definition = Rules.GetEnemyDefinition(enemy.EnemyKind);
+                if (definition.HasImpact)
+                {
+                    enemy.PendingImpactDamage = definition.CalculateImpactDamage(enemy.ChargeTicks);
+                    enemy.PendingImpactResolveTick = State.CurrentTick + 1;
+                    ResetRusherCharge(enemy, definition);
+                }
+            }
         }
 
         private void ReleaseBlock(BattleEnemy enemy)
         {
             enemy.IsBlocked = false;
             enemy.NextAttackTick = long.MaxValue;
+            enemy.PendingImpactDamage = 0;
+            enemy.PendingImpactResolveTick = long.MaxValue;
         }
 
         private void ReleaseAllBlocks()
@@ -621,15 +735,23 @@ namespace Bastion.Gameplay.Battle
 
         internal BattleEnemy SpawnEnemyForTests()
         {
+            return SpawnEnemyForTests(EnemyKind.Drifter);
+        }
+
+        internal BattleEnemy SpawnEnemyForTests(EnemyKind enemyKind)
+        {
             if (_automaticWaveScheduling)
                 throw new InvalidOperationException(
                     "Manual enemy injection requires the isolated test fixture.");
 
+            EnemyDefinition definition = Rules.GetEnemyDefinition(enemyKind);
             BattleEnemy enemy = new BattleEnemy(
                 State.SpawnedEnemyCount,
                 State.CurrentWaveIndex,
-                new EnemyRuntimeState(Rules.Path, Rules.EnemyMoveSpeed),
-                Rules.EnemyHitPoints);
+                new EnemyRuntimeState(Rules.Path, definition.BaseMoveSpeed),
+                definition.MaxHitPoints,
+                enemyKind);
+            enemy.DomainMoveSpeed = definition.BaseMoveSpeed;
             State.AddEnemy(enemy);
             State.SpawnedEnemyCount++;
             State.CurrentWaveSpawnedCount++;

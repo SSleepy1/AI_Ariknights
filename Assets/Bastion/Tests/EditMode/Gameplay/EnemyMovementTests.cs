@@ -69,6 +69,40 @@ namespace Bastion.Tests.EditMode.Gameplay
         }
 
         [Test]
+        public void Advance_WithExplicitDomainSpeed_UsesThatSpeedNotConfiguredSpeed()
+        {
+            var enemy = new EnemyRuntimeState(CreateStraightPath(), 1f);
+            var system = new EnemyMovementSystem();
+
+            for (int i = 0; i < 10; i++)
+            {
+                system.Advance(enemy, 1.0 / 30.0, 3f);
+            }
+
+            Assert.That(enemy.Position.X, Is.EqualTo(1f).Within(0.0001f));
+            Assert.That(enemy.Position.Y, Is.Zero.Within(0.0001f));
+        }
+
+        [Test]
+        public void AdvanceUntilMoveNode_WithExplicitDomainSpeed_StopsAtRequestedNode()
+        {
+            var path = new BattlePath("blocking-node-speed", new[]
+            {
+                PathNode.Move(new Float2(0f, 0f)),
+                PathNode.Move(new Float2(0.25f, 0f)),
+                PathNode.Move(new Float2(1f, 0f))
+            });
+            var enemy = new EnemyRuntimeState(path, 1f);
+            var system = new EnemyMovementSystem();
+
+            bool stopped = system.AdvanceUntilMoveNode(enemy, 1.0 / 6.0, 1, 3f);
+
+            Assert.That(stopped, Is.True);
+            Assert.That(enemy.Position, Is.EqualTo(new Float2(0.25f, 0f)));
+            Assert.That(enemy.NextNodeIndex, Is.EqualTo(2));
+        }
+
+        [Test]
         public void Advance_CarriesDistanceAcrossShortMoveNodes()
         {
             var path = new BattlePath("short", new[]

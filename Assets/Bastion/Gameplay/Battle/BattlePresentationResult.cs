@@ -8,6 +8,7 @@ namespace Bastion.Gameplay.Battle
         EnemyLeaked,
         PathfinderSkillActivated,
         PathfinderDefeated,
+        RusherImpactResolved,
         BattleEnded
     }
 
@@ -61,6 +62,15 @@ namespace Bastion.Gameplay.Battle
         {
             return new BattlePresentationResult(
                 BattlePresentationResultKind.EnemyLeaked,
+                enemySequence,
+                damage,
+                BattleOutcome.Running);
+        }
+
+        public static BattlePresentationResult RusherImpactResolved(int enemySequence, int damage)
+        {
+            return new BattlePresentationResult(
+                BattlePresentationResultKind.RusherImpactResolved,
                 enemySequence,
                 damage,
                 BattleOutcome.Running);
