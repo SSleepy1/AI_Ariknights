@@ -103,8 +103,21 @@ namespace Bastion.Tests.PlayMode
                     Is.EqualTo(authoredWaves[i].StartDelayTicks));
                 Assert.That(session.Rules.Waves[i].EnemyCount,
                     Is.EqualTo(authoredWaves[i].EnemyCount));
-                Assert.That(session.Rules.Waves[i].SpawnIntervalTicks,
-                    Is.EqualTo(authoredWaves[i].SpawnIntervalTicks));
+
+                var runtimeGroups = session.Rules.Waves[i].SpawnGroups;
+                var authoredGroups = authoredWaves[i].SpawnGroups;
+                Assert.That(runtimeGroups.Count, Is.EqualTo(authoredGroups.Count));
+                for (int groupIndex = 0; groupIndex < authoredGroups.Count; groupIndex++)
+                {
+                    Assert.That(runtimeGroups[groupIndex].EnemyKind,
+                        Is.EqualTo(authoredGroups[groupIndex].EnemyKind));
+                    Assert.That(runtimeGroups[groupIndex].EnemyCount,
+                        Is.EqualTo(authoredGroups[groupIndex].EnemyCount));
+                    Assert.That(runtimeGroups[groupIndex].SpawnIntervalTicks,
+                        Is.EqualTo(authoredGroups[groupIndex].SpawnIntervalTicks));
+                    Assert.That(runtimeGroups[groupIndex].DelayAfterPreviousGroupTicks,
+                        Is.EqualTo(authoredGroups[groupIndex].DelayAfterPreviousGroupTicks));
+                }
             }
 
             yield return CleanupAuthoredBattle(installer);

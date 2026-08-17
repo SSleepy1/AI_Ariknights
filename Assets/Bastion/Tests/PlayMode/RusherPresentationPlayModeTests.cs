@@ -47,8 +47,22 @@ namespace Bastion.Tests.PlayMode
                 view.Bind(enemy, 0f, null, material, material);
                 view.RefreshState();
 
-                Assert.That(visual.transform.localRotation, Is.Not.EqualTo(authoredRotation));
+                Quaternion expectedLean = authoredRotation * Quaternion.Euler(14f, 0f, 0f);
+                Assert.That(
+                    Quaternion.Angle(visual.transform.localRotation, expectedLean),
+                    Is.LessThan(0.1f),
+                    "The charged Rusher should lean into its authored forward direction.");
                 Assert.That(trail.enabled, Is.True);
+                Assert.That(trail.positionCount, Is.EqualTo(2));
+                Assert.That(trail.GetPosition(0).y, Is.GreaterThan(0.5f));
+                Assert.That(
+                    trail.GetPosition(1).z - trail.GetPosition(0).z,
+                    Is.GreaterThan(0.7f),
+                    "The charge trail should read as a long body-height speed streak.");
+                Assert.That(trail.startWidth, Is.LessThan(trail.endWidth));
+                Assert.That(trail.startColor.a, Is.GreaterThan(0.2f));
+                Assert.That(trail.startColor.g, Is.GreaterThan(0.5f));
+                Assert.That(trail.startColor.a, Is.LessThan(trail.endColor.a));
 
                 view.RestoreVisualState();
                 Assert.That(visual.transform.localRotation, Is.EqualTo(authoredRotation));
@@ -86,6 +100,13 @@ namespace Bastion.Tests.PlayMode
                 view.PresentImpact(40);
 
                 Assert.That(flash.enabled, Is.True);
+                Assert.That(flash.positionCount, Is.EqualTo(9));
+                Assert.That(flash.transform.localPosition.y, Is.GreaterThan(0.5f));
+                Assert.That(flash.startWidth, Is.GreaterThanOrEqualTo(0.1f));
+                Assert.That(
+                    flash.GetPosition(0),
+                    Is.EqualTo(flash.GetPosition(flash.positionCount - 1)),
+                    "The impact should use a closed burst silhouette instead of a hidden short line.");
 
                 view.RestoreVisualState();
                 Assert.That(flash.enabled, Is.False);
@@ -145,6 +166,24 @@ namespace Bastion.Tests.PlayMode
             Assert.That(effectRoot, Is.Not.Null);
             Assert.That(effect.TrailRenderer.transform.IsChildOf(effectRoot), Is.True);
             Assert.That(effect.FlashRenderer.transform.IsChildOf(effectRoot), Is.True);
+            Renderer bodyRenderer = visual.GetComponentInChildren<Renderer>(true);
+            Assert.That(bodyRenderer, Is.Not.Null);
+            Assert.That(bodyRenderer.sharedMaterials.Length, Is.GreaterThanOrEqualTo(3));
+            Assert.That(bodyRenderer.sharedMaterials[1], Is.Not.Null);
+            Assert.That(
+                bodyRenderer.sharedMaterials[1].name,
+                Is.EqualTo("MAT_RusherArmor"),
+                "The Rusher needs an authored warm armor accent that remains readable without its effects.");
+            Material armor = bodyRenderer.sharedMaterials[1];
+            Color armorColor = armor.GetColor("_BaseColor");
+            Color armorEmission = armor.GetColor("_EmissionColor");
+            Assert.That(armorColor.r, Is.InRange(0.35f, 0.65f));
+            Assert.That(armorColor.g, Is.LessThanOrEqualTo(0.12f));
+            Assert.That(armorColor.b, Is.LessThanOrEqualTo(0.08f));
+            Assert.That(
+                armorEmission.maxColorComponent,
+                Is.LessThanOrEqualTo(0.15f),
+                "The enemy armor must stay darker than Pathfinder instead of glowing orange across the whole body.");
         }
 
         [Test]
@@ -265,7 +304,8 @@ namespace Bastion.Tests.PlayMode
                 int colorId = Shader.PropertyToID("_Color");
                 var authoredBlock = new MaterialPropertyBlock();
                 authoredBlock.SetColor(colorId, new Color(1f, 0f, 0f, 1f));
-                flash.SetPropertyBlock(authoredBlock);
+                flash.sharedMaterial = material;
+                flash.SetPropertyBlock(authoredBlock, 0);
 
                 RusherEffectView view = root.AddComponent<RusherEffectView>();
                 SetField(view, "trailRenderer", trail);
@@ -276,10 +316,17 @@ namespace Bastion.Tests.PlayMode
                 view.PresentImpact(40);
                 view.RefreshState();
 
+                var active = new MaterialPropertyBlock();
+                flash.GetPropertyBlock(active, 0);
+                Assert.That(
+                    active.GetColor(colorId),
+                    Is.Not.EqualTo(new Color(1f, 0f, 0f, 1f)),
+                    "Impact feedback must override the indexed material slot while it is active.");
+
                 view.RestoreVisualState();
 
                 var restored = new MaterialPropertyBlock();
-                flash.GetPropertyBlock(restored);
+                flash.GetPropertyBlock(restored, 0);
                 Assert.That(restored.GetColor(colorId), Is.EqualTo(new Color(1f, 0f, 0f, 1f)));
             }
             finally
