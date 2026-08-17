@@ -99,11 +99,10 @@ namespace Bastion.Runtime.Enemies
 
             bool requiresRusher = levelData.Waves.Any(wave => wave.SpawnGroups.Any(
                 group => group.EnemyKind == EnemyKind.Rusher));
-            if (requiresRusher &&
-                (rusherPrefab == null || rusherTrailMaterial == null || rusherImpactMaterial == null))
+            if (requiresRusher && !HasValidRusherPrefabContract())
             {
                 Debug.LogError(
-                    "BattlePrototypeInstaller requires the Rusher prefab and effect materials for this level.",
+                    "BattlePrototypeInstaller requires a complete serialized Rusher prefab contract for this level.",
                     this);
                 enabled = false;
                 return;
@@ -147,6 +146,30 @@ namespace Bastion.Runtime.Enemies
                 CleanupRuntime();
                 throw;
             }
+        }
+
+        private bool HasValidRusherPrefabContract()
+        {
+            return HasValidRusherPrefabContract(rusherPrefab);
+        }
+
+        internal static bool HasValidRusherPrefabContract(GameObject prefab)
+        {
+            if (prefab == null)
+                return false;
+
+            EnemyView view = prefab.GetComponent<EnemyView>();
+            RusherEffectView effect = prefab.GetComponent<RusherEffectView>();
+            Transform visual = prefab.transform.Find("VisualRoot");
+            Transform effectRoot = visual != null ? visual.Find("RushEffectRoot") : null;
+            return view != null &&
+                effect != null &&
+                visual != null &&
+                effectRoot != null &&
+                effect.TrailRenderer != null &&
+                effect.FlashRenderer != null &&
+                effect.TrailMaterial != null &&
+                effect.ImpactMaterial != null;
         }
 
         private void OnBattleTick(long _, double __)
@@ -327,7 +350,20 @@ namespace Bastion.Runtime.Enemies
                 GameObject instance = Instantiate(prefab, enemyRoot);
                 instance.name = (enemy.EnemyKind == EnemyKind.Rusher ? "Rusher-" : "Drifter-") +
                     enemy.Sequence;
-                EnemyView view = instance.GetComponent<EnemyView>() ?? instance.AddComponent<EnemyView>();
+                EnemyView view = instance.GetComponent<EnemyView>();
+                if (view == null)
+                {
+                    if (enemy.EnemyKind == EnemyKind.Rusher)
+                    {
+                        Debug.LogError(
+                            "BattlePrototypeInstaller cannot find EnemyView on Rusher prefab.",
+                            this);
+                        continue;
+                    }
+
+                    view = instance.AddComponent<EnemyView>();
+                }
+
                 view.Bind(enemy, worldY, _runner, rusherTrailMaterial, rusherImpactMaterial);
                 _enemyViews.Add(enemy.Sequence, view);
             }

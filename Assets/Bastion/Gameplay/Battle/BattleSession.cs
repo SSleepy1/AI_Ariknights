@@ -537,6 +537,13 @@ namespace Bastion.Gameplay.Battle
 
                 if (blockedNow)
                 {
+                    if (enemy.RuntimeState.PreciseX != beforeX ||
+                        enemy.RuntimeState.PreciseY != beforeY)
+                    {
+                        enemy.ChargeTicks = candidateCharge;
+                        enemy.DomainMoveSpeed = candidateSpeed;
+                    }
+
                     Block(enemy);
                     continue;
                 }

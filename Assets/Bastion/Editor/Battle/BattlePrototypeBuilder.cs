@@ -262,14 +262,20 @@ namespace Bastion.Editor.Battle
                 throw new ArgumentNullException(nameof(prefab));
 
             EnemyView enemyView = prefab.GetComponent<EnemyView>();
+            RusherEffectView rusherEffect = prefab.GetComponent<RusherEffectView>();
             Transform visualRoot = FindDirectChild(prefab.transform, "VisualRoot");
             Transform rushEffectRoot = visualRoot != null
                 ? FindDirectChild(visualRoot, "RushEffectRoot")
                 : null;
-            if (enemyView == null || visualRoot == null || rushEffectRoot == null)
+            if (enemyView == null || rusherEffect == null || visualRoot == null ||
+                rushEffectRoot == null || rusherEffect.TrailRenderer == null ||
+                rusherEffect.FlashRenderer == null || rusherEffect.TrailMaterial == null ||
+                rusherEffect.ImpactMaterial == null ||
+                rusherEffect.TrailRenderer.transform.IsChildOf(rushEffectRoot) == false ||
+                rusherEffect.FlashRenderer.transform.IsChildOf(rushEffectRoot) == false)
             {
                 throw new InvalidOperationException(
-                    "Rusher prefab requires root EnemyView, direct VisualRoot, and dedicated RushEffectRoot.");
+                    "Rusher prefab requires root EnemyView, RusherEffectView, direct VisualRoot, dedicated RushEffectRoot, and serialized trail/flash renderers and materials.");
             }
         }
 

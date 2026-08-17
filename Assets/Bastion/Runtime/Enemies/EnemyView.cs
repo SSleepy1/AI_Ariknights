@@ -94,10 +94,11 @@ namespace Bastion.Runtime.Enemies
         {
             if (_enemy != null && _enemy.EnemyKind == EnemyKind.Rusher)
             {
-                if (_rusherEffect == null)
-                    _rusherEffect = GetComponent<RusherEffectView>() ??
-                        gameObject.AddComponent<RusherEffectView>();
-                _rusherEffect.Bind(_enemy, _worldY, _runner, _rusherTrailMaterial, _rusherImpactMaterial);
+                _rusherEffect = GetComponent<RusherEffectView>();
+                if (_rusherEffect != null)
+                {
+                    _rusherEffect.Bind(_enemy, _worldY, _runner, _rusherTrailMaterial, _rusherImpactMaterial);
+                }
             }
             else if (_rusherEffect != null)
             {

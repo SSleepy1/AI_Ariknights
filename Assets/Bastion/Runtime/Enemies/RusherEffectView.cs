@@ -1,3 +1,4 @@
+using Bastion.Core.Time;
 using Bastion.Gameplay.Battle;
 using Bastion.Gameplay.Enemies;
 using Bastion.Runtime.Battle;
@@ -9,6 +10,13 @@ namespace Bastion.Runtime.Enemies
     {
         private const float MaxTiltDegrees = 9f;
         private const float FlashDuration = 0.22f;
+        private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+        private static readonly int ColorId = Shader.PropertyToID("_Color");
+
+        [SerializeField] private LineRenderer trailRenderer;
+        [SerializeField] private LineRenderer flashRenderer;
+        [SerializeField] private Material trailMaterial;
+        [SerializeField] private Material impactMaterial;
 
         private BattleEnemy _enemy;
         private BattleRunner _runner;
@@ -16,123 +24,108 @@ namespace Bastion.Runtime.Enemies
         private Transform _effectRoot;
         private Quaternion _authoredVisualRotation = Quaternion.identity;
         private Vector3 _authoredVisualLocalPosition;
-        private TrailRenderer _trail;
-        private GameObject _flashObject;
-        private Renderer _flashRenderer;
-        private Material _flashMaterial;
+        private MaterialPropertyBlock _originalFlashBlock;
+        private MaterialPropertyBlock _workingFlashBlock;
         private float _flashElapsed;
         private bool _isFlashing;
+
+        public bool IsConfigured =>
+            trailRenderer != null && flashRenderer != null &&
+            trailMaterial != null && impactMaterial != null &&
+            _visualRoot != null && _effectRoot != null;
+
+        public LineRenderer TrailRenderer => trailRenderer;
+        public LineRenderer FlashRenderer => flashRenderer;
+        public Material TrailMaterial => trailMaterial;
+        public Material ImpactMaterial => impactMaterial;
 
         public void Bind(
             BattleEnemy enemy,
             float worldY,
             BattleRunner runner,
-            Material trailMaterial,
-            Material impactMaterial)
+            Material serializedTrailMaterial,
+            Material serializedImpactMaterial)
         {
             if (enemy == null)
                 throw new System.ArgumentNullException(nameof(enemy));
 
             _enemy = enemy;
             _runner = runner;
-            RestoreVisualState();
-
+            trailMaterial = serializedTrailMaterial != null ? serializedTrailMaterial : trailMaterial;
+            impactMaterial = serializedImpactMaterial != null ? serializedImpactMaterial : impactMaterial;
             _visualRoot = transform.Find("VisualRoot");
-            if (_visualRoot == null)
-                _visualRoot = transform;
-            _effectRoot = _visualRoot.Find("RushEffectRoot");
-            if (_effectRoot == null)
+            _effectRoot = _visualRoot != null ? _visualRoot.Find("RushEffectRoot") : null;
+            if (!IsConfigured)
             {
-                var effectObject = new GameObject("RushEffectRoot");
-                _effectRoot = effectObject.transform;
-                _effectRoot.SetParent(_visualRoot, false);
+                enabled = false;
+                return;
             }
 
             _authoredVisualRotation = _visualRoot.localRotation;
             _authoredVisualLocalPosition = _visualRoot.localPosition;
-
-            _trail = _effectRoot.GetComponentInChildren<TrailRenderer>(true);
-            if (_trail == null)
-                _trail = _effectRoot.gameObject.AddComponent<TrailRenderer>();
-            _trail.sharedMaterial = trailMaterial != null
-                ? trailMaterial
-                : new Material(Shader.Find("Sprites/Default"));
-            _trail.time = 0f;
-            _trail.startWidth = 0.04f;
-            _trail.endWidth = 0.01f;
-            _trail.startColor = new Color(1f, 0.55f, 0.15f, 0.9f);
-            _trail.endColor = new Color(1f, 0.28f, 0.05f, 0f);
-            _trail.emitting = false;
-            _trail.enabled = true;
-
-            if (impactMaterial != null)
-            {
-                _flashMaterial = new Material(impactMaterial);
-            }
-
+            _originalFlashBlock = new MaterialPropertyBlock();
+            flashRenderer.GetPropertyBlock(_originalFlashBlock);
+            _workingFlashBlock = new MaterialPropertyBlock();
+            RestoreVisualState();
+            trailRenderer.positionCount = 2;
+            trailRenderer.useWorldSpace = false;
+            trailRenderer.sharedMaterial = trailMaterial;
+            flashRenderer.useWorldSpace = false;
+            flashRenderer.sharedMaterial = impactMaterial;
+            flashRenderer.positionCount = 2;
+            SetFlashObjectActive(false);
             enabled = true;
         }
 
         public void PresentImpact(int damage)
         {
-            if (!isActiveAndEnabled || _effectRoot == null)
+            if (!isActiveAndEnabled || !IsConfigured)
                 return;
 
-            EnsureFlashObject();
             _flashElapsed = 0f;
             _isFlashing = true;
-            _flashObject.SetActive(true);
-            if (_flashRenderer != null)
-            {
-                Color color = _flashMaterial != null
-                    ? _flashMaterial.color
-                    : new Color(1f, 0.65f, 0.2f, 0.9f);
-                SetFlashColor(color);
-            }
+            SetFlashObjectActive(true);
+            SetFlashColor(FlashColor(0.9f));
         }
 
         public void RefreshState()
         {
-            if (_enemy == null)
+            if (_enemy == null || !IsConfigured)
                 return;
 
             if (_runner != null && _runner.IsPaused)
-            {
-                if (_trail != null)
-                    _trail.emitting = false;
                 return;
-            }
 
-            float chargeRatio = _enemy.ChargeTicks / 90f;
+            float chargeRatio = Mathf.Clamp01(_enemy.ChargeTicks / 90f);
             if (_visualRoot != null)
             {
                 _visualRoot.localRotation = _authoredVisualRotation *
                     Quaternion.Euler(0f, 0f, -chargeRatio * MaxTiltDegrees);
             }
 
-            if (_trail != null)
+            if (trailRenderer != null)
             {
-                _trail.time = 0.12f + chargeRatio * 0.45f;
-                _trail.startWidth = 0.04f + chargeRatio * 0.08f;
                 bool moving = _enemy.Movement == EnemyMovementState.Moving && !_enemy.IsBlocked;
-                _trail.emitting = moving && chargeRatio > 0.01f;
+                float visibleRatio = moving ? chargeRatio : 0f;
+                trailRenderer.startColor = new Color(1f, 0.55f, 0.15f, 0.9f * visibleRatio);
+                trailRenderer.endColor = new Color(1f, 0.28f, 0.05f, 0f);
+                trailRenderer.startWidth = 0.03f + chargeRatio * 0.07f;
+                trailRenderer.endWidth = 0.005f;
+                trailRenderer.SetPosition(0, new Vector3(0f, 0f, -0.05f - chargeRatio * 0.4f));
+                trailRenderer.SetPosition(1, new Vector3(0f, 0f, 0.05f));
+                trailRenderer.enabled = moving && chargeRatio > 0.01f;
             }
 
             if (_isFlashing)
             {
-                _flashElapsed += Time.unscaledDeltaTime;
+                float delta = Time.unscaledDeltaTime * PresentationScaleMultiplier(_runner);
+                _flashElapsed += delta;
                 float amount = Mathf.Clamp01(_flashElapsed / FlashDuration);
-                float alpha = Mathf.Lerp(0.9f, 0f, amount);
-                Color color = _flashMaterial != null
-                    ? _flashMaterial.color
-                    : new Color(1f, 0.65f, 0.2f, alpha);
-                color.a = alpha;
-                SetFlashColor(color);
+                SetFlashColor(FlashColor(Mathf.Lerp(0.9f, 0f, amount)));
                 if (_flashElapsed >= FlashDuration)
                 {
                     _isFlashing = false;
-                    if (_flashObject != null)
-                        _flashObject.SetActive(false);
+                    SetFlashObjectActive(false);
                 }
             }
         }
@@ -145,39 +138,69 @@ namespace Bastion.Runtime.Enemies
                 _visualRoot.localPosition = _authoredVisualLocalPosition;
             }
 
-            if (_trail != null)
-                _trail.emitting = false;
-            if (_flashObject != null)
-                _flashObject.SetActive(false);
+            if (trailRenderer != null)
+            {
+                trailRenderer.enabled = false;
+                trailRenderer.startColor = Color.white;
+                trailRenderer.endColor = Color.white;
+                trailRenderer.startWidth = 0.03f;
+                trailRenderer.endWidth = 0.005f;
+            }
+
+            if (flashRenderer != null)
+            {
+                SetFlashObjectActive(false);
+                if (_originalFlashBlock != null)
+                    flashRenderer.SetPropertyBlock(_originalFlashBlock);
+                else
+                    flashRenderer.SetPropertyBlock(null);
+            }
+
             _isFlashing = false;
         }
 
         private void OnDisable() => RestoreVisualState();
 
-        private void EnsureFlashObject()
+        private static float PresentationScaleMultiplier(BattleRunner runner)
         {
-            if (_flashObject != null)
-                return;
-
-            _flashObject = GameObject.CreatePrimitive(PrimitiveType.Quad);
-            _flashObject.name = "RushImpactFlash";
-            _flashObject.transform.SetParent(_effectRoot, false);
-            _flashObject.transform.localPosition = new Vector3(0f, 0.2f, 0.4f);
-            _flashObject.transform.localScale = new Vector3(0.45f, 0.45f, 1f);
-            _flashRenderer = _flashObject.GetComponent<Renderer>();
-            if (_flashRenderer != null)
+            if (runner == null)
+                return 1f;
+            switch (runner.CurrentScale)
             {
-                if (_flashMaterial == null)
-                    _flashMaterial = new Material(Shader.Find("Sprites/Default"));
-                _flashRenderer.sharedMaterial = _flashMaterial;
+                case BattleTimeScale.Fast:
+                    return 2f;
+                case BattleTimeScale.Tactical:
+                    return 0.5f;
+                default:
+                    return 1f;
             }
+        }
+
+        private Color FlashColor(float alpha)
+        {
+            Color color = impactMaterial != null ? impactMaterial.color : new Color(1f, 0.8f, 0.35f, 1f);
+            color.a = alpha;
+            return color;
         }
 
         private void SetFlashColor(Color color)
         {
-            if (_flashRenderer == null || _flashMaterial == null)
+            if (flashRenderer == null)
                 return;
-            _flashMaterial.color = color;
+
+            _workingFlashBlock.Clear();
+            flashRenderer.GetPropertyBlock(_workingFlashBlock);
+            int propertyId = impactMaterial != null && impactMaterial.HasProperty(BaseColorId)
+                ? BaseColorId
+                : ColorId;
+            _workingFlashBlock.SetColor(propertyId, color);
+            flashRenderer.SetPropertyBlock(_workingFlashBlock);
+        }
+
+        private void SetFlashObjectActive(bool active)
+        {
+            if (flashRenderer != null)
+                flashRenderer.enabled = active;
         }
     }
 }

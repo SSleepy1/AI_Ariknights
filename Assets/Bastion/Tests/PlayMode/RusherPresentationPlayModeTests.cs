@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Reflection;
 using Bastion.Core.Math;
+using Bastion.Core.Time;
 using Bastion.Gameplay.Battle;
 using Bastion.Gameplay.Enemies;
 using Bastion.Gameplay.Levels;
@@ -29,19 +30,25 @@ namespace Bastion.Tests.PlayMode
                 Quaternion authoredRotation = visual.transform.localRotation;
                 var effectRoot = new GameObject("RushEffectRoot");
                 effectRoot.transform.SetParent(visual.transform, false);
+                LineRenderer trail = effectRoot.AddComponent<LineRenderer>();
+                var flashObject = new GameObject("RushImpactFlash");
+                flashObject.transform.SetParent(effectRoot.transform, false);
+                LineRenderer flash = flashObject.AddComponent<LineRenderer>();
 
                 BattleEnemy enemy = CreateRusherEnemy();
                 enemy.ChargeTicks = 90;
                 enemy.DomainMoveSpeed = 3f;
                 Material material = new Material(Shader.Find("Sprites/Default"));
                 RusherEffectView view = root.AddComponent<RusherEffectView>();
+                SetField(view, "trailRenderer", trail);
+                SetField(view, "flashRenderer", flash);
+                SetField(view, "trailMaterial", material);
+                SetField(view, "impactMaterial", material);
                 view.Bind(enemy, 0f, null, material, material);
                 view.RefreshState();
 
                 Assert.That(visual.transform.localRotation, Is.Not.EqualTo(authoredRotation));
-                TrailRenderer trail = effectRoot.GetComponentInChildren<TrailRenderer>(true);
-                Assert.That(trail, Is.Not.Null);
-                Assert.That(trail.emitting, Is.True);
+                Assert.That(trail.enabled, Is.True);
 
                 view.RestoreVisualState();
                 Assert.That(visual.transform.localRotation, Is.EqualTo(authoredRotation));
@@ -64,18 +71,24 @@ namespace Bastion.Tests.PlayMode
                 visual.transform.SetParent(root.transform, false);
                 var effectRoot = new GameObject("RushEffectRoot");
                 effectRoot.transform.SetParent(visual.transform, false);
+                LineRenderer trail = effectRoot.AddComponent<LineRenderer>();
+                var flashObject = new GameObject("RushImpactFlash");
+                flashObject.transform.SetParent(effectRoot.transform, false);
+                LineRenderer flash = flashObject.AddComponent<LineRenderer>();
                 Material material = new Material(Shader.Find("Sprites/Default"));
                 RusherEffectView view = root.AddComponent<RusherEffectView>();
+                SetField(view, "trailRenderer", trail);
+                SetField(view, "flashRenderer", flash);
+                SetField(view, "trailMaterial", material);
+                SetField(view, "impactMaterial", material);
                 view.Bind(CreateRusherEnemy(), 0f, null, material, material);
 
                 view.PresentImpact(40);
 
-                Transform flash = effectRoot.transform.Find("RushImpactFlash");
-                Assert.That(flash, Is.Not.Null);
-                Assert.That(flash.gameObject.activeSelf, Is.True);
+                Assert.That(flash.enabled, Is.True);
 
                 view.RestoreVisualState();
-                Assert.That(flash.gameObject.activeSelf, Is.False);
+                Assert.That(flash.enabled, Is.False);
             }
             finally
             {
@@ -120,9 +133,159 @@ namespace Bastion.Tests.PlayMode
                 "Assets/Bastion/Art/Prefabs/Prototype/PFB_Enemy_Rusher.prefab");
             Assert.That(prefab, Is.Not.Null);
             Assert.That(prefab.GetComponent<EnemyView>(), Is.Not.Null);
+            RusherEffectView effect = prefab.GetComponent<RusherEffectView>();
+            Assert.That(effect, Is.Not.Null);
+            Assert.That(effect.TrailRenderer, Is.Not.Null);
+            Assert.That(effect.FlashRenderer, Is.Not.Null);
+            Assert.That(effect.TrailMaterial, Is.Not.Null);
+            Assert.That(effect.ImpactMaterial, Is.Not.Null);
             Transform visual = prefab.transform.Find("VisualRoot");
             Assert.That(visual, Is.Not.Null);
-            Assert.That(visual.Find("RushEffectRoot"), Is.Not.Null);
+            Transform effectRoot = visual.Find("RushEffectRoot");
+            Assert.That(effectRoot, Is.Not.Null);
+            Assert.That(effect.TrailRenderer.transform.IsChildOf(effectRoot), Is.True);
+            Assert.That(effect.FlashRenderer.transform.IsChildOf(effectRoot), Is.True);
+        }
+
+        [Test]
+        public void Installer_RejectsIncompleteRusherPrefabContract()
+        {
+            var prefab = new GameObject("IncompleteRusherPrefab");
+            try
+            {
+                prefab.AddComponent<EnemyView>();
+                Assert.That(BattlePrototypeInstaller.HasValidRusherPrefabContract(prefab), Is.False);
+            }
+            finally
+            {
+                Object.DestroyImmediate(prefab);
+            }
+        }
+
+        [Test]
+        public void EnemyView_DoesNotAddRusherEffectViewAtRuntime()
+        {
+            var root = new GameObject("EnemyViewNoAddTest");
+            try
+            {
+                EnemyView view = root.AddComponent<EnemyView>();
+                view.Bind(CreateRusherEnemy(), 0f);
+                Assert.That(root.GetComponent<RusherEffectView>(), Is.Null);
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
+        }
+
+        [Test]
+        public void RusherEffectView_PresentationScaleMultiplier_MapsFastToDoubleAndTacticalToHalf()
+        {
+            var runnerObject = new GameObject("ScaleRunner");
+            try
+            {
+                BattleRunner runner = runnerObject.AddComponent<BattleRunner>();
+                runner.Initialize(30);
+                MethodInfo method = typeof(RusherEffectView).GetMethod(
+                    "PresentationScaleMultiplier",
+                    BindingFlags.Static | BindingFlags.NonPublic);
+                Assert.That(method, Is.Not.Null);
+
+                runner.SetScale(BattleTimeScale.Normal);
+                Assert.That((float)method.Invoke(null, new object[] { runner }), Is.EqualTo(1f));
+                runner.SetScale(BattleTimeScale.Fast);
+                Assert.That((float)method.Invoke(null, new object[] { runner }), Is.EqualTo(2f));
+                runner.SetScale(BattleTimeScale.Tactical);
+                Assert.That((float)method.Invoke(null, new object[] { runner }), Is.EqualTo(0.5f));
+            }
+            finally
+            {
+                Object.DestroyImmediate(runnerObject);
+            }
+        }
+
+        [Test]
+        public void RusherEffectView_PauseFreezesFlashState()
+        {
+            var root = new GameObject("RusherPauseFreezeTest");
+            try
+            {
+                var visual = new GameObject("VisualRoot");
+                visual.transform.SetParent(root.transform, false);
+                var effectRoot = new GameObject("RushEffectRoot");
+                effectRoot.transform.SetParent(visual.transform, false);
+                LineRenderer trail = effectRoot.AddComponent<LineRenderer>();
+                var flashObject = new GameObject("RushImpactFlash");
+                flashObject.transform.SetParent(effectRoot.transform, false);
+                LineRenderer flash = flashObject.AddComponent<LineRenderer>();
+                Material material = new Material(Shader.Find("Sprites/Default"));
+                RusherEffectView view = root.AddComponent<RusherEffectView>();
+                SetField(view, "trailRenderer", trail);
+                SetField(view, "flashRenderer", flash);
+                SetField(view, "trailMaterial", material);
+                SetField(view, "impactMaterial", material);
+
+                var runnerObject = new GameObject("PauseRunner");
+                BattleRunner runner = runnerObject.AddComponent<BattleRunner>();
+                runner.Initialize(30);
+                runner.SetPaused(true);
+                view.Bind(CreateRusherEnemy(), 0f, runner, material, material);
+                view.PresentImpact(40);
+                view.RefreshState();
+
+                FieldInfo elapsedField = typeof(RusherEffectView).GetField(
+                    "_flashElapsed", BindingFlags.Instance | BindingFlags.NonPublic);
+                Assert.That(elapsedField, Is.Not.Null);
+                Assert.That((float)elapsedField.GetValue(view), Is.EqualTo(0f));
+                Assert.That(flash.enabled, Is.True);
+
+                Object.DestroyImmediate(runnerObject);
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
+        }
+
+        [Test]
+        public void RusherEffectView_MaterialPropertyBlockRestoresAuthoredState()
+        {
+            var root = new GameObject("RusherBlockRestoreTest");
+            try
+            {
+                var visual = new GameObject("VisualRoot");
+                visual.transform.SetParent(root.transform, false);
+                var effectRoot = new GameObject("RushEffectRoot");
+                effectRoot.transform.SetParent(visual.transform, false);
+                LineRenderer trail = effectRoot.AddComponent<LineRenderer>();
+                var flashObject = new GameObject("RushImpactFlash");
+                flashObject.transform.SetParent(effectRoot.transform, false);
+                LineRenderer flash = flashObject.AddComponent<LineRenderer>();
+                Material material = new Material(Shader.Find("Sprites/Default"));
+                int colorId = Shader.PropertyToID("_Color");
+                var authoredBlock = new MaterialPropertyBlock();
+                authoredBlock.SetColor(colorId, new Color(1f, 0f, 0f, 1f));
+                flash.SetPropertyBlock(authoredBlock);
+
+                RusherEffectView view = root.AddComponent<RusherEffectView>();
+                SetField(view, "trailRenderer", trail);
+                SetField(view, "flashRenderer", flash);
+                SetField(view, "trailMaterial", material);
+                SetField(view, "impactMaterial", material);
+                view.Bind(CreateRusherEnemy(), 0f, null, material, material);
+                view.PresentImpact(40);
+                view.RefreshState();
+
+                view.RestoreVisualState();
+
+                var restored = new MaterialPropertyBlock();
+                flash.GetPropertyBlock(restored);
+                Assert.That(restored.GetColor(colorId), Is.EqualTo(new Color(1f, 0f, 0f, 1f)));
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
         }
 
         private static BattleEnemy CreateRusherEnemy()

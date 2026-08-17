@@ -233,6 +233,29 @@ namespace Bastion.Tests.EditMode.Battle
         }
 
         [Test]
+        public void BlockEstablishedBySameTickMovement_UsesCandidateChargeForImpact()
+        {
+            BattleSession session = CreateDeployedSession();
+            BattleEnemy enemy = session.SpawnEnemyForTests(EnemyKind.Rusher);
+            Assert.That(session.Rules.Map.TryGetBlockingMoveNodeIndex(
+                BlockingDeployCell, out int nodeIndex), Is.True);
+            Assert.That(nodeIndex, Is.GreaterThan(0));
+            session.SetProgressForTests(enemy.Sequence, nodeIndex - 1, 0.7);
+            enemy.ChargeTicks = 89;
+            enemy.DomainMoveSpeed = session.Rules.GetEnemyDefinition(EnemyKind.Rusher)
+                .GetMoveSpeedForCharge(89);
+
+            session.Tick();
+
+            Assert.That(enemy.IsBlocked, Is.True);
+            Assert.That(enemy.HasPendingImpact, Is.True);
+            Assert.That(enemy.PendingImpactDamage, Is.EqualTo(40),
+                "The same-Tick candidate charge 90 must be frozen into impact, not the previous 89.");
+            Assert.That(enemy.ChargeTicks, Is.Zero);
+            Assert.That(enemy.DomainMoveSpeed, Is.EqualTo(1.5f));
+        }
+
+        [Test]
         public void DrifterBlock_NeverCreatesAnImpact()
         {
             BattleSession session = CreateDeployedSession();
