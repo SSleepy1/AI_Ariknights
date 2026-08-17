@@ -27,6 +27,12 @@ namespace Bastion.Editor.Battle
         private const string BootstrapPath = "Assets/Bastion/Scenes/Bootstrap.unity";
         private const string DrifterPrefabPath =
             "Assets/Bastion/Art/Prefabs/Prototype/PFB_Enemy_Drifter.prefab";
+        private const string RusherPrefabPath =
+            "Assets/Bastion/Art/Prefabs/Prototype/PFB_Enemy_Rusher.prefab";
+        private const string RusherTrailMaterialPath =
+            "Assets/Bastion/Art/Materials/Prototype/MAT_RusherTrail.mat";
+        private const string RusherImpactMaterialPath =
+            "Assets/Bastion/Art/Materials/Prototype/MAT_RusherImpact.mat";
         private const string PathfinderPrefabPath =
             "Assets/Bastion/Art/Prefabs/Prototype/PFB_Agent_Pathfinder.prefab";
         private const string RepairEffectMaterialPath =
@@ -93,8 +99,9 @@ namespace Bastion.Editor.Battle
         {
             try
             {
-                (GameObject drifterPrefab, GameObject pathfinderPrefab) = ValidateInputs();
-                return RebuildLevel(asset, drifterPrefab, pathfinderPrefab);
+                (GameObject drifterPrefab, GameObject rusherPrefab, GameObject pathfinderPrefab) =
+                    ValidateInputs();
+                return RebuildLevel(asset, drifterPrefab, rusherPrefab, pathfinderPrefab);
             }
             catch (Exception exception)
             {
@@ -105,6 +112,7 @@ namespace Bastion.Editor.Battle
         internal static BattleBuildResult RebuildLevel(
             LevelDefinitionAsset asset,
             GameObject drifterPrefab,
+            GameObject rusherPrefab,
             GameObject pathfinderPrefab)
         {
             if (asset == null)
@@ -148,7 +156,15 @@ namespace Bastion.Editor.Battle
                 }
 
                 CopyAsset(ArtReviewPath, workingPath);
-                BuildBattlePrototype(workingPath, drifterPrefab, pathfinderPrefab, map, asset);
+                BuildBattlePrototype(
+                    workingPath,
+                    drifterPrefab,
+                    rusherPrefab,
+                    pathfinderPrefab,
+                    map,
+                    asset,
+                    LoadRusherTrailMaterial(),
+                    LoadRusherImpactMaterial());
                 ConfigureBootstrap();
                 ConfigureBuildSettings();
 
@@ -221,19 +237,47 @@ namespace Bastion.Editor.Battle
             return ids;
         }
 
-        private static (GameObject drifterPrefab, GameObject pathfinderPrefab) ValidateInputs()
+        private static (GameObject drifterPrefab, GameObject rusherPrefab, GameObject pathfinderPrefab)
+            ValidateInputs()
         {
             RequireAsset<SceneAsset>(ArtReviewPath);
             RequireAsset<SceneAsset>(BootstrapPath);
             GameObject drifterPrefab = RequireAsset<GameObject>(DrifterPrefabPath);
+            GameObject rusherPrefab = RequireAsset<GameObject>(RusherPrefabPath);
             GameObject pathfinderPrefab = RequireAsset<GameObject>(PathfinderPrefabPath);
             ValidatePathfinderPrefab(pathfinderPrefab);
+            ValidateRusherPrefab(rusherPrefab);
+            RequireAsset<Material>(RusherTrailMaterialPath);
+            RequireAsset<Material>(RusherImpactMaterialPath);
 
             ValidateArtReview();
             ValidateBootstrap();
             ValidateInstallerProperties();
-            return (drifterPrefab, pathfinderPrefab);
+            return (drifterPrefab, rusherPrefab, pathfinderPrefab);
         }
+
+        private static void ValidateRusherPrefab(GameObject prefab)
+        {
+            if (prefab == null)
+                throw new ArgumentNullException(nameof(prefab));
+
+            EnemyView enemyView = prefab.GetComponent<EnemyView>();
+            Transform visualRoot = FindDirectChild(prefab.transform, "VisualRoot");
+            Transform rushEffectRoot = visualRoot != null
+                ? FindDirectChild(visualRoot, "RushEffectRoot")
+                : null;
+            if (enemyView == null || visualRoot == null || rushEffectRoot == null)
+            {
+                throw new InvalidOperationException(
+                    "Rusher prefab requires root EnemyView, direct VisualRoot, and dedicated RushEffectRoot.");
+            }
+        }
+
+        private static Material LoadRusherTrailMaterial() =>
+            RequireAsset<Material>(RusherTrailMaterialPath);
+
+        private static Material LoadRusherImpactMaterial() =>
+            RequireAsset<Material>(RusherImpactMaterialPath);
 
         private static void ValidatePathfinderPrefab(GameObject prefab)
         {
@@ -349,6 +393,9 @@ namespace Bastion.Editor.Battle
                 foreach (string propertyName in new[]
                          {
                              "drifterPrefab",
+                             "rusherPrefab",
+                             "rusherTrailMaterial",
+                             "rusherImpactMaterial",
                              "pathfinderPrefab",
                              "enemyRoot",
                              "agentRoot",
@@ -373,12 +420,23 @@ namespace Bastion.Editor.Battle
         private static void BuildBattlePrototype(
             string workingPath,
             GameObject drifterPrefab,
+            GameObject rusherPrefab,
             GameObject pathfinderPrefab,
             BattleMapDefinition map,
-            LevelDefinitionAsset asset)
+            LevelDefinitionAsset asset,
+            Material rusherTrailMaterial,
+            Material rusherImpactMaterial)
         {
             Scene scene = EditorSceneManager.OpenScene(workingPath, OpenSceneMode.Single);
-            PopulateBattlePrototype(scene, drifterPrefab, pathfinderPrefab, map, asset);
+            PopulateBattlePrototype(
+                scene,
+                drifterPrefab,
+                rusherPrefab,
+                pathfinderPrefab,
+                map,
+                asset,
+                rusherTrailMaterial,
+                rusherImpactMaterial);
             EditorSceneManager.MarkSceneDirty(scene);
             SaveScene(scene, BattlePrototypePath);
         }
@@ -389,6 +447,20 @@ namespace Bastion.Editor.Battle
             GameObject pathfinderPrefab,
             BattleMapDefinition map,
             LevelDefinitionAsset asset)
+        {
+            PopulateBattlePrototype(
+                scene, drifterPrefab, null, pathfinderPrefab, map, asset, null, null);
+        }
+
+        private static void PopulateBattlePrototype(
+            Scene scene,
+            GameObject drifterPrefab,
+            GameObject rusherPrefab,
+            GameObject pathfinderPrefab,
+            BattleMapDefinition map,
+            LevelDefinitionAsset asset,
+            Material rusherTrailMaterial,
+            Material rusherImpactMaterial)
         {
             RemoveManagedRoots(scene);
             RebuildEnvironmentTiles(scene, map);
@@ -562,6 +634,9 @@ namespace Bastion.Editor.Battle
             BattlePrototypeInstaller installer = battleRoot.AddComponent<BattlePrototypeInstaller>();
             var installerObject = new SerializedObject(installer);
             SetObjectReference(installerObject, "drifterPrefab", drifterPrefab);
+            SetObjectReference(installerObject, "rusherPrefab", rusherPrefab);
+            SetObjectReference(installerObject, "rusherTrailMaterial", rusherTrailMaterial);
+            SetObjectReference(installerObject, "rusherImpactMaterial", rusherImpactMaterial);
             SetObjectReference(installerObject, "pathfinderPrefab", pathfinderPrefab);
             SetObjectReference(installerObject, "enemyRoot", enemyRoot.transform);
             SetObjectReference(installerObject, "agentRoot", agentRoot.transform);

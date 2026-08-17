@@ -18,6 +18,9 @@ namespace Bastion.Runtime.Enemies
         private static BattlePrototypeInstaller _instance;
 
         [SerializeField] private GameObject drifterPrefab;
+        [SerializeField] private GameObject rusherPrefab;
+        [SerializeField] private Material rusherTrailMaterial;
+        [SerializeField] private Material rusherImpactMaterial;
         [SerializeField] private GameObject pathfinderPrefab;
         [SerializeField] private Transform enemyRoot;
         [SerializeField] private Transform agentRoot;
@@ -54,7 +57,8 @@ namespace Bastion.Runtime.Enemies
                 return;
             }
             _instance = this;
-            if (enemyRoot == null || agentRoot == null || drifterPrefab == null || pathfinderPrefab == null ||
+            if (enemyRoot == null || agentRoot == null || drifterPrefab == null ||
+                pathfinderPrefab == null ||
                 hud == null || deploymentInput == null || battleCamera == null ||
                 routeTelegraph == null || !routeTelegraph.IsConfigured)
             {
@@ -89,6 +93,18 @@ namespace Bastion.Runtime.Enemies
             {
                 Debug.LogError("BattlePrototypeInstaller level '" + levelDefinition.LevelId + "' is invalid: " +
                     string.Join("; ", validation.Errors.Select(error => error.Code + ": " + error.Message)), this);
+                enabled = false;
+                return;
+            }
+
+            bool requiresRusher = levelData.Waves.Any(wave => wave.SpawnGroups.Any(
+                group => group.EnemyKind == EnemyKind.Rusher));
+            if (requiresRusher &&
+                (rusherPrefab == null || rusherTrailMaterial == null || rusherImpactMaterial == null))
+            {
+                Debug.LogError(
+                    "BattlePrototypeInstaller requires the Rusher prefab and effect materials for this level.",
+                    this);
                 enabled = false;
                 return;
             }
@@ -180,6 +196,12 @@ namespace Bastion.Runtime.Enemies
                 if (result.Kind == BattlePresentationResultKind.PathfinderSkillActivated)
                 {
                     _pathfinderView?.PresentRepair();
+                }
+                else if (result.Kind == BattlePresentationResultKind.RusherImpactResolved)
+                {
+                    EnemyView view;
+                    if (_enemyViews.TryGetValue(result.EnemySequence, out view))
+                        view.PresentRusherImpact(result.Damage);
                 }
                 else if (result.Kind == BattlePresentationResultKind.DamageResolved)
                 {
@@ -291,10 +313,22 @@ namespace Bastion.Runtime.Enemies
                     continue;
                 if (_enemyViews.ContainsKey(enemy.Sequence))
                     continue;
-                GameObject instance = Instantiate(drifterPrefab, enemyRoot);
-                instance.name = "Drifter-" + enemy.Sequence;
+                GameObject prefab = enemy.EnemyKind == EnemyKind.Drifter
+                    ? drifterPrefab
+                    : enemy.EnemyKind == EnemyKind.Rusher ? rusherPrefab : null;
+                if (prefab == null)
+                {
+                    Debug.LogError(
+                        "BattlePrototypeInstaller cannot select an enemy prefab for kind " +
+                        enemy.EnemyKind + ".", this);
+                    continue;
+                }
+
+                GameObject instance = Instantiate(prefab, enemyRoot);
+                instance.name = (enemy.EnemyKind == EnemyKind.Rusher ? "Rusher-" : "Drifter-") +
+                    enemy.Sequence;
                 EnemyView view = instance.GetComponent<EnemyView>() ?? instance.AddComponent<EnemyView>();
-                view.Bind(enemy, worldY);
+                view.Bind(enemy, worldY, _runner, rusherTrailMaterial, rusherImpactMaterial);
                 _enemyViews.Add(enemy.Sequence, view);
             }
         }

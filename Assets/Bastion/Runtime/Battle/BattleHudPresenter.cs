@@ -327,12 +327,20 @@ namespace Bastion.Runtime.Battle
             }
             else if (state.WavePhase == WavePhase.Active)
             {
-                int spawned = state.CurrentWaveIndex >= 0 &&
-                    state.CurrentWaveIndex < state.WaveRecords.Count
-                    ? state.WaveRecords[state.CurrentWaveIndex].SpawnedCount
-                    : 0;
-                waveDetailLabel.text = "\u6b63\u5728\u51fa\u602a " + spawned + " / " +
-                    _session.Rules.Waves[state.CurrentWaveIndex].EnemyCount;
+                if (state.IsGroupDelayActive)
+                {
+                    waveDetailLabel.text = "\u4e0b\u4e00\u6279 " +
+                        FormatWaveSeconds(state.RemainingGroupDelayTicks) + "s";
+                }
+                else
+                {
+                    int spawned = state.CurrentWaveIndex >= 0 &&
+                        state.CurrentWaveIndex < state.WaveRecords.Count
+                        ? state.WaveRecords[state.CurrentWaveIndex].SpawnedCount
+                        : 0;
+                    waveDetailLabel.text = "\u6b63\u5728\u51fa\u602a " + spawned + " / " +
+                        _session.Rules.Waves[state.CurrentWaveIndex].EnemyCount;
+                }
             }
             else if (state.WavePhase == WavePhase.Completed)
             {

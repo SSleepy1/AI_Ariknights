@@ -1,6 +1,7 @@
 using System;
 using Bastion.Gameplay.Enemies;
 using Bastion.Gameplay.Battle;
+using Bastion.Runtime.Battle;
 using UnityEngine;
 
 namespace Bastion.Runtime.Enemies
@@ -28,6 +29,10 @@ namespace Bastion.Runtime.Enemies
         private Vector3 _damagePeakOffset;
         private float _damageElapsed;
         private bool _isDamagePlaying;
+        private BattleRunner _runner;
+        private Material _rusherTrailMaterial;
+        private Material _rusherImpactMaterial;
+        private RusherEffectView _rusherEffect;
 
         internal bool IsAttackPlaying => _isAttackPlaying;
         internal bool IsDamagePlaying => _isDamagePlaying;
@@ -49,11 +54,25 @@ namespace Bastion.Runtime.Enemies
 
         public void Bind(BattleEnemy enemy, float worldY)
         {
+            Bind(enemy, worldY, null, null, null);
+        }
+
+        public void Bind(
+            BattleEnemy enemy,
+            float worldY,
+            BattleRunner runner = null,
+            Material rusherTrailMaterial = null,
+            Material rusherImpactMaterial = null)
+        {
             if (enemy == null)
                 throw new ArgumentNullException(nameof(enemy));
             _enemy = enemy;
+            _runner = runner;
+            _rusherTrailMaterial = rusherTrailMaterial;
+            _rusherImpactMaterial = rusherImpactMaterial;
             Bind(enemy.RuntimeState, worldY);
             _enemy = enemy;
+            BindRusherEffect();
         }
 
         public void Bind(BattleEnemy enemy)
@@ -71,6 +90,22 @@ namespace Bastion.Runtime.Enemies
             transform.position = new Vector3(_state.Position.X, _worldY, _state.Position.Y);
         }
 
+        private void BindRusherEffect()
+        {
+            if (_enemy != null && _enemy.EnemyKind == EnemyKind.Rusher)
+            {
+                if (_rusherEffect == null)
+                    _rusherEffect = GetComponent<RusherEffectView>() ??
+                        gameObject.AddComponent<RusherEffectView>();
+                _rusherEffect.Bind(_enemy, _worldY, _runner, _rusherTrailMaterial, _rusherImpactMaterial);
+            }
+            else if (_rusherEffect != null)
+            {
+                _rusherEffect.RestoreVisualState();
+                _rusherEffect.enabled = false;
+            }
+        }
+
         public void RefreshHealth() { }
 
         public void PresentAttack(Vector3 worldDirection)
@@ -85,6 +120,12 @@ namespace Bastion.Runtime.Enemies
                 horizontalDirection * AttackDistance);
             _attackElapsed = 0f;
             _isAttackPlaying = true;
+        }
+
+        public void PresentRusherImpact(int damage)
+        {
+            if (_rusherEffect != null)
+                _rusherEffect.PresentImpact(damage);
         }
 
         public void PresentDamage(Vector3 recoilDirection)
@@ -182,6 +223,8 @@ namespace Bastion.Runtime.Enemies
         private void LateUpdate()
         {
             Refresh();
+            if (_rusherEffect != null && _rusherEffect.isActiveAndEnabled)
+                _rusherEffect.RefreshState();
         }
 
         private void ResolveVisualState()
@@ -199,6 +242,8 @@ namespace Bastion.Runtime.Enemies
             if (_visualRoot != null)
                 _visualRoot.localPosition = _authoredVisualLocalPosition;
             _colorState?.Restore();
+            if (_rusherEffect != null)
+                _rusherEffect.RestoreVisualState();
             _attackOffset = Vector3.zero;
             _attackStartOffset = Vector3.zero;
             _attackPeakOffset = Vector3.zero;
