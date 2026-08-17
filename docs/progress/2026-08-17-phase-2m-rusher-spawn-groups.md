@@ -16,8 +16,9 @@
   - `deb6aca` feat: author enemy spawn groups
 - No push.
 
-Uncommitted review-pass changes are limited to the Rusher presentation, its regression coverage, the saved-asset
-Installer smoke fixture, and the stale multi-group PlayMode assertion. Unrelated worktree changes remain untouched.
+The review-pass changes are recorded in local commit `ada1201` and are limited to the Rusher presentation, its
+regression coverage, the saved-asset Installer smoke fixture, and the stale multi-group PlayMode assertion.
+Unrelated worktree changes remain untouched.
 
 ## Focused verification
 - Compile: 0 errors / 0 warnings after the final test-script reimport.
