@@ -233,8 +233,30 @@ namespace Bastion.Gameplay.Battle
                 return;
             }
 
-            if (State.WavePhase == WavePhase.Active &&
-                State.NextWaveSpawnTick.HasValue &&
+            if (State.WavePhase != WavePhase.Active)
+            {
+                return;
+            }
+
+            if (State.IsGroupDelayActive)
+            {
+                if (State.RemainingGroupDelayTicks > 0)
+                {
+                    State.RemainingGroupDelayTicks--;
+                    if (State.RemainingGroupDelayTicks == 0)
+                    {
+                        State.IsGroupDelayActive = false;
+                        SpawnCurrentWaveEnemy();
+                    }
+                    return;
+                }
+
+                State.IsGroupDelayActive = false;
+                SpawnCurrentWaveEnemy();
+                return;
+            }
+
+            if (State.NextWaveSpawnTick.HasValue &&
                 State.CurrentTick >= State.NextWaveSpawnTick.Value)
             {
                 SpawnCurrentWaveEnemy();
@@ -244,21 +266,34 @@ namespace Bastion.Gameplay.Battle
         private void SpawnCurrentWaveEnemy()
         {
             WaveDefinition wave = Rules.Waves[State.CurrentWaveIndex];
+            SpawnGroupDefinition group = wave.SpawnGroups[State.CurrentSpawnGroupIndex];
             int sequence = State.SpawnedEnemyCount;
             var runtime = new EnemyRuntimeState(Rules.Path, Rules.EnemyMoveSpeed);
             State.AddEnemy(new BattleEnemy(
                 sequence, State.CurrentWaveIndex, runtime, Rules.EnemyHitPoints));
             State.SpawnedEnemyCount++;
             State.CurrentWaveSpawnedCount++;
+            State.CurrentSpawnGroupSpawnedCount++;
             State.WaveRecords[State.CurrentWaveIndex].SpawnedCount++;
 
-            if (State.CurrentWaveSpawnedCount < wave.EnemyCount)
+            if (State.CurrentSpawnGroupSpawnedCount < group.EnemyCount)
             {
-                State.NextWaveSpawnTick = State.CurrentTick + wave.SpawnIntervalTicks;
+                State.NextWaveSpawnTick = State.CurrentTick + group.SpawnIntervalTicks;
                 return;
             }
 
             State.NextWaveSpawnTick = null;
+            int nextGroupIndex = State.CurrentSpawnGroupIndex + 1;
+            if (nextGroupIndex < wave.SpawnGroups.Count)
+            {
+                State.CurrentSpawnGroupIndex = nextGroupIndex;
+                State.CurrentSpawnGroupSpawnedCount = 0;
+                State.RemainingGroupDelayTicks =
+                    wave.SpawnGroups[nextGroupIndex].DelayAfterPreviousGroupTicks;
+                State.IsGroupDelayActive = true;
+                return;
+            }
+
             TransitionAfterCurrentWaveFinishedSpawning();
         }
 
@@ -276,6 +311,10 @@ namespace Bastion.Gameplay.Battle
             State.RemainingPhaseTicks = Rules.Waves[State.CurrentWaveIndex].StartDelayTicks;
             State.CurrentWaveSpawnedCount = 0;
             State.CurrentWaveSettledCount = 0;
+            State.CurrentSpawnGroupIndex = 0;
+            State.CurrentSpawnGroupSpawnedCount = 0;
+            State.RemainingGroupDelayTicks = 0;
+            State.IsGroupDelayActive = false;
         }
 
         private void ClearInvalidRelationships()
@@ -594,6 +633,7 @@ namespace Bastion.Gameplay.Battle
             State.AddEnemy(enemy);
             State.SpawnedEnemyCount++;
             State.CurrentWaveSpawnedCount++;
+            State.CurrentSpawnGroupSpawnedCount++;
             State.WaveRecords[State.CurrentWaveIndex].SpawnedCount++;
             return enemy;
         }

@@ -197,6 +197,10 @@ namespace Bastion.Gameplay.Battle
             RemainingPhaseTicks = automaticWaveScheduling ? firstDelay : 0;
             CurrentWaveSpawnedCount = 0;
             CurrentWaveSettledCount = 0;
+            CurrentSpawnGroupIndex = 0;
+            CurrentSpawnGroupSpawnedCount = 0;
+            RemainingGroupDelayTicks = 0;
+            IsGroupDelayActive = false;
             NextWaveSpawnTick = automaticWaveScheduling && firstDelay == 0
                 ? 1L
                 : (long?)null;
@@ -213,6 +217,10 @@ namespace Bastion.Gameplay.Battle
         public int RemainingPhaseTicks { get; internal set; }
         public int CurrentWaveSpawnedCount { get; internal set; }
         public int CurrentWaveSettledCount { get; internal set; }
+        public int CurrentSpawnGroupIndex { get; internal set; }
+        public int CurrentSpawnGroupSpawnedCount { get; internal set; }
+        public int RemainingGroupDelayTicks { get; internal set; }
+        public bool IsGroupDelayActive { get; internal set; }
         public long? NextWaveSpawnTick { get; internal set; }
         public IReadOnlyList<BattleEnemy> Enemies => _readOnlyEnemies;
         public IReadOnlyList<BattleWaveRecord> WaveRecords => _readOnlyWaveRecords;

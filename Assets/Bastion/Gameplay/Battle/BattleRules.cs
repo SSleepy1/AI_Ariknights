@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Bastion.Core.Grid;
+using Bastion.Gameplay.Enemies;
 using Bastion.Gameplay.Grid;
 using Bastion.Gameplay.Levels;
 using Bastion.Gameplay.Pathing;
@@ -144,8 +145,18 @@ namespace Bastion.Gameplay.Battle
             for (int i = 0; i < waves.Count; i++)
             {
                 LevelWaveData wave = waves[i];
-                definitions[i] = new WaveDefinition(
-                    wave.EnemyCount, wave.SpawnIntervalTicks, wave.StartDelayTicks);
+                var groups = new SpawnGroupDefinition[wave.SpawnGroups.Count];
+                for (int groupIndex = 0; groupIndex < wave.SpawnGroups.Count; groupIndex++)
+                {
+                    LevelSpawnGroupData group = wave.SpawnGroups[groupIndex];
+                    groups[groupIndex] = new SpawnGroupDefinition(
+                        group.EnemyKind,
+                        group.EnemyCount,
+                        group.SpawnIntervalTicks,
+                        group.DelayAfterPreviousGroupTicks);
+                }
+
+                definitions[i] = new WaveDefinition(groups, wave.StartDelayTicks);
             }
 
             return new BattleRules(map, definitions);
