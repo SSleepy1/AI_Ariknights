@@ -131,9 +131,27 @@ namespace Bastion.Editor.Levels
             for (int i = 0; i < data.Waves.Count; i++)
             {
                 SerializedProperty element = waves.GetArrayElementAtIndex(i);
-                element.FindPropertyRelative("startDelayTicks").intValue = data.Waves[i].StartDelayTicks;
-                element.FindPropertyRelative("enemyCount").intValue = data.Waves[i].EnemyCount;
-                element.FindPropertyRelative("spawnIntervalTicks").intValue = data.Waves[i].SpawnIntervalTicks;
+                LevelWaveData wave = data.Waves[i];
+                element.FindPropertyRelative("startDelayTicks").intValue = wave.StartDelayTicks;
+                element.FindPropertyRelative("enemyCount").intValue =
+                    wave.EnemyCountTotal >= 0 && wave.EnemyCountTotal <= int.MaxValue
+                        ? (int)wave.EnemyCountTotal
+                        : 0;
+                element.FindPropertyRelative("spawnIntervalTicks").intValue =
+                    wave.SpawnGroups.Count == 1 ? wave.SpawnGroups[0].SpawnIntervalTicks : 0;
+
+                SerializedProperty groups = element.FindPropertyRelative("groups");
+                groups.arraySize = wave.SpawnGroups.Count;
+                for (int groupIndex = 0; groupIndex < wave.SpawnGroups.Count; groupIndex++)
+                {
+                    SerializedProperty group = groups.GetArrayElementAtIndex(groupIndex);
+                    LevelSpawnGroupData spawnGroup = wave.SpawnGroups[groupIndex];
+                    group.FindPropertyRelative("enemyKind").intValue = (int)spawnGroup.EnemyKind;
+                    group.FindPropertyRelative("enemyCount").intValue = spawnGroup.EnemyCount;
+                    group.FindPropertyRelative("spawnIntervalTicks").intValue = spawnGroup.SpawnIntervalTicks;
+                    group.FindPropertyRelative("delayAfterPreviousGroupTicks").intValue =
+                        spawnGroup.DelayAfterPreviousGroupTicks;
+                }
             }
 
             so.ApplyModifiedPropertiesWithoutUndo();

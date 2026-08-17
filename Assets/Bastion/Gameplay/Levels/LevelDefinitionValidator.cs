@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Bastion.Core.Grid;
 using Bastion.Core.Math;
+using Bastion.Gameplay.Enemies;
 
 namespace Bastion.Gameplay.Levels
 {
@@ -402,26 +403,73 @@ namespace Bastion.Gameplay.Levels
                         waveIndex: i, waveField: LevelWaveField.StartDelay));
                 }
 
-                if (wave.EnemyCount < 1)
+                IReadOnlyList<LevelSpawnGroupData> groups = wave.SpawnGroups;
+                if (groups.Count == 0)
                 {
-                    errors.Add(new LevelIssue(LevelIssueCode.WaveEnemyCountNotPositive, LevelIssueSeverity.Error,
-                        $"第 {i + 1} 波的敌人数量必须至少为 1，当前为 {wave.EnemyCount}。",
-                        waveIndex: i, waveField: LevelWaveField.EnemyCount));
+                    errors.Add(new LevelIssue(LevelIssueCode.WaveSpawnGroupsEmpty, LevelIssueSeverity.Error,
+                        $"第 {i + 1} 波还没有出怪批次：请为每波至少添加一个批次。",
+                        waveIndex: i));
                 }
                 else
                 {
-                    totalEnemyCount += wave.EnemyCount;
+                    for (int j = 0; j < groups.Count; j++)
+                    {
+                        LevelSpawnGroupData group = groups[j];
+                        int displayGroupIndex = j + 1;
+
+                        if (!Enum.IsDefined(typeof(EnemyKind), group.EnemyKind))
+                        {
+                            errors.Add(new LevelIssue(LevelIssueCode.SpawnGroupEnemyKindUnknown, LevelIssueSeverity.Error,
+                                $"第 {i + 1} 波第 {displayGroupIndex} 批的敌人类型未知：请选择“漂游者”或“突进者”。",
+                                waveIndex: i, spawnGroupIndex: j, spawnGroupField: LevelSpawnGroupField.EnemyKind));
+                        }
+
+                        if (group.EnemyCount < 1)
+                        {
+                            errors.Add(new LevelIssue(LevelIssueCode.SpawnGroupEnemyCountNotPositive, LevelIssueSeverity.Error,
+                                $"第 {i + 1} 波第 {displayGroupIndex} 批的敌人数量必须至少为 1，当前为 {group.EnemyCount}。",
+                                waveIndex: i, spawnGroupIndex: j, spawnGroupField: LevelSpawnGroupField.EnemyCount));
+                        }
+
+                        if (group.SpawnIntervalTicks <= 0)
+                        {
+                            errors.Add(new LevelIssue(LevelIssueCode.SpawnGroupSpawnIntervalNotPositive, LevelIssueSeverity.Error,
+                                $"第 {i + 1} 波第 {displayGroupIndex} 批的出怪间隔必须大于 0 秒，当前为 {LevelWaveData.TicksToSeconds(group.SpawnIntervalTicks):0.#} 秒。",
+                                waveIndex: i, spawnGroupIndex: j, spawnGroupField: LevelSpawnGroupField.SpawnInterval));
+                        }
+
+                        if (j == 0)
+                        {
+                            if (group.DelayAfterPreviousGroupTicks != 0)
+                            {
+                                errors.Add(new LevelIssue(LevelIssueCode.FirstSpawnGroupDelayNotZero, LevelIssueSeverity.Error,
+                                    $"第 {i + 1} 波第 1 批没有上一批，等待必须固定为 0 秒，当前为 {LevelWaveData.TicksToSeconds(group.DelayAfterPreviousGroupTicks):0.#} 秒。",
+                                    waveIndex: i, spawnGroupIndex: j, spawnGroupField: LevelSpawnGroupField.DelayAfterPreviousGroup));
+                            }
+                        }
+                        else if (group.DelayAfterPreviousGroupTicks < 0)
+                        {
+                            errors.Add(new LevelIssue(LevelIssueCode.SpawnGroupDelayNegative, LevelIssueSeverity.Error,
+                                $"第 {i + 1} 波第 {displayGroupIndex} 批与上一批的等待不能小于 0 秒，当前为 {LevelWaveData.TicksToSeconds(group.DelayAfterPreviousGroupTicks):0.#} 秒。",
+                                waveIndex: i, spawnGroupIndex: j, spawnGroupField: LevelSpawnGroupField.DelayAfterPreviousGroup));
+                        }
+                    }
                 }
 
-                if (wave.SpawnIntervalTicks <= 0)
+                if (wave.EnemyCountTotal > int.MaxValue)
                 {
-                    errors.Add(new LevelIssue(LevelIssueCode.WaveSpawnIntervalNotPositive, LevelIssueSeverity.Error,
-                        $"第 {i + 1} 波的出怪间隔必须大于 0 秒，当前为 {LevelWaveData.TicksToSeconds(wave.SpawnIntervalTicks):0.#} 秒。",
-                        waveIndex: i, waveField: LevelWaveField.SpawnInterval));
+                    errors.Add(new LevelIssue(LevelIssueCode.WaveEnemyCountOverflow, LevelIssueSeverity.Error,
+                        $"第 {i + 1} 波的出怪批次敌人数量之和超过可表示范围，无法转换为战斗规则。",
+                        waveIndex: i));
+                }
+                else if (wave.EnemyCountTotal >= 1)
+                {
+                    totalEnemyCount += wave.EnemyCountTotal;
                 }
 
                 if (!scaleWarningAdded &&
-                    (wave.EnemyCount > WaveCountScaleWarningThreshold ||
+                    wave.EnemyCountTotal >= 1 &&
+                    (wave.EnemyCountTotal > WaveCountScaleWarningThreshold ||
                      wave.StartDelayTicks > WaveDelayScaleWarningThreshold))
                 {
                     warnings.Add(new LevelIssue(LevelIssueCode.WaveScaleOutsidePortfolioRange, LevelIssueSeverity.Warning,

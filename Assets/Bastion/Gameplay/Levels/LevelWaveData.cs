@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using Bastion.Gameplay.Enemies;
 
 namespace Bastion.Gameplay.Levels
 {
@@ -7,29 +9,101 @@ namespace Bastion.Gameplay.Levels
     {
         public const int TicksPerSecond = 30;
 
-        public LevelWaveData(int startDelayTicks, int enemyCount, int spawnIntervalTicks)
+        private readonly IReadOnlyList<LevelSpawnGroupData> _spawnGroups;
+        private readonly long _enemyCountTotal;
+
+        public LevelWaveData(int startDelayTicks, IReadOnlyList<LevelSpawnGroupData> spawnGroups)
         {
+            if (spawnGroups == null) throw new ArgumentNullException(nameof(spawnGroups));
+
             StartDelayTicks = startDelayTicks;
-            EnemyCount = enemyCount;
-            SpawnIntervalTicks = spawnIntervalTicks;
+            _spawnGroups = Array.AsReadOnly(spawnGroups.ToArray());
+
+            long total = 0L;
+            foreach (LevelSpawnGroupData group in _spawnGroups)
+            {
+                total += group.EnemyCount;
+            }
+
+            _enemyCountTotal = total;
+        }
+
+        /// <summary>
+        /// Compatibility constructor for the legacy single-Drifter wave shape.
+        /// Authored multi-group waves must use the group-list constructor.
+        /// </summary>
+        public LevelWaveData(int startDelayTicks, int enemyCount, int spawnIntervalTicks)
+            : this(startDelayTicks, new[]
+            {
+                new LevelSpawnGroupData(EnemyKind.Drifter, enemyCount, spawnIntervalTicks, 0)
+            })
+        {
         }
 
         public int StartDelayTicks { get; }
-        public int EnemyCount { get; }
-        public int SpawnIntervalTicks { get; }
+        public IReadOnlyList<LevelSpawnGroupData> SpawnGroups => _spawnGroups;
 
-        public bool Equals(LevelWaveData other) =>
-            StartDelayTicks == other.StartDelayTicks &&
-            EnemyCount == other.EnemyCount &&
-            SpawnIntervalTicks == other.SpawnIntervalTicks;
+        public long EnemyCountTotal => _enemyCountTotal;
+
+        public int EnemyCount => checked((int)_enemyCountTotal);
+
+        /// <summary>
+        /// Legacy single-group convenience. Multi-group waves have no single
+        /// interval and must be scheduled from <see cref="SpawnGroups"/>.
+        /// </summary>
+        public int SpawnIntervalTicks
+        {
+            get
+            {
+                if (_spawnGroups.Count != 1)
+                {
+                    throw new InvalidOperationException(
+                        "SpawnIntervalTicks is only defined for the legacy single-group wave shape.");
+                }
+
+                return _spawnGroups[0].SpawnIntervalTicks;
+            }
+        }
+
+        public bool Equals(LevelWaveData other)
+        {
+            if (StartDelayTicks != other.StartDelayTicks ||
+                _spawnGroups.Count != other._spawnGroups.Count)
+            {
+                return false;
+            }
+
+            for (int i = 0; i < _spawnGroups.Count; i++)
+            {
+                if (!_spawnGroups[i].Equals(other._spawnGroups[i]))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
 
         public override bool Equals(object obj) => obj is LevelWaveData other && Equals(other);
 
-        public override int GetHashCode() =>
-            HashCode.Combine(StartDelayTicks, EnemyCount, SpawnIntervalTicks);
+        public override int GetHashCode()
+        {
+            var hash = new HashCode();
+            hash.Add(StartDelayTicks);
+            foreach (LevelSpawnGroupData group in _spawnGroups)
+            {
+                hash.Add(group);
+            }
 
-        public override string ToString() =>
-            $"wave delay={StartDelayTicks} count={EnemyCount} interval={SpawnIntervalTicks}";
+            return hash.ToHashCode();
+        }
+
+        public override string ToString()
+        {
+            return _spawnGroups.Count == 1
+                ? $"wave delay={StartDelayTicks} group[{_spawnGroups[0]}]"
+                : $"wave delay={StartDelayTicks} groups={_spawnGroups.Count} countTotal={_enemyCountTotal}";
+        }
 
         public static LevelWaveData CreateDefaultFirstWave() =>
             new LevelWaveData(90, 2, 45);

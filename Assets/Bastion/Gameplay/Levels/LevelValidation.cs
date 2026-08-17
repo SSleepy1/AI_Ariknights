@@ -46,6 +46,13 @@ namespace Bastion.Gameplay.Levels
         WaveStartDelayNegative,
         WaveEnemyCountNotPositive,
         WaveSpawnIntervalNotPositive,
+        WaveSpawnGroupsEmpty,
+        SpawnGroupEnemyKindUnknown,
+        SpawnGroupEnemyCountNotPositive,
+        SpawnGroupSpawnIntervalNotPositive,
+        SpawnGroupDelayNegative,
+        FirstSpawnGroupDelayNotZero,
+        WaveEnemyCountOverflow,
         WaveTotalEnemyCountOverflow,
         FirstWaveNoRoutePreview,
         WaveScaleOutsidePortfolioRange
@@ -56,6 +63,14 @@ namespace Bastion.Gameplay.Levels
         StartDelay,
         EnemyCount,
         SpawnInterval
+    }
+
+    public enum LevelSpawnGroupField
+    {
+        EnemyKind,
+        EnemyCount,
+        SpawnInterval,
+        DelayAfterPreviousGroup
     }
 
     public readonly struct LevelIssue : IEquatable<LevelIssue>
@@ -69,7 +84,9 @@ namespace Bastion.Gameplay.Levels
             int? cellZ = null,
             int? segmentIndex = null,
             int? waveIndex = null,
-            LevelWaveField? waveField = null)
+            LevelWaveField? waveField = null,
+            int? spawnGroupIndex = null,
+            LevelSpawnGroupField? spawnGroupField = null)
         {
             Code = code;
             Severity = severity;
@@ -80,6 +97,8 @@ namespace Bastion.Gameplay.Levels
             SegmentIndex = segmentIndex;
             WaveIndex = waveIndex;
             WaveField = waveField;
+            SpawnGroupIndex = spawnGroupIndex;
+            SpawnGroupField = spawnGroupField;
         }
 
         public LevelIssueCode Code { get; }
@@ -91,6 +110,8 @@ namespace Bastion.Gameplay.Levels
         public int? SegmentIndex { get; }
         public int? WaveIndex { get; }
         public LevelWaveField? WaveField { get; }
+        public int? SpawnGroupIndex { get; }
+        public LevelSpawnGroupField? SpawnGroupField { get; }
 
         public bool IsError => Severity == LevelIssueSeverity.Error;
         public bool IsWarning => Severity == LevelIssueSeverity.Warning;
@@ -161,6 +182,13 @@ namespace Bastion.Gameplay.Levels
                 case LevelIssueCode.WaveStartDelayNegative:
                 case LevelIssueCode.WaveEnemyCountNotPositive:
                 case LevelIssueCode.WaveSpawnIntervalNotPositive:
+                case LevelIssueCode.WaveSpawnGroupsEmpty:
+                case LevelIssueCode.SpawnGroupEnemyKindUnknown:
+                case LevelIssueCode.SpawnGroupEnemyCountNotPositive:
+                case LevelIssueCode.SpawnGroupSpawnIntervalNotPositive:
+                case LevelIssueCode.SpawnGroupDelayNegative:
+                case LevelIssueCode.FirstSpawnGroupDelayNotZero:
+                case LevelIssueCode.WaveEnemyCountOverflow:
                 case LevelIssueCode.WaveTotalEnemyCountOverflow:
                     return true;
                 default:

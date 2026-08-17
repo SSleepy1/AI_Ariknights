@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Bastion.Core.Grid;
+using Bastion.Gameplay.Enemies;
 using Bastion.Gameplay.Levels;
 using Bastion.Runtime.Levels;
 using NUnit.Framework;
@@ -144,7 +145,7 @@ namespace Bastion.Tests.EditMode.Levels
         }
 
         [Test]
-        public void SavedAsset_ReimportsExactOrderedWaveTicks()
+        public void SavedAsset_ReimportsExactOrderedWaveGroups()
         {
             LevelDefinitionAsset asset = LevelDefinitionAssetFactoryCreateForTest(
                 "wave-roundtrip", "波次往返", 8, 6);
@@ -169,6 +170,9 @@ namespace Bastion.Tests.EditMode.Levels
             Assert.That(data[0].StartDelayTicks, Is.EqualTo(45));
             Assert.That(data[0].EnemyCount, Is.EqualTo(1));
             Assert.That(data[0].SpawnIntervalTicks, Is.EqualTo(12));
+            Assert.That(data[0].SpawnGroups.Count, Is.EqualTo(1));
+            Assert.That(data[0].SpawnGroups[0].EnemyKind, Is.EqualTo(EnemyKind.Drifter));
+            Assert.That(data[0].SpawnGroups[0].DelayAfterPreviousGroupTicks, Is.EqualTo(0));
             Assert.That(data[1].StartDelayTicks, Is.EqualTo(0));
             Assert.That(data[2].StartDelayTicks, Is.EqualTo(90));
             Assert.That(data[2].SpawnIntervalTicks, Is.EqualTo(27));
@@ -201,17 +205,19 @@ namespace Bastion.Tests.EditMode.Levels
         }
 
         [Test]
-        public void NonPositiveCountAndInterval_AreErrorsLocatingWaveAndField()
+        public void NonPositiveCountAndInterval_AreErrorsLocatingWaveGroupAndField()
         {
             LevelDefinitionData zeroCount = WithValidMapAndWaves(new[] { new LevelWaveData(90, 0, 45) });
-            LevelIssue countIssue = Validate(zeroCount).Errors.First(e => e.Code == LevelIssueCode.WaveEnemyCountNotPositive);
+            LevelIssue countIssue = Validate(zeroCount).Errors.First(e => e.Code == LevelIssueCode.SpawnGroupEnemyCountNotPositive);
             Assert.That(countIssue.WaveIndex, Is.EqualTo(0));
-            Assert.That(countIssue.WaveField, Is.EqualTo(LevelWaveField.EnemyCount));
+            Assert.That(countIssue.SpawnGroupIndex, Is.EqualTo(0));
+            Assert.That(countIssue.SpawnGroupField, Is.EqualTo(LevelSpawnGroupField.EnemyCount));
 
             LevelDefinitionData zeroInterval = WithValidMapAndWaves(new[] { new LevelWaveData(90, 2, 0) });
-            LevelIssue intervalIssue = Validate(zeroInterval).Errors.First(e => e.Code == LevelIssueCode.WaveSpawnIntervalNotPositive);
+            LevelIssue intervalIssue = Validate(zeroInterval).Errors.First(e => e.Code == LevelIssueCode.SpawnGroupSpawnIntervalNotPositive);
             Assert.That(intervalIssue.WaveIndex, Is.EqualTo(0));
-            Assert.That(intervalIssue.WaveField, Is.EqualTo(LevelWaveField.SpawnInterval));
+            Assert.That(intervalIssue.SpawnGroupIndex, Is.EqualTo(0));
+            Assert.That(intervalIssue.SpawnGroupField, Is.EqualTo(LevelSpawnGroupField.SpawnInterval));
         }
 
         [Test]
@@ -278,6 +284,14 @@ namespace Bastion.Tests.EditMode.Levels
             wave.FindPropertyRelative("startDelayTicks").intValue = startDelayTicks;
             wave.FindPropertyRelative("enemyCount").intValue = enemyCount;
             wave.FindPropertyRelative("spawnIntervalTicks").intValue = spawnIntervalTicks;
+
+            SerializedProperty groups = wave.FindPropertyRelative("groups");
+            groups.arraySize = 1;
+            SerializedProperty group = groups.GetArrayElementAtIndex(0);
+            group.FindPropertyRelative("enemyKind").intValue = (int)EnemyKind.Drifter;
+            group.FindPropertyRelative("enemyCount").intValue = enemyCount;
+            group.FindPropertyRelative("spawnIntervalTicks").intValue = spawnIntervalTicks;
+            group.FindPropertyRelative("delayAfterPreviousGroupTicks").intValue = 0;
         }
 
         private static LevelValidationResult Validate(LevelDefinitionData data)

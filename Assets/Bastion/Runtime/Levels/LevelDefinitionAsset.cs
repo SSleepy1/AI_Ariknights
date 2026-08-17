@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Bastion.Core.Grid;
+using Bastion.Gameplay.Enemies;
 using Bastion.Gameplay.Levels;
 using UnityEngine;
 
@@ -29,11 +30,21 @@ namespace Bastion.Runtime.Levels
     }
 
     [Serializable]
+    public sealed class LevelSpawnGroupRecord
+    {
+        public int enemyKind;
+        public int enemyCount;
+        public int spawnIntervalTicks;
+        public int delayAfterPreviousGroupTicks;
+    }
+
+    [Serializable]
     public sealed class LevelWaveRecord
     {
         public int startDelayTicks;
         public int enemyCount;
         public int spawnIntervalTicks;
+        public List<LevelSpawnGroupRecord> groups = new List<LevelSpawnGroupRecord>();
     }
 
     public sealed class LevelDefinitionAsset : ScriptableObject
@@ -78,12 +89,7 @@ namespace Bastion.Runtime.Levels
             waits.Clear();
             waves.Clear();
             LevelWaveData defaultWave = LevelWaveData.CreateDefaultFirstWave();
-            waves.Add(new LevelWaveRecord
-            {
-                startDelayTicks = defaultWave.StartDelayTicks,
-                enemyCount = defaultWave.EnemyCount,
-                spawnIntervalTicks = defaultWave.SpawnIntervalTicks
-            });
+            waves.Add(CreateWaveRecord(defaultWave));
             for (int z = 0; z < newHeight; z++)
             {
                 for (int x = 0; x < newWidth; x++)
@@ -137,15 +143,38 @@ namespace Bastion.Runtime.Levels
             asset.waves = new List<LevelWaveRecord>(data.Waves.Count);
             foreach (LevelWaveData wave in data.Waves)
             {
-                asset.waves.Add(new LevelWaveRecord
-                {
-                    startDelayTicks = wave.StartDelayTicks,
-                    enemyCount = wave.EnemyCount,
-                    spawnIntervalTicks = wave.SpawnIntervalTicks
-                });
+                asset.waves.Add(CreateWaveRecord(wave));
             }
 
             return asset;
+        }
+
+        private static LevelWaveRecord CreateWaveRecord(LevelWaveData wave)
+        {
+            var record = new LevelWaveRecord
+            {
+                startDelayTicks = wave.StartDelayTicks,
+                enemyCount = wave.EnemyCountTotal >= 0 && wave.EnemyCountTotal <= int.MaxValue
+                    ? (int)wave.EnemyCountTotal
+                    : 0,
+                spawnIntervalTicks = wave.SpawnGroups.Count == 1
+                    ? wave.SpawnGroups[0].SpawnIntervalTicks
+                    : 0
+            };
+
+            record.groups = new List<LevelSpawnGroupRecord>(wave.SpawnGroups.Count);
+            foreach (LevelSpawnGroupData group in wave.SpawnGroups)
+            {
+                record.groups.Add(new LevelSpawnGroupRecord
+                {
+                    enemyKind = (int)group.EnemyKind,
+                    enemyCount = group.EnemyCount,
+                    spawnIntervalTicks = group.SpawnIntervalTicks,
+                    delayAfterPreviousGroupTicks = group.DelayAfterPreviousGroupTicks
+                });
+            }
+
+            return record;
         }
 
         public LevelDefinitionData ToData()
@@ -171,12 +200,40 @@ namespace Bastion.Runtime.Levels
             var waveList = new List<LevelWaveData>(waves.Count);
             foreach (LevelWaveRecord wave in waves)
             {
-                waveList.Add(new LevelWaveData(
-                    wave.startDelayTicks, wave.enemyCount, wave.spawnIntervalTicks));
+                waveList.Add(ReadWaveData(wave));
             }
 
             return new LevelDefinitionData(levelId, displayName, width, height,
                 cellList, routeList, waitList, waveList);
+        }
+
+        private static LevelWaveData ReadWaveData(LevelWaveRecord wave)
+        {
+            if (wave.groups != null && wave.groups.Count > 0)
+            {
+                var groups = new LevelSpawnGroupData[wave.groups.Count];
+                for (int i = 0; i < wave.groups.Count; i++)
+                {
+                    LevelSpawnGroupRecord group = wave.groups[i];
+                    groups[i] = new LevelSpawnGroupData(
+                        (EnemyKind)group.enemyKind,
+                        group.enemyCount,
+                        group.spawnIntervalTicks,
+                        group.delayAfterPreviousGroupTicks);
+                }
+
+                return new LevelWaveData(wave.startDelayTicks, groups);
+            }
+
+            if (wave.enemyCount > 0 && wave.spawnIntervalTicks > 0)
+            {
+                // Legacy Phase 2L wave shape: read as one Drifter group without
+                // mutating the serialized asset.
+                return new LevelWaveData(
+                    wave.startDelayTicks, wave.enemyCount, wave.spawnIntervalTicks);
+            }
+
+            return new LevelWaveData(wave.startDelayTicks, Array.Empty<LevelSpawnGroupData>());
         }
     }
 }
