@@ -107,6 +107,42 @@ namespace Bastion.Tests.EditMode.Levels
         }
 
         [Test]
+        public void Phase2MSpawnGroupScreenshotCommand_IsAvailableAsDedicatedEvidenceTool()
+        {
+            MethodInfo capture = typeof(LevelEditorScreenshot).GetMethod(
+                "CapturePhase2MSpawnGroupScreenshot", BindingFlags.Static | BindingFlags.NonPublic);
+            Assert.That(capture, Is.Not.Null);
+
+            MenuItem item = capture.GetCustomAttribute<MenuItem>();
+
+            Assert.That(item, Is.Not.Null);
+            Assert.That(item.menuItem,
+                Is.EqualTo("Bastion/Capture Phase 2M Spawn Group Screenshot"));
+        }
+
+        [Test]
+        public void ScreenshotCapture_RequiresTheTargetWindowToOwnEditorFocus()
+        {
+            MethodInfo readiness = typeof(LevelEditorScreenshot).GetMethod(
+                "IsCaptureTargetFocused", BindingFlags.Static | BindingFlags.NonPublic);
+            Assert.That(readiness, Is.Not.Null,
+                "The screenshot helper must refuse to capture another foreground window.");
+
+            var target = ScriptableObject.CreateInstance<BastionLevelEditorWindow>();
+            var other = ScriptableObject.CreateInstance<BastionLevelEditorWindow>();
+            try
+            {
+                Assert.That(readiness.Invoke(null, new EditorWindow[] { target, other }), Is.False);
+                Assert.That(readiness.Invoke(null, new EditorWindow[] { target, target }), Is.True);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(target);
+                UnityEngine.Object.DestroyImmediate(other);
+            }
+        }
+
+        [Test]
         public void NewLevel_DefaultsTo8x6AndRejectsOutOfRangeSizes()
         {
             BastionLevelEditorWindow window = EditorWindow.GetWindow<BastionLevelEditorWindow>();
@@ -375,6 +411,26 @@ namespace Bastion.Tests.EditMode.Levels
 
             Assert.That(issues.virtualizationMethod,
                 Is.EqualTo(CollectionVirtualizationMethod.DynamicHeight));
+        }
+
+        [Test]
+        public void ValidLevel_ShowsChineseEmptyIssueMessageInsteadOfUnityPlaceholder()
+        {
+            LevelDefinitionAsset fixture = AssetDatabase.LoadAssetAtPath<LevelDefinitionAsset>(
+                "Assets/Bastion/Tests/Fixtures/Levels/Level_Phase2M_RusherGroups.asset");
+            Assert.That(fixture, Is.Not.Null);
+            BastionLevelEditorWindow window = EditorWindow.GetWindow<BastionLevelEditorWindow>();
+            window.InvokeOpen(fixture);
+            window.InvokeValidate();
+
+            ListView issues = window.rootVisualElement.Q<ListView>("IssuesList");
+            Label emptyMessage = window.rootVisualElement.Q<Label>("EmptyIssuesLabel");
+
+            Assert.That(window.Validation.All, Is.Empty);
+            Assert.That(emptyMessage, Is.Not.Null);
+            Assert.That(emptyMessage.text, Is.EqualTo("暂无问题"));
+            Assert.That(emptyMessage.resolvedStyle.display, Is.EqualTo(DisplayStyle.Flex));
+            Assert.That(issues.resolvedStyle.display, Is.EqualTo(DisplayStyle.None));
         }
 
         [Test]

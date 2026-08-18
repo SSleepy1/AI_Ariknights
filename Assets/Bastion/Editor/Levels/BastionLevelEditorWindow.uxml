@@ -105,6 +105,7 @@
                 </ui:VisualElement>
             </ui:VisualElement>
             <ui:Label text="验证结果" class="section-title"/>
+            <ui:Label name="EmptyIssuesLabel" text="暂无验证结果" class="empty-issues"/>
             <ui:ListView name="IssuesList" class="issues"/>
         </ui:VisualElement>
     </ui:VisualElement>

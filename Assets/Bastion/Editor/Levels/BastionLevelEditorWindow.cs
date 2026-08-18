@@ -77,6 +77,7 @@ namespace Bastion.Editor.Levels
         private VisualElement _segmentPanel;
         private TextField _waitTicksField;
         private Label _waitSecondsLabel;
+        private Label _emptyIssuesLabel;
         private ListView _issuesList;
         private Button _buildButton;
         private Button _routeModeButton;
@@ -181,6 +182,7 @@ namespace Bastion.Editor.Levels
             _segmentPanel = rootVisualElement.Q("SegmentPanel");
             _waitTicksField = rootVisualElement.Q<TextField>("WaitTicksField");
             _waitSecondsLabel = rootVisualElement.Q<Label>("WaitSecondsLabel");
+            _emptyIssuesLabel = rootVisualElement.Q<Label>("EmptyIssuesLabel");
             _issuesList = rootVisualElement.Q<ListView>("IssuesList");
             _issuesList.virtualizationMethod = CollectionVirtualizationMethod.DynamicHeight;
             _waitOverlay.pickingMode = PickingMode.Ignore;
@@ -1608,10 +1610,19 @@ namespace Bastion.Editor.Levels
             if (_validation == null)
             {
                 _issuesList.itemsSource = null;
+                _issuesList.style.display = DisplayStyle.None;
+                _emptyIssuesLabel.text = "暂无验证结果";
+                _emptyIssuesLabel.style.display = DisplayStyle.Flex;
                 return;
             }
 
             _issuesList.itemsSource = _validation.All.ToList();
+            bool hasIssues = _validation.All.Count > 0;
+            _issuesList.style.display = hasIssues ? DisplayStyle.Flex : DisplayStyle.None;
+            _emptyIssuesLabel.text = "暂无问题";
+            _emptyIssuesLabel.style.display = hasIssues
+                ? DisplayStyle.None
+                : DisplayStyle.Flex;
             _issuesList.RefreshItems();
         }
 
